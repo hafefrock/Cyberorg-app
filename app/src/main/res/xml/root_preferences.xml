@@ -1,17 +1,103 @@
 <PreferenceScreen xmlns:app="http://schemas.android.com/apk/res-auto">
 
+    <PreferenceCategory
+        app:key="ui_navigation"
+        app:title="@string/termux_ui_navigation_header">
+
+        <ListPreference
+            app:defaultValue="id"
+            app:entries="@array/pref_app_language_entries"
+            app:entryValues="@array/pref_app_language_values"
+            app:key="app_language"
+            app:title="@string/pref_app_language_title"
+            app:useSimpleSummaryProvider="true" />
+
+        <ListPreference
+            app:defaultValue="dashboard"
+            app:entries="@array/pref_start_screen_entries"
+            app:entryValues="@array/pref_start_screen_values"
+            app:key="start_screen"
+            app:title="@string/pref_start_screen_title"
+            app:useSimpleSummaryProvider="true" />
+
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:key="auto_hide_bottom_bar"
+            app:summaryOff="@string/pref_auto_hide_bottom_bar_off"
+            app:summaryOn="@string/pref_auto_hide_bottom_bar_on"
+            app:title="@string/pref_auto_hide_bottom_bar_title" />
+
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:key="show_workspace_header"
+            app:summaryOff="@string/pref_show_workspace_header_off"
+            app:summaryOn="@string/pref_show_workspace_header_on"
+            app:title="@string/pref_show_workspace_header_title" />
+
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        app:key="floating_terminal_category"
+        app:title="@string/pref_floating_header">
+
+        <SwitchPreferenceCompat
+            app:defaultValue="false"
+            app:key="floating_terminal_enabled"
+            app:summaryOff="@string/pref_floating_enabled_off"
+            app:summaryOn="@string/pref_floating_enabled_on"
+            app:title="@string/pref_floating_enabled_title" />
+
+        <ListPreference
+            app:defaultValue="manual"
+            app:dependency="floating_terminal_enabled"
+            app:entries="@array/pref_floating_mode_entries"
+            app:entryValues="@array/pref_floating_mode_values"
+            app:key="floating_terminal_mode"
+            app:title="@string/pref_floating_mode_title"
+            app:useSimpleSummaryProvider="true" />
+
+        <ListPreference
+            app:defaultValue="90"
+            app:dependency="floating_terminal_enabled"
+            app:entries="@array/pref_floating_opacity_entries"
+            app:entryValues="@array/pref_floating_opacity_values"
+            app:key="floating_terminal_opacity"
+            app:title="@string/pref_floating_opacity_title"
+            app:useSimpleSummaryProvider="true" />
+
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        app:key="widget_shortcuts_category"
+        app:title="@string/pref_widget_header">
+
+        <ListPreference
+            app:defaultValue="workspace"
+            app:entries="@array/pref_widget_target_entries"
+            app:entryValues="@array/pref_widget_target_values"
+            app:key="widget_run_target"
+            app:title="@string/pref_widget_target_title"
+            app:useSimpleSummaryProvider="true" />
+
+    </PreferenceCategory>
+
+    <Preference
+        app:key="automation_preferences"
+        app:title="@string/pref_automation_entry_title"
+        app:summary="@string/pref_automation_entry_summary"
+        app:fragment="com.termux.app.automation.AutomationPreferencesFragment" />
+
+    <Preference
+        app:key="termux_api"
+        app:title="@string/pref_builtin_api_entry_title"
+        app:summary="@string/pref_builtin_api_entry_summary"
+        app:fragment="com.termux.app.fragments.settings.TermuxAPIPreferencesFragment"/>
+
     <Preference
         app:key="termux"
         app:title="@string/termux_preferences_title"
         app:summary="@string/termux_preferences_summary"
         app:fragment="com.termux.app.fragments.settings.TermuxPreferencesFragment"/>
-
-    <Preference
-        app:key="termux_api"
-        app:title="@string/termux_api_preferences_title"
-        app:summary="@string/termux_api_preferences_summary"
-        app:isPreferenceVisible="false"
-        app:fragment="com.termux.app.fragments.settings.TermuxAPIPreferencesFragment"/>
 
     <Preference
         app:key="termux_float"

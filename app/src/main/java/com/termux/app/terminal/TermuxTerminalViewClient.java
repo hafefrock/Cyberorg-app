@@ -110,8 +110,12 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
      * Should be called when mActivity.onResume() is called
      */
     public void onResume() {
-        // Show the soft keyboard if required
-        setSoftKeyboardState(true, mActivity.isActivityRecreated());
+        // Show the soft keyboard only if the Workspace tab is currently active
+        if (mActivity.isWorkspaceTabActive()) {
+            setSoftKeyboardState(true, mActivity.isActivityRecreated());
+        } else {
+            setSoftKeyboardState(false, true);
+        }
 
         mTerminalCursorBlinkerStateAlreadySet = false;
 
@@ -612,6 +616,13 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
         mActivity.getTerminalView().setOnFocusChangeListener(new View.OnFocusChangeListener() {
             @Override
             public void onFocusChange(View view, boolean hasFocus) {
+                if (!mActivity.isWorkspaceTabActive()) {
+                    if (hasFocus) {
+                        KeyboardUtils.hideSoftKeyboard(mActivity, mActivity.getTerminalView());
+                    }
+                    return;
+                }
+
                 // Force show soft keyboard if TerminalView or toolbar text input view has
                 // focus and close it if they don't
                 boolean textInputViewHasFocus = false;
@@ -632,8 +643,8 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
         });
 
         // Do not force show soft keyboard if termux-reload-settings command was run with hardware keyboard
-        // or soft keyboard is to be hidden or is disabled
-        if (!isReloadTermuxProperties && !noShowKeyboard) {
+        // or soft keyboard is to be hidden or is disabled, or if not on Workspace tab
+        if (!isReloadTermuxProperties && !noShowKeyboard && mActivity.isWorkspaceTabActive()) {
             // Request focus for TerminalView
             // Also show the keyboard, since onFocusChange will not be called if TerminalView already
             // had focus on startup to show the keyboard, like when opening url with context menu
@@ -643,6 +654,10 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
             mActivity.getTerminalView().requestFocus();
             mActivity.getTerminalView().postDelayed(getShowSoftKeyboardRunnable(), 300);
         }
+    }
+
+    public void onWorkspaceTabShown() {
+        setSoftKeyboardState(false, false);
     }
 
     private Runnable getShowSoftKeyboardRunnable() {

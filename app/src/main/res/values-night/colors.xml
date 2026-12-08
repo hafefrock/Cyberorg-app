@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="console_bg">#0D1117</color>
+    <color name="console_surface">#161B22</color>
+    <color name="console_surface_alt">#21262D</color>
+    <color name="console_border">#30363D</color>
+
+    <color name="console_accent">#3FB950</color>
+    <color name="console_accent_soft">#1B3626</color>
+    <color name="console_on_accent">#0D1117</color>
+
+    <color name="console_blue">#58A6FF</color>
+    <color name="console_blue_soft">#16263A</color>
+
+    <color name="console_warning">#D29922</color>
+    <color name="console_warning_soft">#2E2412</color>
+
+    <color name="console_error">#F85149</color>
+
+    <color name="console_text_primary">#F0F6FC</color>
+    <color name="console_text_secondary">#8B949E</color>
+
+    <color name="console_nav_bg">#161B22</color>
+    <color name="console_nav_inactive">#8B949E</color>
+    <color name="console_workspace_bar_bg">#161B22</color>
+    <color name="console_workspace_bar_text">#F0F6FC</color>
+</resources>

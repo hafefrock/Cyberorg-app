@@ -120,6 +120,15 @@ public class TermuxActivityRootView extends LinearLayout implements ViewTreeObse
     public void onGlobalLayout() {
         if (mActivity == null || !mActivity.isVisible()) return;
 
+        View rootView = getRootView();
+        if (rootView != null && rootView.getHeight() > 0) {
+            Rect visibleFrame = new Rect();
+            rootView.getWindowVisibleDisplayFrame(visibleFrame);
+            int keypadHeight = rootView.getHeight() - visibleFrame.bottom;
+            boolean imeLikelyVisible = keypadHeight > rootView.getHeight() * 0.15f;
+            mActivity.onSoftKeyboardVisibilityChanged(imeLikelyVisible);
+        }
+
         View bottomSpaceView = mActivity.getTermuxActivityBottomSpaceView();
         if (bottomSpaceView == null) return;
 
@@ -290,7 +299,12 @@ public class TermuxActivityRootView extends LinearLayout implements ViewTreeObse
     public static class WindowInsetsListener implements View.OnApplyWindowInsetsListener {
         @Override
         public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
-            mStatusBarHeight =  WindowInsetsCompat.toWindowInsetsCompat(insets).getInsets(WindowInsetsCompat.Type.statusBars()).top;
+            WindowInsetsCompat insetsCompat = WindowInsetsCompat.toWindowInsetsCompat(insets, v);
+            mStatusBarHeight = insetsCompat.getInsets(WindowInsetsCompat.Type.statusBars()).top;
+            if (v instanceof TermuxActivityRootView && ((TermuxActivityRootView) v).mActivity != null) {
+                boolean imeVisible = insetsCompat.isVisible(WindowInsetsCompat.Type.ime());
+                ((TermuxActivityRootView) v).mActivity.onSoftKeyboardVisibilityChanged(imeVisible);
+            }
             // Let view window handle insets however it wants
             return v.onApplyWindowInsets(insets);
         }

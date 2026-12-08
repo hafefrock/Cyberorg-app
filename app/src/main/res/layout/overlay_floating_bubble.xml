@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/floating_bubble_root"
+    android:layout_width="54dp"
+    android:layout_height="54dp"
+    android:background="@drawable/bg_floating_bubble"
+    android:elevation="8dp"
+    android:padding="12dp">
+
+    <ImageView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="@string/floating_bubble_desc"
+        android:src="@drawable/ic_nav_terminal"
+        android:tint="#FF3FB950" />
+</FrameLayout>

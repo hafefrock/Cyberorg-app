@@ -5,6 +5,7 @@ import android.app.Service;
 import androidx.annotation.NonNull;
 
 import com.termux.app.TermuxService;
+import com.termux.app.floating.FloatingTerminalService;
 import com.termux.shared.termux.shell.command.runner.terminal.TermuxSession;
 import com.termux.shared.termux.terminal.TermuxTerminalSessionClientBase;
 import com.termux.terminal.TerminalSession;
@@ -19,6 +20,21 @@ public class TermuxTerminalSessionServiceClient extends TermuxTerminalSessionCli
 
     public TermuxTerminalSessionServiceClient(TermuxService service) {
         this.mService = service;
+    }
+
+    @Override
+    public void onTextChanged(@NonNull TerminalSession changedSession) {
+        FloatingTerminalService.notifySessionChanged(changedSession);
+    }
+
+    @Override
+    public void onTitleChanged(@NonNull TerminalSession updatedSession) {
+        FloatingTerminalService.notifySessionChanged(updatedSession);
+    }
+
+    @Override
+    public void onSessionFinished(@NonNull TerminalSession finishedSession) {
+        FloatingTerminalService.notifySessionFinished(finishedSession);
     }
 
     @Override

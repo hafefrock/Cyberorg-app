@@ -956,4 +956,12 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
         return mWantsToStop;
     }
 
+    public boolean isWakeLockHeld() {
+        return mWakeLock != null;
+    }
+
+    public synchronized int getTermuxTasksSize() {
+        return mShellManager.mTermuxTasks.size();
+    }
+
 }

@@ -180,6 +180,109 @@ public final class TermuxPreferenceConstants {
         public static final String KEY_CRASH_REPORT_NOTIFICATIONS_ENABLED = "crash_report_notifications_enabled";
         public static final boolean DEFAULT_VALUE_CRASH_REPORT_NOTIFICATIONS_ENABLED = true;
 
+        /**
+         * Defines the key for initial screen tab shown on launch ("dashboard" or "workspace").
+         */
+        public static final String KEY_START_SCREEN = "start_screen";
+        public static final String VALUE_START_SCREEN_DASHBOARD = "dashboard";
+        public static final String VALUE_START_SCREEN_WORKSPACE = "workspace";
+        public static final String DEFAULT_VALUE_START_SCREEN = VALUE_START_SCREEN_DASHBOARD;
+
+        /**
+         * Defines the key for automatically hiding the bottom navigation bar when the soft keyboard is open in workspace.
+         */
+        public static final String KEY_AUTO_HIDE_BOTTOM_BAR = "auto_hide_bottom_bar";
+        public static final boolean DEFAULT_VALUE_AUTO_HIDE_BOTTOM_BAR = true;
+
+        /**
+         * Defines the key for showing the compact workspace header bar above the terminal view.
+         */
+        public static final String KEY_SHOW_WORKSPACE_HEADER = "show_workspace_header";
+        public static final boolean DEFAULT_VALUE_SHOW_WORKSPACE_HEADER = true;
+
+        /**
+         * Defines the key for user-saved custom quick commands on the dashboard.
+         */
+        public static final String KEY_CUSTOM_QUICK_COMMANDS = "custom_quick_commands";
+
+        /**
+         * Defines the key for application UI language ("id", "en", or "system").
+         */
+        public static final String KEY_APP_LANGUAGE = "app_language";
+        public static final String VALUE_APP_LANGUAGE_INDONESIAN = "id";
+        public static final String VALUE_APP_LANGUAGE_ENGLISH = "en";
+        public static final String VALUE_APP_LANGUAGE_SYSTEM = "system";
+        public static final String DEFAULT_VALUE_APP_LANGUAGE = VALUE_APP_LANGUAGE_INDONESIAN;
+
+        /**
+         * Defines the key for whether initial device hardware scan has completed.
+         */
+        public static final String KEY_HARDWARE_SCAN_COMPLETED = "hardware_scan_completed";
+        public static final boolean DEFAULT_VALUE_HARDWARE_SCAN_COMPLETED = false;
+
+        /**
+         * Defines the key for selected desktop performance profile ("lite", "balanced", "performance").
+         */
+        public static final String KEY_DESKTOP_PROFILE = "desktop_profile";
+        public static final String VALUE_DESKTOP_PROFILE_LITE = "lite";
+        public static final String VALUE_DESKTOP_PROFILE_BALANCED = "balanced";
+        public static final String VALUE_DESKTOP_PROFILE_PERFORMANCE = "performance";
+        public static final String DEFAULT_VALUE_DESKTOP_PROFILE = VALUE_DESKTOP_PROFILE_BALANCED;
+
+        /**
+         * Defines the key for desktop virtual display resolution ("auto" or "WxH").
+         */
+        public static final String KEY_DESKTOP_RESOLUTION = "desktop_resolution";
+        public static final String VALUE_DESKTOP_RESOLUTION_AUTO = "auto";
+        public static final String DEFAULT_VALUE_DESKTOP_RESOLUTION = VALUE_DESKTOP_RESOLUTION_AUTO;
+
+        /**
+         * Defines the keys for the built-in Floating Terminal overlay.
+         */
+        public static final String KEY_FLOATING_TERMINAL_ENABLED = "floating_terminal_enabled";
+        public static final boolean DEFAULT_VALUE_FLOATING_TERMINAL_ENABLED = false;
+
+        public static final String KEY_FLOATING_TERMINAL_MODE = "floating_terminal_mode";
+        public static final String VALUE_FLOATING_MODE_MANUAL = "manual";
+        public static final String VALUE_FLOATING_MODE_AUTO_LEAVE = "auto_leave";
+        public static final String VALUE_FLOATING_MODE_BUBBLE = "bubble";
+        public static final String DEFAULT_VALUE_FLOATING_TERMINAL_MODE = VALUE_FLOATING_MODE_MANUAL;
+
+        public static final String KEY_FLOATING_TERMINAL_OPACITY = "floating_terminal_opacity";
+        public static final String DEFAULT_VALUE_FLOATING_TERMINAL_OPACITY = "90";
+
+        public static final String KEY_FLOATING_WINDOW_X = "floating_window_x";
+        public static final String KEY_FLOATING_WINDOW_Y = "floating_window_y";
+        public static final String KEY_FLOATING_WINDOW_W = "floating_window_w";
+        public static final String KEY_FLOATING_WINDOW_H = "floating_window_h";
+
+        /**
+         * Defines the execution target when running foreground widget scripts ("workspace", "floating", or "background").
+         */
+        public static final String KEY_WIDGET_RUN_TARGET = "widget_run_target";
+        public static final String VALUE_WIDGET_TARGET_WORKSPACE = "workspace";
+        public static final String VALUE_WIDGET_TARGET_FLOATING = "floating";
+        public static final String VALUE_WIDGET_TARGET_BACKGROUND = "background";
+        public static final String DEFAULT_VALUE_WIDGET_RUN_TARGET = VALUE_WIDGET_TARGET_WORKSPACE;
+
+        /**
+         * Defines keys for built-in Automation & Boot rules configured in Settings.
+         */
+        public static final String KEY_AUTOMATION_ENABLED = "automation_enabled";
+        public static final boolean DEFAULT_VALUE_AUTOMATION_ENABLED = false;
+
+        public static final String KEY_AUTOMATION_RUN_ON_BOOT = "automation_run_on_boot";
+        public static final boolean DEFAULT_VALUE_AUTOMATION_RUN_ON_BOOT = false;
+
+        public static final String KEY_AUTOMATION_RULES_JSON = "automation_rules_json";
+        public static final String KEY_AUTOMATION_LAST_LOG = "automation_last_log";
+
+        /**
+         * Defines key for built-in Termux:API commands (notification, toast, dialog).
+         */
+        public static final String KEY_BUILTIN_API_ENABLED = "builtin_api_enabled";
+        public static final boolean DEFAULT_VALUE_BUILTIN_API_ENABLED = true;
+
     }
 
 

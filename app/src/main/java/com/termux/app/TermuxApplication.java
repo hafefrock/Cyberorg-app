@@ -13,9 +13,12 @@ import com.termux.shared.termux.file.TermuxFileUtils;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.termux.settings.properties.TermuxAppSharedProperties;
 import com.termux.shared.termux.shell.command.environment.TermuxShellEnvironment;
+import com.termux.shared.shell.am.AmSocketServer;
 import com.termux.shared.termux.shell.am.TermuxAmSocketServer;
 import com.termux.shared.termux.shell.TermuxShellManager;
 import com.termux.shared.termux.theme.TermuxThemeUtils;
+import com.termux.app.api.builtin.BuiltinApiCliInstaller;
+import com.termux.app.api.builtin.BuiltinApiDispatcher;
 
 public class TermuxApplication extends Application {
 
@@ -46,6 +49,12 @@ public class TermuxApplication extends Application {
         // Set NightMode.APP_NIGHT_MODE
         TermuxThemeUtils.setAppNightMode(properties.getNightMode());
 
+        // Apply saved app language (Indonesian / English / System)
+        TermuxAppSharedPreferences appPrefs = TermuxAppSharedPreferences.build(context);
+        if (appPrefs != null) {
+            TermuxActivity.applyAppLanguage(appPrefs.getAppLanguage());
+        }
+
         // Check and create termux files directory. If failed to access it like in case of secondary
         // user or external sd card installation, then don't run files directory related code
         Error error = TermuxFileUtils.isTermuxFilesDirectoryAccessible(this, true, true);
@@ -58,6 +67,10 @@ public class TermuxApplication extends Application {
                 Logger.logErrorExtended(LOG_TAG, "Create apps/termux-app directory failed\n" + error);
                 return;
             }
+
+            // Setup built-in Termux:API handler and CLI wrappers
+            AmSocketServer.setBuiltinApiHandler(new BuiltinApiDispatcher());
+            BuiltinApiCliInstaller.ensureInstalled(false);
 
             // Setup termux-am-socket server
             TermuxAmSocketServer.setupTermuxAmSocketServer(context);

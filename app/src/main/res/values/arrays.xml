@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="pref_start_screen_entries">
+        <item>@string/pref_start_screen_dashboard</item>
+        <item>@string/pref_start_screen_workspace</item>
+    </string-array>
+
+    <string-array name="pref_start_screen_values">
+        <item>dashboard</item>
+        <item>workspace</item>
+    </string-array>
+
+    <string-array name="pref_app_language_entries">
+        <item>@string/pref_app_language_indonesian</item>
+        <item>@string/pref_app_language_english</item>
+        <item>@string/pref_app_language_system</item>
+    </string-array>
+
+    <string-array name="pref_app_language_values">
+        <item>id</item>
+        <item>en</item>
+        <item>system</item>
+    </string-array>
+
+    <string-array name="pref_floating_mode_entries">
+        <item>@string/pref_floating_mode_manual</item>
+        <item>@string/pref_floating_mode_auto_leave</item>
+        <item>@string/pref_floating_mode_bubble</item>
+    </string-array>
+
+    <string-array name="pref_floating_mode_values">
+        <item>manual</item>
+        <item>auto_leave</item>
+        <item>bubble</item>
+    </string-array>
+
+    <string-array name="pref_floating_opacity_entries">
+        <item>@string/pref_floating_opacity_100</item>
+        <item>90%</item>
+        <item>80%</item>
+        <item>@string/pref_floating_opacity_70</item>
+    </string-array>
+
+    <string-array name="pref_floating_opacity_values">
+        <item>100</item>
+        <item>90</item>
+        <item>80</item>
+        <item>70</item>
+    </string-array>
+
+    <string-array name="pref_widget_target_entries">
+        <item>@string/pref_widget_target_workspace</item>
+        <item>@string/pref_widget_target_floating</item>
+        <item>@string/pref_widget_target_background</item>
+    </string-array>
+
+    <string-array name="pref_widget_target_values">
+        <item>workspace</item>
+        <item>floating</item>
+        <item>background</item>
+    </string-array>
+</resources>

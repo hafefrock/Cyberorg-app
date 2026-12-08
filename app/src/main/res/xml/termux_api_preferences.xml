@@ -1,8 +1,62 @@
 <PreferenceScreen xmlns:app="http://schemas.android.com/apk/res-auto">
 
-    <Preference
-        app:title="@string/termux_debugging_preferences_title"
-        app:summary="@string/termux_debugging_preferences_summary"
-        app:fragment="com.termux.app.fragments.settings.termux_api.DebuggingPreferencesFragment"/>
+    <PreferenceCategory
+        app:key="api_core_category"
+        app:title="@string/api_pref_core_header">
+
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:key="builtin_api_enabled"
+            app:summaryOff="@string/api_pref_enabled_off"
+            app:summaryOn="@string/api_pref_enabled_on"
+            app:title="@string/api_pref_enabled_title" />
+
+        <Preference
+            app:key="api_notification_permission"
+            app:persistent="false"
+            app:title="@string/api_pref_notif_perm_title" />
+
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        app:key="api_test_category"
+        app:title="@string/api_pref_test_header">
+
+        <Preference
+            app:key="api_test_toast"
+            app:persistent="false"
+            app:summary="@string/api_pref_test_toast_summary"
+            app:title="@string/api_pref_test_toast_title" />
+
+        <Preference
+            app:key="api_test_notification"
+            app:persistent="false"
+            app:summary="@string/api_pref_test_notif_summary"
+            app:title="@string/api_pref_test_notif_title" />
+
+        <Preference
+            app:key="api_test_dialog"
+            app:persistent="false"
+            app:summary="@string/api_pref_test_dialog_summary"
+            app:title="@string/api_pref_test_dialog_title" />
+
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        app:key="api_cli_category"
+        app:title="@string/api_pref_cli_header">
+
+        <Preference
+            app:key="api_install_cli"
+            app:persistent="false"
+            app:title="@string/api_pref_install_cli_title" />
+
+        <Preference
+            app:key="api_examples_guide"
+            app:persistent="false"
+            app:summary="@string/api_pref_guide_summary"
+            app:title="@string/api_pref_guide_title" />
+
+    </PreferenceCategory>
 
 </PreferenceScreen>

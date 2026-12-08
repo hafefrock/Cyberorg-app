@@ -258,4 +258,165 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
         SharedPreferenceUtils.setBoolean(mSharedPreferences, TERMUX_APP.KEY_CRASH_REPORT_NOTIFICATIONS_ENABLED, value, false);
     }
 
+
+
+    public String getStartScreen() {
+        return SharedPreferenceUtils.getString(mSharedPreferences, TERMUX_APP.KEY_START_SCREEN, TERMUX_APP.DEFAULT_VALUE_START_SCREEN, true);
+    }
+
+    public void setStartScreen(String value) {
+        SharedPreferenceUtils.setString(mSharedPreferences, TERMUX_APP.KEY_START_SCREEN, value, false);
+    }
+
+    public boolean isAutoHideBottomBarEnabled() {
+        return SharedPreferenceUtils.getBoolean(mSharedPreferences, TERMUX_APP.KEY_AUTO_HIDE_BOTTOM_BAR, TERMUX_APP.DEFAULT_VALUE_AUTO_HIDE_BOTTOM_BAR);
+    }
+
+    public void setAutoHideBottomBarEnabled(boolean value) {
+        SharedPreferenceUtils.setBoolean(mSharedPreferences, TERMUX_APP.KEY_AUTO_HIDE_BOTTOM_BAR, value, false);
+    }
+
+    public boolean shouldShowWorkspaceHeader() {
+        return SharedPreferenceUtils.getBoolean(mSharedPreferences, TERMUX_APP.KEY_SHOW_WORKSPACE_HEADER, TERMUX_APP.DEFAULT_VALUE_SHOW_WORKSPACE_HEADER);
+    }
+
+    public void setShowWorkspaceHeader(boolean value) {
+        SharedPreferenceUtils.setBoolean(mSharedPreferences, TERMUX_APP.KEY_SHOW_WORKSPACE_HEADER, value, false);
+    }
+
+    public String getCustomQuickCommandsJson() {
+        return SharedPreferenceUtils.getString(mSharedPreferences, TERMUX_APP.KEY_CUSTOM_QUICK_COMMANDS, "[]", true);
+    }
+
+    public void setCustomQuickCommandsJson(String value) {
+        SharedPreferenceUtils.setString(mSharedPreferences, TERMUX_APP.KEY_CUSTOM_QUICK_COMMANDS, value, false);
+    }
+
+    public String getAppLanguage() {
+        return SharedPreferenceUtils.getString(mSharedPreferences, TERMUX_APP.KEY_APP_LANGUAGE, TERMUX_APP.DEFAULT_VALUE_APP_LANGUAGE, true);
+    }
+
+    public void setAppLanguage(String value) {
+        SharedPreferenceUtils.setString(mSharedPreferences, TERMUX_APP.KEY_APP_LANGUAGE, value, false);
+    }
+
+    public boolean isHardwareScanCompleted() {
+        return SharedPreferenceUtils.getBoolean(mSharedPreferences, TERMUX_APP.KEY_HARDWARE_SCAN_COMPLETED, TERMUX_APP.DEFAULT_VALUE_HARDWARE_SCAN_COMPLETED);
+    }
+
+    public void setHardwareScanCompleted(boolean value) {
+        SharedPreferenceUtils.setBoolean(mSharedPreferences, TERMUX_APP.KEY_HARDWARE_SCAN_COMPLETED, value, false);
+    }
+
+    public String getDesktopProfile() {
+        return SharedPreferenceUtils.getString(mSharedPreferences, TERMUX_APP.KEY_DESKTOP_PROFILE, TERMUX_APP.DEFAULT_VALUE_DESKTOP_PROFILE, true);
+    }
+
+    public void setDesktopProfile(String value) {
+        SharedPreferenceUtils.setString(mSharedPreferences, TERMUX_APP.KEY_DESKTOP_PROFILE, value, false);
+    }
+
+    public String getDesktopResolution() {
+        return SharedPreferenceUtils.getString(mSharedPreferences, TERMUX_APP.KEY_DESKTOP_RESOLUTION, TERMUX_APP.DEFAULT_VALUE_DESKTOP_RESOLUTION, true);
+    }
+
+    public void setDesktopResolution(String value) {
+        SharedPreferenceUtils.setString(mSharedPreferences, TERMUX_APP.KEY_DESKTOP_RESOLUTION, value, false);
+    }
+
+    public boolean isFloatingTerminalEnabled() {
+        return SharedPreferenceUtils.getBoolean(mSharedPreferences, TERMUX_APP.KEY_FLOATING_TERMINAL_ENABLED, TERMUX_APP.DEFAULT_VALUE_FLOATING_TERMINAL_ENABLED);
+    }
+
+    public void setFloatingTerminalEnabled(boolean value) {
+        SharedPreferenceUtils.setBoolean(mSharedPreferences, TERMUX_APP.KEY_FLOATING_TERMINAL_ENABLED, value, false);
+    }
+
+    public String getFloatingTerminalMode() {
+        return SharedPreferenceUtils.getString(mSharedPreferences, TERMUX_APP.KEY_FLOATING_TERMINAL_MODE, TERMUX_APP.DEFAULT_VALUE_FLOATING_TERMINAL_MODE, true);
+    }
+
+    public void setFloatingTerminalMode(String value) {
+        SharedPreferenceUtils.setString(mSharedPreferences, TERMUX_APP.KEY_FLOATING_TERMINAL_MODE, value, false);
+    }
+
+    public String getFloatingTerminalOpacity() {
+        return SharedPreferenceUtils.getString(mSharedPreferences, TERMUX_APP.KEY_FLOATING_TERMINAL_OPACITY, TERMUX_APP.DEFAULT_VALUE_FLOATING_TERMINAL_OPACITY, true);
+    }
+
+    public void setFloatingTerminalOpacity(String value) {
+        SharedPreferenceUtils.setString(mSharedPreferences, TERMUX_APP.KEY_FLOATING_TERMINAL_OPACITY, value, false);
+    }
+
+    public int getFloatingWindowX(int defaultValue) {
+        return SharedPreferenceUtils.getInt(mSharedPreferences, TERMUX_APP.KEY_FLOATING_WINDOW_X, defaultValue);
+    }
+
+    public int getFloatingWindowY(int defaultValue) {
+        return SharedPreferenceUtils.getInt(mSharedPreferences, TERMUX_APP.KEY_FLOATING_WINDOW_Y, defaultValue);
+    }
+
+    public int getFloatingWindowWidth(int defaultValue) {
+        return SharedPreferenceUtils.getInt(mSharedPreferences, TERMUX_APP.KEY_FLOATING_WINDOW_W, defaultValue);
+    }
+
+    public int getFloatingWindowHeight(int defaultValue) {
+        return SharedPreferenceUtils.getInt(mSharedPreferences, TERMUX_APP.KEY_FLOATING_WINDOW_H, defaultValue);
+    }
+
+    public void setFloatingWindowBounds(int x, int y, int width, int height) {
+        SharedPreferenceUtils.setInt(mSharedPreferences, TERMUX_APP.KEY_FLOATING_WINDOW_X, x, false);
+        SharedPreferenceUtils.setInt(mSharedPreferences, TERMUX_APP.KEY_FLOATING_WINDOW_Y, y, false);
+        SharedPreferenceUtils.setInt(mSharedPreferences, TERMUX_APP.KEY_FLOATING_WINDOW_W, width, false);
+        SharedPreferenceUtils.setInt(mSharedPreferences, TERMUX_APP.KEY_FLOATING_WINDOW_H, height, false);
+    }
+
+    public String getWidgetRunTarget() {
+        return SharedPreferenceUtils.getString(mSharedPreferences, TERMUX_APP.KEY_WIDGET_RUN_TARGET, TERMUX_APP.DEFAULT_VALUE_WIDGET_RUN_TARGET, true);
+    }
+
+    public void setWidgetRunTarget(String value) {
+        SharedPreferenceUtils.setString(mSharedPreferences, TERMUX_APP.KEY_WIDGET_RUN_TARGET, value, false);
+    }
+
+    public boolean isAutomationEnabled() {
+        return SharedPreferenceUtils.getBoolean(mSharedPreferences, TERMUX_APP.KEY_AUTOMATION_ENABLED, TERMUX_APP.DEFAULT_VALUE_AUTOMATION_ENABLED);
+    }
+
+    public void setAutomationEnabled(boolean value) {
+        SharedPreferenceUtils.setBoolean(mSharedPreferences, TERMUX_APP.KEY_AUTOMATION_ENABLED, value, false);
+    }
+
+    public boolean isAutomationRunOnBootEnabled() {
+        return SharedPreferenceUtils.getBoolean(mSharedPreferences, TERMUX_APP.KEY_AUTOMATION_RUN_ON_BOOT, TERMUX_APP.DEFAULT_VALUE_AUTOMATION_RUN_ON_BOOT);
+    }
+
+    public void setAutomationRunOnBootEnabled(boolean value) {
+        SharedPreferenceUtils.setBoolean(mSharedPreferences, TERMUX_APP.KEY_AUTOMATION_RUN_ON_BOOT, value, false);
+    }
+
+    public String getAutomationRulesJson() {
+        return SharedPreferenceUtils.getString(mSharedPreferences, TERMUX_APP.KEY_AUTOMATION_RULES_JSON, "[]", true);
+    }
+
+    public void setAutomationRulesJson(String value) {
+        SharedPreferenceUtils.setString(mSharedPreferences, TERMUX_APP.KEY_AUTOMATION_RULES_JSON, value, false);
+    }
+
+    public String getAutomationLastLog() {
+        return SharedPreferenceUtils.getString(mSharedPreferences, TERMUX_APP.KEY_AUTOMATION_LAST_LOG, "", true);
+    }
+
+    public void setAutomationLastLog(String value) {
+        SharedPreferenceUtils.setString(mSharedPreferences, TERMUX_APP.KEY_AUTOMATION_LAST_LOG, value, false);
+    }
+
+    public boolean isBuiltinApiEnabled() {
+        return SharedPreferenceUtils.getBoolean(mSharedPreferences, TERMUX_APP.KEY_BUILTIN_API_ENABLED, TERMUX_APP.DEFAULT_VALUE_BUILTIN_API_ENABLED);
+    }
+
+    public void setBuiltinApiEnabled(boolean value) {
+        SharedPreferenceUtils.setBoolean(mSharedPreferences, TERMUX_APP.KEY_BUILTIN_API_ENABLED, value, false);
+    }
+
 }

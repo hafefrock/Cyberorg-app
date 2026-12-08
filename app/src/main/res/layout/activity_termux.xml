@@ -7,102 +7,264 @@
     android:orientation="vertical"
     android:fitsSystemWindows="true">
 
-    <RelativeLayout
-        android:id="@+id/activity_termux_root_relative_layout"
+    <FrameLayout
+        android:id="@+id/tab_content_frame"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1"
-        android:layout_marginHorizontal="3dp"
-        android:layout_marginVertical="0dp"
-        android:orientation="vertical">
+        android:layout_weight="1">
 
-        <androidx.drawerlayout.widget.DrawerLayout
-            android:id="@+id/drawer_layout"
+        <!-- Tab 0: Dashboard -->
+        <include layout="@layout/tab_dashboard" />
+
+        <!-- Tab 1: Workspace (Terminal) -->
+        <LinearLayout
+            android:id="@+id/tab_workspace_container"
             android:layout_width="match_parent"
-            android:layout_alignParentTop="true"
-            android:layout_above="@+id/terminal_toolbar_view_pager"
-            android:layout_height="match_parent">
-
-            <com.termux.view.TerminalView
-                android:id="@+id/terminal_view"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:defaultFocusHighlightEnabled="false"
-                android:focusableInTouchMode="true"
-                android:scrollbarThumbVertical="@drawable/terminal_scroll_shape"
-                android:scrollbars="vertical"
-                tools:ignore="UnusedAttribute" />
+            android:layout_height="match_parent"
+            android:orientation="vertical"
+            android:visibility="gone">
 
             <LinearLayout
-                android:id="@+id/left_drawer"
-                android:layout_width="240dp"
-                android:layout_height="match_parent"
-                android:layout_gravity="start"
-                android:choiceMode="singleChoice"
-                android:divider="@android:color/transparent"
-                android:dividerHeight="0dp"
-                android:descendantFocusability="blocksDescendants"
-                android:orientation="vertical"
-                android:background="?attr/termuxActivityDrawerBackground">
+                android:id="@+id/workspace_top_bar"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:background="@color/console_workspace_bar_bg"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="4dp">
 
-                <LinearLayout
-                    android:layout_width="match_parent"
+                <ImageButton
+                    android:id="@+id/workspace_menu_button"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/workspace_menu_desc"
+                    android:src="@drawable/ic_menu"
+                    app:tint="@color/console_workspace_bar_text" />
+
+                <TextView
+                    android:id="@+id/workspace_session_title"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:orientation="horizontal">
-                    <ImageButton
-                        android:id="@+id/settings_button"
-                        android:layout_width="40dp"
-                        android:layout_height="40dp"
-                        android:src="@drawable/ic_settings"
-                        android:background="@null"
-                        android:contentDescription="@string/action_open_settings"
-                        app:tint="?attr/termuxActivityDrawerImageTint" />
-                </LinearLayout>
-
-                <ListView
-                    android:id="@+id/terminal_sessions_list"
-                    android:layout_width="match_parent"
-                    android:layout_height="0dp"
-                    android:layout_gravity="top"
                     android:layout_weight="1"
-                    android:choiceMode="singleChoice"
-                    android:longClickable="true" />
+                    android:ellipsize="end"
+                    android:fontFamily="monospace"
+                    android:maxLines="1"
+                    android:paddingHorizontal="6dp"
+                    android:text="@string/workspace_no_session"
+                    android:textColor="@color/console_workspace_bar_text"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
 
-                <LinearLayout
-                    style="?android:attr/buttonBarStyle"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal">
+                <ImageButton
+                    android:id="@+id/workspace_float_button"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/workspace_float_desc"
+                    android:src="@drawable/ic_float_window"
+                    android:visibility="gone"
+                    app:tint="@color/console_workspace_bar_text" />
 
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/toggle_keyboard_button"
-                        style="?android:attr/buttonBarButtonStyle"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:text="@string/action_toggle_soft_keyboard" />
+                <ImageButton
+                    android:id="@+id/workspace_keyboard_button"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/workspace_keyboard_desc"
+                    android:src="@drawable/ic_keyboard"
+                    app:tint="@color/console_workspace_bar_text" />
 
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/new_session_button"
-                        style="?android:attr/buttonBarButtonStyle"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:text="@string/action_new_session" />
-                </LinearLayout>
+                <ImageButton
+                    android:id="@+id/workspace_new_session_button"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/workspace_new_session_desc"
+                    android:src="@drawable/ic_add"
+                    app:tint="@color/console_workspace_bar_text" />
+
+                <ImageButton
+                    android:id="@+id/workspace_more_button"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/workspace_more_desc"
+                    android:src="@drawable/ic_more_vert"
+                    app:tint="@color/console_workspace_bar_text" />
             </LinearLayout>
 
-        </androidx.drawerlayout.widget.DrawerLayout>
+            <RelativeLayout
+                android:id="@+id/activity_termux_root_relative_layout"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_marginHorizontal="3dp"
+                android:layout_marginVertical="0dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
 
-        <androidx.viewpager.widget.ViewPager
-            android:id="@+id/terminal_toolbar_view_pager"
-            android:visibility="gone"
+                <androidx.drawerlayout.widget.DrawerLayout
+                    android:id="@+id/drawer_layout"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:layout_above="@+id/terminal_toolbar_view_pager"
+                    android:layout_alignParentTop="true">
+
+                    <com.termux.view.TerminalView
+                        android:id="@+id/terminal_view"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:defaultFocusHighlightEnabled="false"
+                        android:focusableInTouchMode="true"
+                        android:scrollbarThumbVertical="@drawable/terminal_scroll_shape"
+                        android:scrollbars="vertical"
+                        tools:ignore="UnusedAttribute" />
+
+                    <LinearLayout
+                        android:id="@+id/left_drawer"
+                        android:layout_width="240dp"
+                        android:layout_height="match_parent"
+                        android:layout_gravity="start"
+                        android:background="?attr/termuxActivityDrawerBackground"
+                        android:choiceMode="singleChoice"
+                        android:descendantFocusability="blocksDescendants"
+                        android:divider="@android:color/transparent"
+                        android:dividerHeight="0dp"
+                        android:orientation="vertical">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="horizontal">
+                            <ImageButton
+                                android:id="@+id/settings_button"
+                                android:layout_width="48dp"
+                                android:layout_height="48dp"
+                                android:background="@null"
+                                android:contentDescription="@string/action_open_settings"
+                                android:src="@drawable/ic_settings"
+                                app:tint="?attr/termuxActivityDrawerImageTint" />
+                        </LinearLayout>
+
+                        <ListView
+                            android:id="@+id/terminal_sessions_list"
+                            android:layout_width="match_parent"
+                            android:layout_height="0dp"
+                            android:layout_gravity="top"
+                            android:layout_weight="1"
+                            android:choiceMode="singleChoice"
+                            android:longClickable="true" />
+
+                        <LinearLayout
+                            style="?android:attr/buttonBarStyle"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="horizontal">
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/toggle_keyboard_button"
+                                style="?android:attr/buttonBarButtonStyle"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:text="@string/action_toggle_soft_keyboard" />
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/new_session_button"
+                                style="?android:attr/buttonBarButtonStyle"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:text="@string/action_new_session" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                </androidx.drawerlayout.widget.DrawerLayout>
+
+                <androidx.viewpager.widget.ViewPager
+                    android:id="@+id/terminal_toolbar_view_pager"
+                    android:layout_width="match_parent"
+                    android:layout_height="37.5dp"
+                    android:layout_alignParentBottom="true"
+                    android:background="@color/black"
+                    android:visibility="gone" />
+
+            </RelativeLayout>
+        </LinearLayout>
+
+        <!-- Tab 2: Settings -->
+        <LinearLayout
+            android:id="@+id/tab_settings_container"
             android:layout_width="match_parent"
-            android:layout_height="37.5dp"
-            android:background="@color/black"
-            android:layout_alignParentBottom="true" />
+            android:layout_height="match_parent"
+            android:background="@color/console_bg"
+            android:clickable="true"
+            android:focusable="true"
+            android:orientation="vertical"
+            android:theme="@style/Theme.TermuxApp.DayNight.NoActionBar"
+            android:visibility="gone">
 
-    </RelativeLayout>
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:background="@color/console_surface"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="12dp">
+
+                <ImageButton
+                    android:id="@+id/settings_tab_back_button"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/settings_back_desc"
+                    android:src="@drawable/ic_arrow_back"
+                    android:visibility="gone"
+                    app:tint="@color/console_text_primary" />
+
+                <TextView
+                    android:id="@+id/settings_tab_title"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:paddingHorizontal="8dp"
+                    android:text="@string/tab_settings"
+                    android:textColor="@color/console_text_primary"
+                    android:textSize="18sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:background="@color/console_border" />
+
+            <FrameLayout
+                android:id="@+id/settings_container"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1" />
+        </LinearLayout>
+
+    </FrameLayout>
+
+    <View
+        android:id="@+id/bottom_navigation_divider"
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/console_border" />
+
+    <com.google.android.material.bottomnavigation.BottomNavigationView
+        android:id="@+id/bottom_navigation"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/console_nav_bg"
+        app:elevation="0dp"
+        app:itemIconTint="@color/bottom_nav_color_state"
+        app:itemRippleColor="@color/console_accent_soft"
+        app:itemTextColor="@color/bottom_nav_color_state"
+        app:labelVisibilityMode="labeled"
+        app:menu="@menu/bottom_nav_menu" />
 
     <View
         android:id="@+id/activity_termux_bottom_space_view"

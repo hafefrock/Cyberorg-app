@@ -1,0 +1,42 @@
+<PreferenceScreen xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <PreferenceCategory
+        app:key="automation_general_category"
+        app:title="@string/pref_automation_general_header">
+
+        <SwitchPreferenceCompat
+            app:defaultValue="false"
+            app:key="automation_enabled"
+            app:summaryOff="@string/pref_automation_enabled_off"
+            app:summaryOn="@string/pref_automation_enabled_on"
+            app:title="@string/pref_automation_enabled_title" />
+
+        <SwitchPreferenceCompat
+            app:defaultValue="false"
+            app:dependency="automation_enabled"
+            app:key="automation_run_on_boot"
+            app:title="@string/pref_automation_boot_title" />
+
+        <Preference
+            app:dependency="automation_enabled"
+            app:key="automation_add_rule_pref"
+            app:persistent="false"
+            app:summary="@string/pref_automation_add_rule_summary"
+            app:title="@string/pref_automation_add_rule_title" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        app:key="automation_rules_category"
+        app:title="@string/pref_automation_rules_header" />
+
+    <PreferenceCategory
+        app:key="automation_status_category"
+        app:title="@string/pref_automation_status_header">
+
+        <Preference
+            app:key="automation_last_log_pref"
+            app:persistent="false"
+            app:title="@string/pref_automation_last_log_title" />
+    </PreferenceCategory>
+
+</PreferenceScreen>

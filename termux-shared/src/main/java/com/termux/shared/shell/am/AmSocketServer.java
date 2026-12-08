@@ -61,6 +61,19 @@ public class AmSocketServer {
 
     public static final String LOG_TAG = "AmSocketServer";
 
+    public static final String BUILTIN_API_COMMAND_PREFIX = "__termux_api__";
+
+    public interface BuiltinCommandHandler {
+        int handle(@NonNull Context context, @NonNull String[] args,
+                   @NonNull StringBuilder stdout, @NonNull StringBuilder stderr);
+    }
+
+    private static volatile BuiltinCommandHandler sBuiltinApiHandler;
+
+    public static void setBuiltinApiHandler(@Nullable BuiltinCommandHandler handler) {
+        sBuiltinApiHandler = handler;
+    }
+
     /**
      * Create the {@link AmSocketServer} {@link LocalServerSocket} and start listening for new {@link LocalClientSocket}.
      *
@@ -108,6 +121,25 @@ public class AmSocketServer {
 
         Logger.logDebug(LOG_TAG, "am command received from peer " + clientSocket.getPeerCred().getMinimalString() +
             "\n" + ExecutionCommand.getArgumentsLogString("am command", amCommandArray));
+
+        if (amCommandArray.length >= 1 && BUILTIN_API_COMMAND_PREFIX.equals(amCommandArray[0])) {
+            StringBuilder stdout = new StringBuilder();
+            StringBuilder stderr = new StringBuilder();
+            BuiltinCommandHandler handler = sBuiltinApiHandler;
+            if (handler == null) {
+                sendResultToClient(localSocketManager, clientSocket, 1, "", "Built-in Termux:API bridge is not initialized.");
+                return;
+            }
+            int code;
+            try {
+                code = handler.handle(localSocketManager.getContext(), amCommandArray, stdout, stderr);
+            } catch (Exception e) {
+                code = 1;
+                stderr.append(e.getMessage() != null ? e.getMessage() : e.toString());
+            }
+            sendResultToClient(localSocketManager, clientSocket, code, stdout.toString(), stderr.toString());
+            return;
+        }
 
         AmSocketServerRunConfig amSocketServerRunConfig = (AmSocketServerRunConfig) localSocketManager.getLocalSocketRunConfig();
 
