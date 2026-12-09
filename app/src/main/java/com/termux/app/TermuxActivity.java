@@ -554,6 +554,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void setActivityTheme() {
         mAppliedAppTheme = TermuxAppThemeUtils.getSavedAppTheme(this);
         TermuxAppThemeUtils.applyTermuxActivityTheme(this);
+        McpBaseRuntime.syncAppTheme(this, mAppliedAppTheme);
 
         // Update NightMode.APP_NIGHT_MODE
         TermuxThemeUtils.setAppNightMode(mProperties.getNightMode());
@@ -1250,6 +1251,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         Logger.logInfoAndShowToast(TermuxActivity.this, LOG_TAG,
                             getString(com.termux.shared.R.string.msg_storage_permission_granted_on_request));
 
+                    McpBaseRuntime.syncAllFilesAccess(TermuxActivity.this, true);
                     TermuxInstaller.setupStorageSymlinks(TermuxActivity.this);
                 } else {
                     if (isPermissionCallback)

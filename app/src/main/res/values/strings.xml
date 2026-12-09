@@ -283,6 +283,19 @@
     <string name="workspace_no_session">No active session</string>
 
     <!-- UI & Navigation Settings -->
+    <string name="pref_terminal_access_header">System &amp; Terminal Control</string>
+    <string name="pref_allow_external_apps_title">Allow Terminal Control (MCP &amp; External Apps)</string>
+    <string name="pref_allow_external_apps_on">Enabled. AI/MCP can run Termux commands directly, and external apps with RUN_COMMAND permission are allowed (allow-external-apps = true).</string>
+    <string name="pref_allow_external_apps_off">Disabled. Both AI/MCP terminal execution and external RUN_COMMAND requests are blocked.</string>
+    <string name="pref_unified_wakelock_title">WakeLock (Keep Awake)</string>
+    <string name="pref_unified_wakelock_on">Active. Automatically keeps CPU &amp; Wi-Fi awake while Terminal sessions or MCP Server are running.</string>
+    <string name="pref_unified_wakelock_off">Off. Device may sleep normally unless enabled from settings, Dashboard, or notification.</string>
+    <string name="pref_all_files_access_title">All Files Access</string>
+    <string name="pref_all_files_access_on">Granted · Terminal (~/storage) and MCP Files are ready</string>
+    <string name="pref_all_files_access_off">Not granted · Tap to allow access to all files</string>
+    <string name="pref_battery_unrestricted_title">Unrestricted Battery</string>
+    <string name="pref_battery_unrestricted_on">Unrestricted · Runs reliably in the background</string>
+    <string name="pref_battery_unrestricted_off">Optimized · Tap to disable battery optimization</string>
     <string name="termux_ui_navigation_header">Navigation &amp; Display</string>
     <string name="pref_app_language_title">Language</string>
     <string name="pref_app_language_indonesian">Indonesian</string>

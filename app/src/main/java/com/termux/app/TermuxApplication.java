@@ -4,6 +4,7 @@ import android.app.Application;
 import android.content.Context;
 
 import com.termux.BuildConfig;
+import com.termux.shared.android.PermissionUtils;
 import com.termux.shared.errors.Error;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.termux.TermuxBootstrap;
@@ -20,6 +21,8 @@ import com.termux.shared.termux.shell.TermuxShellManager;
 import com.termux.shared.termux.theme.TermuxThemeUtils;
 import com.termux.app.api.builtin.BuiltinApiCliInstaller;
 import com.termux.app.api.builtin.BuiltinApiDispatcher;
+import com.termux.app.mcp.TermuxMcpHost;
+import com.termux.app.theme.TermuxAppThemeUtils;
 
 import io.github.hafefrock.mcpbase.McpBaseRuntime;
 
@@ -59,8 +62,15 @@ public class TermuxApplication extends Application {
         McpBaseRuntime.initialize(
             context,
             TermuxActivity.class,
-            intent -> intent.putExtra(TermuxActivity.EXTRA_OPEN_MCP_TAB, true)
+            intent -> intent.putExtra(TermuxActivity.EXTRA_OPEN_MCP_TAB, true),
+            new TermuxMcpHost(context)
         );
+        McpBaseRuntime.syncAppTheme(context, TermuxAppThemeUtils.getSavedAppTheme(context));
+        McpBaseRuntime.syncAllFilesAccess(
+            context,
+            PermissionUtils.checkStoragePermission(context, PermissionUtils.isLegacyExternalStoragePossible(context))
+        );
+        McpBaseRuntime.setWakeLockSyncListener(context, TermuxService::syncWakeLockFromUnifiedSetting);
 
         // Check and create termux files directory. If failed to access it like in case of secondary
         // user or external sd card installation, then don't run files directory related code

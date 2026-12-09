@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -40,13 +41,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import io.github.hafefrock.mcpbase.ui.theme.HackerAccent
-import io.github.hafefrock.mcpbase.ui.theme.HackerBackground
-import io.github.hafefrock.mcpbase.ui.theme.HackerDivider
-import io.github.hafefrock.mcpbase.ui.theme.HackerSecondaryAccent
-import io.github.hafefrock.mcpbase.ui.theme.HackerSurface
-import io.github.hafefrock.mcpbase.ui.theme.HackerTextMuted
-import io.github.hafefrock.mcpbase.ui.theme.HackerTextPrimary
 import io.github.hafefrock.mcpbase.ui.theme.JetBrainsMonoFontFamily
 
 private val MATRIX_GLYPHS =
@@ -58,6 +52,8 @@ fun TerminalBootOverlay(
   onFinished: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
+  val colorScheme = MaterialTheme.colorScheme
+  val isDark = colorScheme.background.luminance() < 0.5f
   val progress = remember { Animatable(0f) }
   val textMeasurer = rememberTextMeasurer()
   val glyphStyle = remember {
@@ -86,7 +82,7 @@ fun TerminalBootOverlay(
     modifier =
       modifier
         .fillMaxSize()
-        .background(HackerBackground)
+        .background(colorScheme.background)
         .clickable(
           interactionSource = remember { MutableInteractionSource() },
           indication = null,
@@ -106,7 +102,7 @@ fun TerminalBootOverlay(
           Brush.radialGradient(
             colors =
               listOf(
-                HackerAccent.copy(alpha = 0.10f),
+                colorScheme.primary.copy(alpha = if (isDark) 0.10f else 0.08f),
                 Color.Transparent,
               ),
             center = Offset(size.width * 0.5f, size.height * 0.4f),
@@ -131,11 +127,20 @@ fun TerminalBootOverlay(
             val layout = measuredGlyphs[glyphIndex]
             val fade = (trailLength - t).toFloat() / trailLength.toFloat()
             val glyphColor =
-              when (t) {
-                0 -> HackerTextPrimary.copy(alpha = 0.95f)
-                1,
-                2 -> HackerAccent.copy(alpha = 0.85f * fade)
-                else -> HackerAccent.copy(alpha = (0.55f * fade).coerceAtLeast(0.06f))
+              if (isDark) {
+                when (t) {
+                  0 -> colorScheme.onBackground.copy(alpha = 0.95f)
+                  1,
+                  2 -> colorScheme.primary.copy(alpha = 0.85f * fade)
+                  else -> colorScheme.primary.copy(alpha = (0.55f * fade).coerceAtLeast(0.06f))
+                }
+              } else {
+                when (t) {
+                  0 -> colorScheme.primary.copy(alpha = 0.65f)
+                  1,
+                  2 -> colorScheme.primary.copy(alpha = 0.45f * fade)
+                  else -> colorScheme.primary.copy(alpha = (0.28f * fade).coerceAtLeast(0.04f))
+                }
               }
             drawText(
               textLayoutResult = layout,
@@ -149,7 +154,12 @@ fun TerminalBootOverlay(
       // Fine CRT scanlines
       val scanPitch = 3.dp.toPx()
       var sy = 0f
-      val scanColor = Color.Black.copy(alpha = 0.28f)
+      val scanColor =
+        if (isDark) {
+          Color.Black.copy(alpha = 0.28f)
+        } else {
+          colorScheme.outline.copy(alpha = 0.12f)
+        }
       while (sy <= size.height) {
         drawLine(scanColor, Offset(0f, sy), Offset(size.width, sy), strokeWidth = 1f)
         sy += scanPitch
@@ -157,9 +167,9 @@ fun TerminalBootOverlay(
     }
 
     Surface(
-      color = HackerSurface.copy(alpha = 0.92f),
+      color = colorScheme.surface.copy(alpha = 0.94f),
       shape = RoundedCornerShape(3.dp),
-      border = BorderStroke(1.dp, HackerDivider),
+      border = BorderStroke(1.dp, colorScheme.outline),
       modifier =
         Modifier.align(Alignment.BottomCenter)
           .windowInsetsPadding(WindowInsets.safeDrawing)
@@ -179,12 +189,12 @@ fun TerminalBootOverlay(
           Text(
             text = "root@mcpbase:~# ./boot --daemon",
             style = MaterialTheme.typography.labelMedium.copy(fontFamily = JetBrainsMonoFontFamily),
-            color = HackerAccent,
+            color = colorScheme.primary,
           )
           Text(
             text = "${(p * 100).toInt().coerceIn(0, 100)}%",
             style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFontFamily),
-            color = HackerSecondaryAccent,
+            color = colorScheme.secondary,
           )
         }
         Spacer(modifier = Modifier.height(2.dp))
@@ -192,21 +202,21 @@ fun TerminalBootOverlay(
           Text(
             text = "> init kernel_bridge ......... [OK]",
             style = MaterialTheme.typography.bodySmall.copy(fontFamily = JetBrainsMonoFontFamily),
-            color = HackerTextMuted,
+            color = colorScheme.onSurfaceVariant,
           )
         }
         if (p >= 0.45f) {
           Text(
             text = "> bind 127.0.0.1:$port ........ [OK]",
             style = MaterialTheme.typography.bodySmall.copy(fontFamily = JetBrainsMonoFontFamily),
-            color = HackerTextMuted,
+            color = colorScheme.onSurfaceVariant,
           )
         }
         if (p >= 0.72f) {
           Text(
             text = "> terminal session ready${if (cursorOn) "_" else " "}",
             style = MaterialTheme.typography.bodySmall.copy(fontFamily = JetBrainsMonoFontFamily),
-            color = HackerTextPrimary,
+            color = colorScheme.onSurface,
           )
         }
       }

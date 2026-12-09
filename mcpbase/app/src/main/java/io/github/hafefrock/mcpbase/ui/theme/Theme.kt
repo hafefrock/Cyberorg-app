@@ -1,14 +1,16 @@
 package io.github.hafefrock.mcpbase.ui.theme
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 
 val LocalAppTheme = staticCompositionLocalOf { AppTheme.DEFAULT }
 
-private val McpDefaultColorScheme =
+private val McpDefaultDarkColorScheme =
   darkColorScheme(
     primary = McpAccent,
     onPrimary = McpOnAccent,
@@ -32,9 +34,39 @@ private val McpDefaultColorScheme =
     outlineVariant = McpDivider,
     error = McpDanger,
     onError = McpOnDanger,
+    errorContainer = McpDangerContainer,
+    onErrorContainer = McpOnDangerContainer,
   )
 
-private val McpCyberpunkColorScheme =
+private val McpDefaultLightColorScheme =
+  lightColorScheme(
+    primary = McpLightAccent,
+    onPrimary = McpLightOnAccent,
+    primaryContainer = McpLightAccentTint,
+    onPrimaryContainer = McpLightOnAccentTint,
+    secondary = McpLightTextMuted,
+    onSecondary = McpLightOnAccent,
+    secondaryContainer = McpLightSurfaceElevated,
+    onSecondaryContainer = McpLightTextPrimary,
+    background = McpLightBackground,
+    onBackground = McpLightTextPrimary,
+    surface = McpLightSurface,
+    onSurface = McpLightTextPrimary,
+    surfaceVariant = McpLightSurfaceElevated,
+    onSurfaceVariant = McpLightTextMuted,
+    surfaceContainer = McpLightSurface,
+    surfaceContainerLow = McpLightSurface,
+    surfaceContainerHigh = McpLightSurfaceElevated,
+    surfaceContainerHighest = McpLightSwitchUncheckedTrack,
+    outline = McpLightDivider,
+    outlineVariant = McpLightDivider,
+    error = McpLightDanger,
+    onError = McpLightOnDanger,
+    errorContainer = McpLightDangerContainer,
+    onErrorContainer = McpLightOnDangerContainer,
+  )
+
+private val McpCyberpunkDarkColorScheme =
   darkColorScheme(
     primary = CyberAccent,
     onPrimary = CyberOnAccent,
@@ -58,9 +90,39 @@ private val McpCyberpunkColorScheme =
     outlineVariant = CyberDivider,
     error = CyberDanger,
     onError = CyberOnDanger,
+    errorContainer = CyberDangerContainer,
+    onErrorContainer = CyberOnDangerContainer,
   )
 
-private val McpHackerColorScheme =
+private val McpCyberpunkLightColorScheme =
+  lightColorScheme(
+    primary = CyberLightAccent,
+    onPrimary = CyberLightOnAccent,
+    primaryContainer = CyberLightAccentTint,
+    onPrimaryContainer = CyberLightOnAccentTint,
+    secondary = CyberLightSecondaryAccent,
+    onSecondary = CyberLightOnAccent,
+    secondaryContainer = CyberLightSurfaceElevated,
+    onSecondaryContainer = CyberLightTextPrimary,
+    background = CyberLightBackground,
+    onBackground = CyberLightTextPrimary,
+    surface = CyberLightSurface,
+    onSurface = CyberLightTextPrimary,
+    surfaceVariant = CyberLightSurfaceElevated,
+    onSurfaceVariant = CyberLightTextMuted,
+    surfaceContainer = CyberLightSurface,
+    surfaceContainerLow = CyberLightSurface,
+    surfaceContainerHigh = CyberLightSurfaceElevated,
+    surfaceContainerHighest = CyberLightSwitchUncheckedTrack,
+    outline = CyberLightDivider,
+    outlineVariant = CyberLightDivider,
+    error = CyberLightDanger,
+    onError = CyberLightOnDanger,
+    errorContainer = CyberLightDangerContainer,
+    onErrorContainer = CyberLightOnDangerContainer,
+  )
+
+private val McpHackerDarkColorScheme =
   darkColorScheme(
     primary = HackerAccent,
     onPrimary = HackerOnAccent,
@@ -84,18 +146,52 @@ private val McpHackerColorScheme =
     outlineVariant = HackerDivider,
     error = HackerDanger,
     onError = HackerOnDanger,
+    errorContainer = HackerDangerContainer,
+    onErrorContainer = HackerOnDangerContainer,
+  )
+
+private val McpHackerLightColorScheme =
+  lightColorScheme(
+    primary = HackerLightAccent,
+    onPrimary = HackerLightOnAccent,
+    primaryContainer = HackerLightAccentTint,
+    onPrimaryContainer = HackerLightOnAccentTint,
+    secondary = HackerLightSecondaryAccent,
+    onSecondary = HackerLightOnAccent,
+    secondaryContainer = HackerLightSurfaceElevated,
+    onSecondaryContainer = HackerLightTextPrimary,
+    background = HackerLightBackground,
+    onBackground = HackerLightTextPrimary,
+    surface = HackerLightSurface,
+    onSurface = HackerLightTextPrimary,
+    surfaceVariant = HackerLightSurfaceElevated,
+    onSurfaceVariant = HackerLightTextMuted,
+    surfaceContainer = HackerLightSurface,
+    surfaceContainerLow = HackerLightSurface,
+    surfaceContainerHigh = HackerLightSurfaceElevated,
+    surfaceContainerHighest = HackerLightSwitchUncheckedTrack,
+    outline = HackerLightDivider,
+    outlineVariant = HackerLightDivider,
+    error = HackerLightDanger,
+    onError = HackerLightOnDanger,
+    errorContainer = HackerLightDangerContainer,
+    onErrorContainer = HackerLightOnDangerContainer,
   )
 
 @Composable
 fun McpBaseTheme(
   appTheme: AppTheme = AppTheme.DEFAULT,
+  darkTheme: Boolean = isSystemInDarkTheme(),
   content: @Composable () -> Unit,
 ) {
   val colorScheme =
     when (appTheme) {
-      AppTheme.DEFAULT -> McpDefaultColorScheme
-      AppTheme.CYBERPUNK -> McpCyberpunkColorScheme
-      AppTheme.HACKER -> McpHackerColorScheme
+      AppTheme.DEFAULT ->
+        if (darkTheme) McpDefaultDarkColorScheme else McpDefaultLightColorScheme
+      AppTheme.CYBERPUNK ->
+        if (darkTheme) McpCyberpunkDarkColorScheme else McpCyberpunkLightColorScheme
+      AppTheme.HACKER ->
+        if (darkTheme) McpHackerDarkColorScheme else McpHackerLightColorScheme
     }
   val shapes =
     when (appTheme) {
@@ -112,4 +208,3 @@ fun McpBaseTheme(
     )
   }
 }
-

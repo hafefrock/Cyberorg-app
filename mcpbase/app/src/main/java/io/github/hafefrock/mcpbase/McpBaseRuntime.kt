@@ -11,17 +11,27 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import io.github.hafefrock.mcpbase.apps.FilesMcpApp
+import io.github.hafefrock.mcpbase.apps.TermuxHostBridge
+import io.github.hafefrock.mcpbase.apps.TermuxMcpApp
 import io.github.hafefrock.mcpbase.server.ServerStatus
 import io.github.hafefrock.mcpbase.service.McpForegroundService
 import io.github.hafefrock.mcpbase.tunnel.AndroidSecurityProviders
 import io.github.hafefrock.mcpbase.tunnel.TunnelState
 import io.github.hafefrock.mcpbase.ui.McpBaseApp
 import io.github.hafefrock.mcpbase.ui.McpSettingsScreen
+import io.github.hafefrock.mcpbase.ui.theme.AppTheme
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 
 data class McpDashboardSnapshot(
   val status: ServerStatus,
@@ -32,6 +42,7 @@ data class McpDashboardSnapshot(
   val activeAppsCount: Int,
   val activeToolsCount: Int,
   val totalAppsCount: Int,
+  val wakeLockEnabled: Boolean = false,
 )
 
 fun interface McpLaunchIntentCustomizer {
@@ -42,10 +53,19 @@ fun interface McpDashboardListener {
   fun onSnapshot(snapshot: McpDashboardSnapshot)
 }
 
+fun interface WakeLockSyncListener {
+  fun onWakeLockChanged(enabled: Boolean)
+}
+
 object McpBaseRuntime {
   @Volatile private var containerInstance: McpBaseContainer? = null
   @Volatile private var launchActivityClass: Class<out Activity> = MainActivity::class.java
   @Volatile private var launchIntentCustomizer: McpLaunchIntentCustomizer? = null
+  @Volatile private var termuxHostBridge: TermuxHostBridge? = null
+  @Volatile private var cachedWakeLockEnabled: Boolean? = null
+  @Volatile private var wakeLockSyncListener: WakeLockSyncListener? = null
+  @Volatile private var wakeLockObserverJob: Job? = null
+  private val runtimeScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
   @JvmStatic
   @JvmOverloads
@@ -53,9 +73,13 @@ object McpBaseRuntime {
     context: Context,
     launchActivity: Class<out Activity> = MainActivity::class.java,
     intentCustomizer: McpLaunchIntentCustomizer? = null,
+    hostBridge: TermuxHostBridge? = null,
   ): McpBaseContainer {
     launchActivityClass = launchActivity
     launchIntentCustomizer = intentCustomizer
+    if (hostBridge != null) {
+      termuxHostBridge = hostBridge
+    }
     return getOrCreateContainer(context)
   }
 
@@ -65,10 +89,73 @@ object McpBaseRuntime {
     synchronized(this) {
       containerInstance?.let { return it }
       AndroidSecurityProviders.ensureFullBouncyCastle()
-      val created = McpBaseContainer(context.applicationContext)
+      val created =
+        McpBaseContainer(
+          context = context.applicationContext,
+          termuxHostProvider = { termuxHostBridge },
+        )
       containerInstance = created
       return created
     }
+  }
+
+  @JvmStatic
+  fun syncAppTheme(context: Context, themeId: String?) {
+    getOrCreateContainer(context).themePreferencesStore.setSelectedThemeImmediate(AppTheme.fromId(themeId))
+  }
+
+  @JvmStatic
+  fun syncTerminalControlEnabled(context: Context, enabled: Boolean) {
+    getOrCreateContainer(context).appRegistry.setAppActive(TermuxMcpApp.ID, enabled)
+  }
+
+  @JvmStatic
+  fun syncAllFilesAccess(context: Context, granted: Boolean) {
+    val container = getOrCreateContainer(context)
+    container.appRegistry.setAppActive(
+      FilesMcpApp.ID,
+      granted || container.safFolderStorage.hasFolder(),
+    )
+  }
+
+  @JvmStatic
+  fun isWakeLockEnabled(context: Context): Boolean {
+    cachedWakeLockEnabled?.let { return it }
+    val value = runBlocking(Dispatchers.IO) {
+      getOrCreateContainer(context).servicePreferencesStore.isWakeLockEnabled()
+    }
+    cachedWakeLockEnabled = value
+    return value
+  }
+
+  @JvmStatic
+  fun setWakeLockEnabled(context: Context, enabled: Boolean) {
+    cachedWakeLockEnabled = enabled
+    val container = getOrCreateContainer(context)
+    runtimeScope.launch(Dispatchers.IO) {
+      container.servicePreferencesStore.setWakeLockEnabled(enabled)
+    }
+    wakeLockSyncListener?.onWakeLockChanged(enabled)
+  }
+
+  @JvmStatic
+  fun setWakeLockSyncListener(context: Context, listener: WakeLockSyncListener?) {
+    wakeLockSyncListener = listener
+    wakeLockObserverJob?.cancel()
+    if (listener == null) {
+      wakeLockObserverJob = null
+      return
+    }
+    val container = getOrCreateContainer(context)
+    wakeLockObserverJob =
+      runtimeScope.launch {
+        container.servicePreferencesStore.wakeLockEnabledFlow
+          .distinctUntilChanged()
+          .collectLatest { enabled ->
+            cachedWakeLockEnabled = enabled
+            listener.onWakeLockChanged(enabled)
+          }
+      }
   }
 
   @JvmStatic
@@ -128,6 +215,7 @@ object McpBaseRuntime {
       activeAppsCount = activeApps.size,
       activeToolsCount = activeApps.sumOf { it.tools.size },
       totalAppsCount = apps.size,
+      wakeLockEnabled = cachedWakeLockEnabled ?: isWakeLockEnabled(context),
     )
   }
 
@@ -167,7 +255,9 @@ object McpBaseRuntime {
           container.tunnelRegistry.selectedProvider,
           activeTunnelFlow,
           container.appRegistry.appsState,
-        ) { serverState, provider, tunnelState, apps ->
+          container.servicePreferencesStore.wakeLockEnabledFlow,
+        ) { serverState, provider, tunnelState, apps, wakeLockEnabled ->
+          cachedWakeLockEnabled = wakeLockEnabled
           val activeApps = apps.filter { it.isActive }
           McpDashboardSnapshot(
             status = serverState.status,
@@ -178,6 +268,7 @@ object McpBaseRuntime {
             activeAppsCount = activeApps.size,
             activeToolsCount = activeApps.sumOf { it.tools.size },
             totalAppsCount = apps.size,
+            wakeLockEnabled = wakeLockEnabled,
           )
         }.collectLatest { snapshot ->
           listener.onSnapshot(snapshot)

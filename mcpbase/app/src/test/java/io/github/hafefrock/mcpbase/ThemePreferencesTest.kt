@@ -37,5 +37,11 @@ class ThemePreferencesTest {
 
     store.setSelectedTheme(AppTheme.DEFAULT)
     assertEquals(AppTheme.DEFAULT, store.getSelectedTheme())
+    assertEquals(AppTheme.DEFAULT, store.currentTheme)
+
+    store.setSelectedThemeImmediate(AppTheme.CYBERPUNK)
+    assertEquals(AppTheme.CYBERPUNK, store.currentTheme)
+    assertEquals(AppTheme.CYBERPUNK, store.getSelectedTheme())
+    assertEquals(AppTheme.CYBERPUNK, store.selectedThemeFlow.first())
   }
 }

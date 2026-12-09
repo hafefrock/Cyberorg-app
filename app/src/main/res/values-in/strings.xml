@@ -230,6 +230,19 @@
     <string name="workspace_no_session">Belum ada sesi</string>
 
     <!-- Pengaturan Navigasi & Tampilan -->
+    <string name="pref_terminal_access_header">Kontrol Sistem &amp; Terminal</string>
+    <string name="pref_allow_external_apps_title">Izinkan Kontrol Terminal (MCP &amp; Aplikasi Luar)</string>
+    <string name="pref_allow_external_apps_on">Aktif. AI/MCP dapat menjalankan perintah terminal langsung, dan aplikasi luar berizin RUN_COMMAND diizinkan (allow-external-apps = true).</string>
+    <string name="pref_allow_external_apps_off">Nonaktif. Eksekusi terminal AI/MCP maupun permintaan RUN_COMMAND dari aplikasi luar diblokir.</string>
+    <string name="pref_unified_wakelock_title">WakeLock (Cegah Tidur)</string>
+    <string name="pref_unified_wakelock_on">Aktif. Otomatis menjaga CPU &amp; Wi-Fi tetap hidup selama sesi Terminal atau server MCP berjalan.</string>
+    <string name="pref_unified_wakelock_off">Nonaktif. Perangkat dapat tidur normal kecuali dinyalakan lewat pengaturan, Dasbor, atau notifikasi.</string>
+    <string name="pref_all_files_access_title">Akses Semua File</string>
+    <string name="pref_all_files_access_on">Aktif · Terminal (~/storage) &amp; MCP Files siap</string>
+    <string name="pref_all_files_access_off">Belum aktif · Ketuk untuk mengizinkan akses semua file</string>
+    <string name="pref_battery_unrestricted_title">Baterai Tidak Dibatasi</string>
+    <string name="pref_battery_unrestricted_on">Tidak dibatasi · Berjalan stabil di latar belakang</string>
+    <string name="pref_battery_unrestricted_off">Dioptimalkan · Ketuk untuk mengecualikan dari penghemat baterai</string>
     <string name="termux_ui_navigation_header">Navigasi &amp; Tampilan</string>
     <string name="pref_app_language_title">Bahasa</string>
     <string name="pref_app_language_indonesian">Bahasa Indonesia</string>

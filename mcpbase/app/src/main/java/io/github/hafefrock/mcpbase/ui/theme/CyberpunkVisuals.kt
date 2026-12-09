@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
 
 val DefaultAppShapes =
@@ -100,10 +101,16 @@ fun Modifier.cyberGridBackground(
 ): Modifier {
   if (!enabled) return this
   return this.drawBehind {
+    val isDark = colorScheme.background.luminance() < 0.5f
     val stepPx = 28.dp.toPx()
     val scanlineStepPx = 4.dp.toPx()
-    val gridColor = colorScheme.outline.copy(alpha = 0.24f)
-    val scanlineColor = Color.Black.copy(alpha = 0.16f)
+    val gridColor = colorScheme.outline.copy(alpha = if (isDark) 0.24f else 0.34f)
+    val scanlineColor =
+      if (isDark) {
+        Color.Black.copy(alpha = 0.16f)
+      } else {
+        colorScheme.outline.copy(alpha = 0.10f)
+      }
 
     var x = 0f
     while (x <= size.width) {
@@ -129,8 +136,16 @@ fun Modifier.cyberGridBackground(
         Brush.radialGradient(
           colors =
             listOf(
-              colorScheme.primary.copy(alpha = if (activeBoost) 0.22f else 0.10f),
-              colorScheme.secondary.copy(alpha = 0.09f),
+              colorScheme.primary.copy(
+                alpha =
+                  when {
+                    isDark && activeBoost -> 0.22f
+                    isDark -> 0.10f
+                    activeBoost -> 0.12f
+                    else -> 0.06f
+                  },
+              ),
+              colorScheme.secondary.copy(alpha = if (isDark) 0.09f else 0.05f),
               Color.Transparent,
             ),
           center = center,
@@ -148,6 +163,7 @@ fun Modifier.hackerMatrixBackground(
   matrixPhase: Float = 0.25f,
 ): Modifier {
   return this.drawBehind {
+    val isDark = colorScheme.background.luminance() < 0.5f
     val colStep = 22.dp.toPx()
     val cellW = 3.dp.toPx()
     val cellH = 7.dp.toPx()
@@ -167,10 +183,20 @@ fun Modifier.hackerMatrixBackground(
         val y = headY - t * cellPitch
         if (y in -cellH..size.height) {
           val fade = ((trailCount - t).toFloat() / trailCount.toFloat())
-          val baseAlpha = if (activeBoost) 0.22f else 0.12f
+          val baseAlpha =
+            when {
+              isDark && activeBoost -> 0.22f
+              isDark -> 0.12f
+              activeBoost -> 0.14f
+              else -> 0.08f
+            }
           val dropColor =
             if (t == 0) {
-              colorScheme.onBackground.copy(alpha = baseAlpha * 1.25f)
+              if (isDark) {
+                colorScheme.onBackground.copy(alpha = baseAlpha * 1.25f)
+              } else {
+                colorScheme.primary.copy(alpha = baseAlpha * 1.4f)
+              }
             } else {
               colorScheme.primary.copy(alpha = baseAlpha * fade * 0.85f)
             }
@@ -185,7 +211,12 @@ fun Modifier.hackerMatrixBackground(
 
     // Fine CRT scanlines
     var sy = 0f
-    val scanColor = Color.Black.copy(alpha = 0.22f)
+    val scanColor =
+      if (isDark) {
+        Color.Black.copy(alpha = 0.22f)
+      } else {
+        colorScheme.outline.copy(alpha = 0.11f)
+      }
     while (sy <= size.height) {
       drawLine(scanColor, Offset(0f, sy), Offset(size.width, sy), strokeWidth = 1f)
       sy += scanlineStepPx
@@ -198,7 +229,15 @@ fun Modifier.hackerMatrixBackground(
         Brush.radialGradient(
           colors =
             listOf(
-              colorScheme.primary.copy(alpha = if (activeBoost) 0.14f else 0.06f),
+              colorScheme.primary.copy(
+                alpha =
+                  when {
+                    isDark && activeBoost -> 0.14f
+                    isDark -> 0.06f
+                    activeBoost -> 0.09f
+                    else -> 0.04f
+                  },
+              ),
               Color.Transparent,
             ),
           center = center,

@@ -292,6 +292,16 @@ public final class TermuxPreferenceConstants {
         public static final String KEY_BUILTIN_API_ENABLED = "builtin_api_enabled";
         public static final boolean DEFAULT_VALUE_BUILTIN_API_ENABLED = true;
 
+        /**
+         * Defines key for unified terminal & external-app control switch in Main Settings.
+         */
+        public static final String KEY_ALLOW_EXTERNAL_APPS = "allow_external_apps";
+
+        /**
+         * Defines key for unified smart WakeLock switch in Main Settings.
+         */
+        public static final String KEY_UNIFIED_WAKE_LOCK = "unified_wake_lock";
+
     }
 
 

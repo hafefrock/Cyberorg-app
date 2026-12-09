@@ -25,7 +25,7 @@ class TermuxMcpApp(
       McpToolDefinition(
         name = "status",
         description =
-          "Checks whether Termux (com.termux) is installed and the RUN_COMMAND permission is granted.",
+          "Checks whether Termux terminal execution is available and enabled in Main Settings.",
         inputSchema =
           buildJsonObject {
             put("type", "object")
@@ -230,7 +230,7 @@ class TermuxMcpApp(
         put("installed", status.installed)
         status.versionName?.let { put("versionName", it) }
         put("permissionGranted", status.permissionGranted)
-        put("requiresProperty", "allow-external-apps = true in ~/.termux/termux.properties")
+        put("settingsLocation", "Pengaturan Utama → Kontrol Terminal")
       }.toString()
     return McpToolResult(listOf(McpToolContent(text = payload)))
   }

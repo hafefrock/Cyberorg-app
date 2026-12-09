@@ -44,8 +44,6 @@
     <string name="apps_empty_message">Belum ada aplikasi MCP terdaftar.</string>
 
     <string name="pengaturan_title">Pengaturan</string>
-    <string name="pengaturan_section_appearance">TAMPILAN</string>
-    <string name="pengaturan_theme_label">Tema</string>
     <string name="pengaturan_section_tunnel">TUNNEL</string>
     <string name="pengaturan_section_security">KEAMANAN</string>
     <string name="pengaturan_section_advanced">LANJUTAN</string>
@@ -71,19 +69,10 @@
     <string name="qs_tile_sub_stopped">Mati</string>
     <string name="pengaturan_section_system">AKSES SISTEM</string>
     <string name="pengaturan_perm_accessibility">Aksesibilitas (Layar)</string>
-    <string name="pengaturan_perm_all_files">Akses semua file</string>
     <string name="pengaturan_perm_usage_stats">Statistik aplikasi</string>
     <string name="pengaturan_perm_write_settings">Ubah setelan layar</string>
-    <string name="pengaturan_perm_termux">Izin Termux (RUN_COMMAND)</string>
-    <string name="pengaturan_perm_battery_unrestricted">Baterai tidak dibatasi</string>
-    <string name="pengaturan_perm_battery_optimized">Dioptimalkan</string>
-    <string name="pengaturan_wakelock_title">Wake lock (cegah tidur)</string>
-    <string name="pengaturan_wakelock_subtitle">Tahan CPU &amp; Wi-Fi tetap aktif saat layar mati</string>
     <string name="pengaturan_perm_granted">Aktif</string>
     <string name="pengaturan_perm_missing">Belum aktif</string>
-    <string name="pengaturan_perm_not_installed">Belum terpasang</string>
-    <string name="termux_not_installed_snackbar">Aplikasi Termux (com.termux) belum terpasang di perangkat ini.</string>
-    <string name="termux_permission_granted_snackbar">Izin Termux aktif. Pastikan allow-external-apps = true di ~/.termux/termux.properties.</string>
     <string name="accessibility_service_label">McpBase Kendali Layar</string>
     <string name="accessibility_service_description">Mengizinkan server MCP pribadi McpBase membaca elemen layar dan menjalankan ketukan atau gulir atas perintah Anda.</string>
     <string name="aplikasi_tools_all_files_format">%1$d tools · %2$s_ · Semua file</string>

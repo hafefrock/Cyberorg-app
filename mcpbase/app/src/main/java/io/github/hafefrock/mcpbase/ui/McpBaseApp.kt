@@ -59,7 +59,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.hafefrock.mcpbase.R
-import io.github.hafefrock.mcpbase.apps.AndroidTermuxBridge
 import io.github.hafefrock.mcpbase.ui.theme.McpBaseTheme
 import kotlinx.coroutines.launch
 
@@ -116,19 +115,6 @@ fun McpBaseApp(
     ) { granted ->
       viewModel.onNotificationPermissionResult(granted)
       viewModel.setServerRunning(true)
-    }
-
-  val termuxNotInstalledMsg = stringResource(R.string.termux_not_installed_snackbar)
-  val termuxGrantedMsg = stringResource(R.string.termux_permission_granted_snackbar)
-
-  val termuxPermissionLauncher =
-    rememberLauncherForActivityResult(
-      contract = ActivityResultContracts.RequestPermission(),
-    ) { granted ->
-      viewModel.onTermuxPermissionResult(granted, termuxGrantedMsg)
-      if (!granted) {
-        openSystemSettings(context, Settings.ACTION_APPLICATION_DETAILS_SETTINGS, withPackageUri = true)
-      }
     }
 
   val safFolderPickerLauncher =
@@ -367,24 +353,6 @@ fun McpBaseApp(
                 snackbarHostState = snackbarHostState,
                 showHeader = true,
                 onOpenRequestLogs = { showRequestLogs = true },
-                onRequestTermuxPermission = {
-                  val perms = uiState.specialPermissions
-                  when {
-                    !perms.termuxInstalled -> {
-                      scope.launch { snackbarHostState.showSnackbar(termuxNotInstalledMsg) }
-                    }
-                    perms.termuxPermissionGranted -> {
-                      openSystemSettings(
-                        context,
-                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                        withPackageUri = true,
-                      )
-                    }
-                    else -> {
-                      termuxPermissionLauncher.launch(AndroidTermuxBridge.PERMISSION_RUN_COMMAND)
-                    }
-                  }
-                },
               )
           }
         }
@@ -427,22 +395,10 @@ fun McpSettingsScreen(
   }
 
   var showRequestLogs by rememberSaveable { mutableStateOf(false) }
-  val termuxNotInstalledMsg = stringResource(R.string.termux_not_installed_snackbar)
-  val termuxGrantedMsg = stringResource(R.string.termux_permission_granted_snackbar)
 
   LaunchedEffect(viewModel) {
     viewModel.events.collect { message -> snackbarHostState.showSnackbar(message) }
   }
-
-  val termuxPermissionLauncher =
-    rememberLauncherForActivityResult(
-      contract = ActivityResultContracts.RequestPermission(),
-    ) { granted ->
-      viewModel.onTermuxPermissionResult(granted, termuxGrantedMsg)
-      if (!granted) {
-        openSystemSettings(context, Settings.ACTION_APPLICATION_DETAILS_SETTINGS, withPackageUri = true)
-      }
-    }
 
   McpBaseTheme(appTheme = uiState.selectedTheme) {
     if (showRequestLogs) {
@@ -463,24 +419,6 @@ fun McpSettingsScreen(
             snackbarHostState = snackbarHostState,
             showHeader = showHeader,
             onOpenRequestLogs = { showRequestLogs = true },
-            onRequestTermuxPermission = {
-              val perms = uiState.specialPermissions
-              when {
-                !perms.termuxInstalled -> {
-                  scope.launch { snackbarHostState.showSnackbar(termuxNotInstalledMsg) }
-                }
-                perms.termuxPermissionGranted -> {
-                  openSystemSettings(
-                    context,
-                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                    withPackageUri = true,
-                  )
-                }
-                else -> {
-                  termuxPermissionLauncher.launch(AndroidTermuxBridge.PERMISSION_RUN_COMMAND)
-                }
-              }
-            },
           )
         }
       }
@@ -495,7 +433,6 @@ private fun McpSettingsContent(
   snackbarHostState: SnackbarHostState,
   showHeader: Boolean,
   onOpenRequestLogs: () -> Unit,
-  onRequestTermuxPermission: () -> Unit,
 ) {
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
@@ -508,8 +445,6 @@ private fun McpSettingsContent(
 
   PengaturanScreen(
     uiState = uiState,
-    onSelectTheme = viewModel::selectTheme,
-    onToggleWakeLock = viewModel::setWakeLockEnabled,
     onSelectTunnelProvider = viewModel::selectTunnelProvider,
     onSaveManualUrl = { url ->
       viewModel.saveManualTunnelUrl(url)
@@ -532,18 +467,6 @@ private fun McpSettingsContent(
     onOpenAccessibilitySettings = {
       openSystemSettings(context, Settings.ACTION_ACCESSIBILITY_SETTINGS)
     },
-    onOpenAllFilesSettings = {
-      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-        openSystemSettings(
-          context,
-          Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
-          withPackageUri = true,
-          fallbackAction = Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION,
-        )
-      } else {
-        openSystemSettings(context, Settings.ACTION_APPLICATION_DETAILS_SETTINGS, true)
-      }
-    },
     onOpenUsageStatsSettings = {
       openSystemSettings(
         context,
@@ -558,15 +481,6 @@ private fun McpSettingsContent(
         Settings.ACTION_MANAGE_WRITE_SETTINGS,
         withPackageUri = true,
         fallbackAction = Settings.ACTION_MANAGE_WRITE_SETTINGS,
-      )
-    },
-    onRequestTermuxPermission = onRequestTermuxPermission,
-    onOpenBatteryOptimizationSettings = {
-      openSystemSettings(
-        context,
-        Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS,
-        withPackageUri = false,
-        fallbackAction = Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
       )
     },
     showHeader = showHeader,

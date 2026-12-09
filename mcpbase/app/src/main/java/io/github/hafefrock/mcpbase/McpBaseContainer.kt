@@ -8,6 +8,7 @@ import io.github.hafefrock.mcpbase.apps.AndroidSafFolderStorage
 import io.github.hafefrock.mcpbase.apps.AndroidScreenControlBridge
 import io.github.hafefrock.mcpbase.apps.AndroidTermuxBridge
 import io.github.hafefrock.mcpbase.apps.AppRegistry
+import io.github.hafefrock.mcpbase.apps.TermuxHostBridge
 import io.github.hafefrock.mcpbase.apps.DemoMcpApp
 import io.github.hafefrock.mcpbase.apps.DeviceMcpApp
 import io.github.hafefrock.mcpbase.apps.FilesMcpApp
@@ -46,6 +47,7 @@ import java.io.File
 class McpBaseContainer(
   context: Context,
   serverPort: Int = McpProtocol.DEFAULT_PORT,
+  termuxHostProvider: () -> TermuxHostBridge? = { null },
 ) {
   private val appContext = context.applicationContext
 
@@ -59,7 +61,7 @@ class McpBaseContainer(
   val externalStorageBridge = AndroidExternalStorageBridge()
   val deviceSystemBridge = AndroidDeviceSystemBridge(appContext)
   val screenControlBridge = AndroidScreenControlBridge(appContext)
-  val termuxBridge = AndroidTermuxBridge(appContext)
+  val termuxBridge = AndroidTermuxBridge(appContext, termuxHostProvider)
   val installedAppsBridge = AndroidInstalledAppsBridge(appContext)
   val notesRepository = JsonFileNotesRepository(File(appContext.filesDir, "mcp_notes.json"))
   val appRegistry: AppRegistry =

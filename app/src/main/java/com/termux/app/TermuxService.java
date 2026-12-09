@@ -53,6 +53,8 @@ import com.termux.terminal.TerminalSessionClient;
 import java.util.ArrayList;
 import java.util.List;
 
+import io.github.hafefrock.mcpbase.McpBaseRuntime;
+
 /**
  * A service holding a list of {@link TermuxSession} in {@link TermuxShellManager#mTermuxSessions} and background {@link AppShell}
  * in {@link TermuxShellManager#mTermuxTasks}, showing a foreground notification while running so that it is not terminated.
@@ -106,7 +108,25 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
     /** If the user has executed the {@link TERMUX_SERVICE#ACTION_STOP_SERVICE} intent. */
     boolean mWantsToStop = false;
 
+    @Nullable
+    private static volatile TermuxService sActiveInstance;
+
     private static final String LOG_TAG = "TermuxService";
+
+    public static void syncWakeLockFromUnifiedSetting(boolean enabled) {
+        TermuxService instance = sActiveInstance;
+        if (instance == null) return;
+        instance.mHandler.post(() -> {
+            if (instance.mWantsToStop) return;
+            if (enabled) {
+                if (instance.getTermuxSessionsSize() > 0 || instance.getTermuxTasksSize() > 0) {
+                    instance.actionAcquireWakeLock(false);
+                }
+            } else {
+                instance.actionReleaseWakeLock(true);
+            }
+        });
+    }
 
     @Override
     protected void attachBaseContext(Context newBase) {
@@ -116,6 +136,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
     @Override
     public void onCreate() {
         Logger.logVerbose(LOG_TAG, "onCreate");
+        sActiveInstance = this;
 
         // Get Termux app SharedProperties without loading from disk since TermuxApplication handles
         // load and TermuxActivity handles reloads
@@ -150,10 +171,12 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
                     break;
                 case TERMUX_SERVICE.ACTION_WAKE_LOCK:
                     Logger.logDebug(LOG_TAG, "ACTION_WAKE_LOCK intent received");
-                    actionAcquireWakeLock();
+                    McpBaseRuntime.setWakeLockEnabled(this, true);
+                    actionAcquireWakeLock(true);
                     break;
                 case TERMUX_SERVICE.ACTION_WAKE_UNLOCK:
                     Logger.logDebug(LOG_TAG, "ACTION_WAKE_UNLOCK intent received");
+                    McpBaseRuntime.setWakeLockEnabled(this, false);
                     actionReleaseWakeLock(true);
                     break;
                 case TERMUX_SERVICE.ACTION_SERVICE_EXECUTE:
@@ -174,6 +197,9 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
     @Override
     public void onDestroy() {
         Logger.logVerbose(LOG_TAG, "onDestroy");
+        if (sActiveInstance == this) {
+            sActiveInstance = null;
+        }
 
         TermuxShellUtils.clearTermuxTMPDIR(true);
 
@@ -307,8 +333,12 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
 
 
     /** Process action to acquire Power and Wi-Fi WakeLocks. */
-    @SuppressLint({"WakelockTimeout", "BatteryLife"})
     private void actionAcquireWakeLock() {
+        actionAcquireWakeLock(true);
+    }
+
+    @SuppressLint({"WakelockTimeout", "BatteryLife"})
+    private void actionAcquireWakeLock(boolean promptBatteryOptimization) {
         if (mWakeLock != null) {
             Logger.logDebug(LOG_TAG, "Ignoring acquiring WakeLocks since they are already held");
             return;
@@ -325,7 +355,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
         mWifiLock = wm.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, TermuxConstants.TERMUX_APP_NAME.toLowerCase());
         mWifiLock.acquire();
 
-        if (!PermissionUtils.checkIfBatteryOptimizationsDisabled(this)) {
+        if (promptBatteryOptimization && !PermissionUtils.checkIfBatteryOptimizationsDisabled(this)) {
             PermissionUtils.requestDisableBatteryOptimizations(this);
         }
 
@@ -504,7 +534,11 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
         if (executionCommand.isPluginExecutionCommand)
             mShellManager.mPendingPluginExecutionCommands.remove(executionCommand);
 
-        updateNotification();
+        if (mWakeLock == null && McpBaseRuntime.isWakeLockEnabled(this)) {
+            actionAcquireWakeLock(false);
+        } else {
+            updateNotification();
+        }
 
         return newTermuxTask;
     }
@@ -525,6 +559,9 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
                 mShellManager.mTermuxTasks.remove(termuxTask);
             }
 
+            if (mShellManager.mTermuxSessions.isEmpty() && mShellManager.mTermuxTasks.isEmpty()) {
+                actionReleaseWakeLock(false);
+            }
             updateNotification();
         });
     }
@@ -623,7 +660,11 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
         if (mTermuxTerminalSessionActivityClient != null)
             mTermuxTerminalSessionActivityClient.termuxSessionListNotifyUpdated();
 
-        updateNotification();
+        if (mWakeLock == null && McpBaseRuntime.isWakeLockEnabled(this)) {
+            actionAcquireWakeLock(false);
+        } else {
+            updateNotification();
+        }
 
         // No need to recreate the activity since it likely just started and theme should already have applied
         TermuxActivity.updateTermuxActivityStyling(this, false);
@@ -661,6 +702,9 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
                 mTermuxTerminalSessionActivityClient.termuxSessionListNotifyUpdated();
         }
 
+        if (mShellManager.mTermuxSessions.isEmpty() && mShellManager.mTermuxTasks.isEmpty()) {
+            actionReleaseWakeLock(false);
+        }
         updateNotification();
     }
 

@@ -350,7 +350,7 @@ class AndroidSafFolderStorage(
     private const val KEY_TREE_URI = "saf_tree_uri"
     const val MAX_READ_BYTES = 262_144
     const val NO_FOLDER_MESSAGE =
-      "Belum ada folder yang dipilih. Buka tab Aplikasi dan ketuk Files (SAF), atau aktifkan Akses Semua File di Pengaturan."
+      "Belum ada folder yang dipilih. Buka tab Aplikasi dan ketuk Files (SAF), atau aktifkan Akses Semua File di Pengaturan Utama."
   }
 }
 
@@ -455,6 +455,6 @@ class AndroidExternalStorageBridge(
 
   companion object {
     const val NO_PERMISSION_MESSAGE =
-      "Izin Akses Semua File belum aktif. Buka Pengaturan → Akses sistem → Akses semua file untuk mengaktifkannya."
+      "Izin Akses Semua File belum aktif. Buka Pengaturan Utama untuk mengaktifkannya."
   }
 }

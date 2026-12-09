@@ -3,8 +3,12 @@ package com.termux.app.activities;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
+import android.provider.Settings;
 import android.text.TextUtils;
 
 import androidx.annotation.NonNull;
@@ -18,27 +22,34 @@ import androidx.preference.SwitchPreferenceCompat;
 
 import com.termux.R;
 import com.termux.app.TermuxActivity;
+import com.termux.app.TermuxInstaller;
 import com.termux.app.automation.AutomationRepository;
 import com.termux.app.floating.FloatingTerminalService;
 import com.termux.app.theme.TermuxAppThemeUtils;
 import com.termux.shared.activities.ReportActivity;
+import com.termux.shared.activity.ActivityUtils;
+import com.termux.shared.android.PermissionUtils;
 import com.termux.shared.file.FileUtils;
 import com.termux.shared.models.ReportInfo;
 import com.termux.app.models.UserAction;
 import com.termux.shared.interact.ShareUtils;
 import com.termux.shared.android.PackageUtils;
+import com.termux.shared.termux.file.TermuxFileUtils;
 import com.termux.shared.termux.settings.preferences.TermuxAPIAppSharedPreferences;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.termux.settings.preferences.TermuxFloatAppSharedPreferences;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
 import com.termux.shared.termux.settings.preferences.TermuxTaskerAppSharedPreferences;
 import com.termux.shared.termux.settings.preferences.TermuxWidgetAppSharedPreferences;
+import com.termux.shared.termux.settings.properties.TermuxAppSharedProperties;
 import com.termux.shared.android.AndroidUtils;
 import com.termux.shared.termux.TermuxConstants;
 import com.termux.shared.termux.TermuxLocaleUtils;
 import com.termux.shared.termux.TermuxUtils;
 import com.termux.shared.activity.media.AppCompatActivityUtils;
 import com.termux.shared.theme.NightMode;
+
+import io.github.hafefrock.mcpbase.McpBaseRuntime;
 
 public class SettingsActivity extends AppCompatActivity implements PreferenceFragmentCompat.OnPreferenceStartFragmentCallback {
 
@@ -50,6 +61,7 @@ public class SettingsActivity extends AppCompatActivity implements PreferenceFra
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         TermuxAppThemeUtils.applyNoActionBarTheme(this);
+        McpBaseRuntime.syncAppTheme(this, TermuxAppThemeUtils.getSavedAppTheme(this));
         super.onCreate(savedInstanceState);
 
         AppCompatActivityUtils.setNightMode(this, NightMode.getAppNightMode().getName(), true);
@@ -103,6 +115,7 @@ public class SettingsActivity extends AppCompatActivity implements PreferenceFra
     public static class RootPreferencesFragment extends PreferenceFragmentCompat {
 
         private boolean mPendingFloatingPermission = false;
+        private boolean mPendingAllFilesPermission = false;
 
         @Override
         public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
@@ -117,6 +130,7 @@ public class SettingsActivity extends AppCompatActivity implements PreferenceFra
             }));
 
             setPreferencesFromResource(R.xml.root_preferences, rootKey);
+            configureSystemAccessPreferences(context);
             configureFloatingTerminalPreference(context);
 
             new Thread() {
@@ -149,6 +163,119 @@ public class SettingsActivity extends AppCompatActivity implements PreferenceFra
             }
             updateAutomationEntrySummary(context);
             updateTermuxApiEntrySummary(context);
+            syncSystemAccessPreferences(context);
+        }
+
+        private void configureSystemAccessPreferences(@NonNull Context context) {
+            Preference allFilesPref = findPreference("all_files_access");
+            if (allFilesPref != null) {
+                allFilesPref.setOnPreferenceClickListener(preference -> {
+                    Activity activity = getActivity();
+                    if (activity == null) return false;
+                    mPendingAllFilesPermission = true;
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !PermissionUtils.isLegacyExternalStoragePossible(context)) {
+                        if (PermissionUtils.requestManageStorageExternalPermission(activity, PermissionUtils.REQUEST_GRANT_STORAGE_PERMISSION) != null) {
+                            openSystemSettingsWithFallback(
+                                activity,
+                                Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION,
+                                false,
+                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS
+                            );
+                        }
+                    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                        PermissionUtils.requestLegacyStorageExternalPermission(activity, PermissionUtils.REQUEST_GRANT_STORAGE_PERMISSION);
+                    } else {
+                        openSystemSettingsWithFallback(
+                            activity,
+                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            true,
+                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS
+                        );
+                    }
+                    return true;
+                });
+            }
+
+            Preference batteryPref = findPreference("battery_unrestricted");
+            if (batteryPref != null) {
+                batteryPref.setOnPreferenceClickListener(preference -> {
+                    Activity activity = getActivity();
+                    if (activity == null) return false;
+                    if (!PermissionUtils.checkIfBatteryOptimizationsDisabled(context)) {
+                        if (PermissionUtils.requestDisableBatteryOptimizations(activity) != null) {
+                            openSystemSettingsWithFallback(
+                                activity,
+                                Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS,
+                                false,
+                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS
+                            );
+                        }
+                    } else {
+                        openSystemSettingsWithFallback(
+                            activity,
+                            Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS,
+                            false,
+                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS
+                        );
+                    }
+                    return true;
+                });
+            }
+        }
+
+        private void openSystemSettingsWithFallback(@NonNull Context context,
+                                                    @NonNull String primaryAction,
+                                                    boolean withPackageUri,
+                                                    @NonNull String fallbackAction) {
+            Uri pkgUri = Uri.fromParts("package", context.getPackageName(), null);
+            Intent primary = new Intent(primaryAction);
+            if (withPackageUri) {
+                primary.setData(pkgUri);
+            }
+            if (ActivityUtils.startActivity(context, primary) == null) {
+                return;
+            }
+            Intent fallback = new Intent(fallbackAction);
+            fallback.setData(pkgUri);
+            ActivityUtils.startActivity(context, fallback);
+        }
+
+        private void syncSystemAccessPreferences(@NonNull Context context) {
+            boolean allowExternalEnabled = TermuxAppSharedProperties.isAllowExternalAppsEnabled(context, true);
+            SwitchPreferenceCompat allowSwitch = findPreference(TERMUX_APP.KEY_ALLOW_EXTERNAL_APPS);
+            if (allowSwitch != null && allowSwitch.isChecked() != allowExternalEnabled) {
+                allowSwitch.setChecked(allowExternalEnabled);
+            }
+            McpBaseRuntime.syncTerminalControlEnabled(context, allowExternalEnabled);
+
+            boolean wakeLockEnabled = McpBaseRuntime.isWakeLockEnabled(context);
+            SwitchPreferenceCompat wakeLockSwitch = findPreference(TERMUX_APP.KEY_UNIFIED_WAKE_LOCK);
+            if (wakeLockSwitch != null && wakeLockSwitch.isChecked() != wakeLockEnabled) {
+                wakeLockSwitch.setChecked(wakeLockEnabled);
+            }
+
+            boolean allFilesGranted = PermissionUtils.checkStoragePermission(
+                context,
+                PermissionUtils.isLegacyExternalStoragePossible(context)
+            );
+            McpBaseRuntime.syncAllFilesAccess(context, allFilesGranted);
+            if (allFilesGranted && (mPendingAllFilesPermission || !TermuxConstants.TERMUX_STORAGE_HOME_DIR.exists())) {
+                if (TermuxFileUtils.isTermuxFilesDirectoryAccessible(context, false, false) == null) {
+                    TermuxInstaller.setupStorageSymlinks(context);
+                }
+            }
+            mPendingAllFilesPermission = false;
+
+            Preference allFilesPref = findPreference("all_files_access");
+            if (allFilesPref != null) {
+                allFilesPref.setSummary(allFilesGranted ? R.string.pref_all_files_access_on : R.string.pref_all_files_access_off);
+            }
+
+            boolean batteryUnrestricted = PermissionUtils.checkIfBatteryOptimizationsDisabled(context);
+            Preference batteryPref = findPreference("battery_unrestricted");
+            if (batteryPref != null) {
+                batteryPref.setSummary(batteryUnrestricted ? R.string.pref_battery_unrestricted_on : R.string.pref_battery_unrestricted_off);
+            }
         }
 
         private void updateTermuxApiEntrySummary(@NonNull Context context) {
@@ -337,6 +464,7 @@ public class SettingsActivity extends AppCompatActivity implements PreferenceFra
             } else if (TERMUX_APP.KEY_APP_THEME.equals(key)) {
                 String previous = mPreferences.getAppTheme();
                 mPreferences.setAppTheme(value);
+                McpBaseRuntime.syncAppTheme(mContext, value);
                 if (!TextUtils.equals(previous, value) && mActivity != null) {
                     mActivity.recreate();
                 }
@@ -393,12 +521,26 @@ public class SettingsActivity extends AppCompatActivity implements PreferenceFra
                     mPreferences.setFloatingTerminalEnabled(value);
                     if (mOnPreferenceChanged != null) mOnPreferenceChanged.run();
                     break;
+                case TERMUX_APP.KEY_ALLOW_EXTERNAL_APPS:
+                    TermuxAppSharedProperties.setAllowExternalAppsEnabled(mContext, value);
+                    McpBaseRuntime.syncTerminalControlEnabled(mContext, value);
+                    break;
+                case TERMUX_APP.KEY_UNIFIED_WAKE_LOCK:
+                    McpBaseRuntime.setWakeLockEnabled(mContext, value);
+                    break;
             }
         }
 
         @Override
         public boolean getBoolean(String key, boolean defValue) {
-            if (mPreferences == null || key == null) return defValue;
+            if (key == null) return defValue;
+            if (TERMUX_APP.KEY_ALLOW_EXTERNAL_APPS.equals(key)) {
+                return TermuxAppSharedProperties.isAllowExternalAppsEnabled(mContext, false);
+            }
+            if (TERMUX_APP.KEY_UNIFIED_WAKE_LOCK.equals(key)) {
+                return McpBaseRuntime.isWakeLockEnabled(mContext);
+            }
+            if (mPreferences == null) return defValue;
             switch (key) {
                 case TERMUX_APP.KEY_AUTO_HIDE_BOTTOM_BAR:
                     return mPreferences.isAutoHideBottomBarEnabled();

@@ -39,6 +39,7 @@ import com.termux.app.widget.WidgetScriptRepository;
 import com.termux.shared.activities.ReportActivity;
 import com.termux.shared.activity.ActivityUtils;
 import com.termux.shared.android.AndroidUtils;
+import com.termux.shared.android.PermissionUtils;
 import com.termux.shared.file.FileUtils;
 import com.termux.shared.models.ReportInfo;
 import com.termux.shared.termux.TermuxConstants;
@@ -257,7 +258,7 @@ public class TermuxDashboardController {
             mServiceBadge.setTextColor(TermuxAppThemeUtils.getThemeColor(mActivity, R.attr.consoleWarning, R.color.console_warning));
         }
 
-        updateWakeLockButton(service != null && service.isWakeLockHeld());
+        updateWakeLockButton(McpBaseRuntime.isWakeLockEnabled(mActivity));
         if (mFloatButton != null) {
             TermuxAppSharedPreferences prefs = mActivity.getPreferences();
             mFloatButton.setVisibility(prefs != null && prefs.isFloatingTerminalEnabled() ? View.VISIBLE : View.GONE);
@@ -273,6 +274,8 @@ public class TermuxDashboardController {
 
     private void applyMcpUiState(@NonNull McpDashboardSnapshot snapshot) {
         if (mMcpStatusBadge == null || mActivity.isFinishing()) return;
+
+        updateWakeLockButton(snapshot.getWakeLockEnabled());
 
         ServerStatus status = snapshot.getStatus();
         int accentColor = TermuxAppThemeUtils.getThemeColor(mActivity, R.attr.consoleAccent, R.color.console_accent);
@@ -530,14 +533,12 @@ public class TermuxDashboardController {
     }
 
     private void toggleWakeLock() {
-        TermuxService service = mActivity.getTermuxService();
-        if (service == null) return;
-
-        boolean held = service.isWakeLockHeld();
-        Intent intent = new Intent(mActivity, TermuxService.class);
-        intent.setAction(held ? TERMUX_SERVICE.ACTION_WAKE_UNLOCK : TERMUX_SERVICE.ACTION_WAKE_LOCK);
-        mActivity.startService(intent);
-
+        boolean nextEnabled = !McpBaseRuntime.isWakeLockEnabled(mActivity);
+        McpBaseRuntime.setWakeLockEnabled(mActivity, nextEnabled);
+        if (nextEnabled && !PermissionUtils.checkIfBatteryOptimizationsDisabled(mActivity)) {
+            PermissionUtils.requestDisableBatteryOptimizations(mActivity);
+        }
+        updateWakeLockButton(nextEnabled);
         mUiHandler.postDelayed(this::refresh, 150);
     }
 

@@ -552,7 +552,7 @@ private fun AppRow(
       enabled = !app.isExternal || app.isTrusted || app.isActive,
       colors =
         SwitchDefaults.colors(
-          checkedThumbColor = colorScheme.background,
+          checkedThumbColor = colorScheme.onPrimary,
           checkedTrackColor = colorScheme.primary,
           checkedBorderColor = Color.Transparent,
           uncheckedThumbColor = colorScheme.onSurfaceVariant,

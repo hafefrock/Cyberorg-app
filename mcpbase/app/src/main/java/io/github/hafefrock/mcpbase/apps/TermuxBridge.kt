@@ -103,22 +103,59 @@ class TermuxResultReceiver : BroadcastReceiver() {
   }
 }
 
+class TermuxCommandResolution(
+  val executablePath: String? = null,
+  val arguments: Array<String> = emptyArray(),
+  val workingDirectory: String? = null,
+  val errorMessage: String? = null,
+)
+
+interface TermuxHostBridge {
+  fun isTerminalControlEnabled(): Boolean
+
+  fun resolveCommand(
+    command: String?,
+    executable: String?,
+    args: Array<String>,
+    workdir: String?,
+  ): TermuxCommandResolution
+
+  fun startExecution(
+    executablePath: String,
+    arguments: Array<String>,
+    workingDirectory: String,
+    background: Boolean,
+    pendingIntent: PendingIntent?,
+  ): String?
+}
+
 class AndroidTermuxBridge(
   context: Context,
+  private val hostBridgeProvider: () -> TermuxHostBridge? = { null },
 ) : TermuxBridge {
   private val appContext = context.applicationContext
 
   override fun getStatus(): TermuxStatus {
+    val host = hostBridgeProvider()
+    val targetPackage = if (host != null) appContext.packageName else TERMUX_PACKAGE
     val pm = appContext.packageManager
     val pkgInfo =
       runCatching {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-          pm.getPackageInfo(TERMUX_PACKAGE, PackageManager.PackageInfoFlags.of(0L))
+          pm.getPackageInfo(targetPackage, PackageManager.PackageInfoFlags.of(0L))
         } else {
           @Suppress("DEPRECATION")
-          pm.getPackageInfo(TERMUX_PACKAGE, 0)
+          pm.getPackageInfo(targetPackage, 0)
         }
       }.getOrNull()
+
+    if (host != null) {
+      return TermuxStatus(
+        installed = true,
+        versionName = pkgInfo?.versionName,
+        permissionGranted = host.isTerminalControlEnabled(),
+      )
+    }
 
     val granted =
       ContextCompat.checkSelfPermission(appContext, PERMISSION_RUN_COMMAND) ==
@@ -140,6 +177,19 @@ class AndroidTermuxBridge(
     timeoutSeconds: Int,
   ): TermuxExecutionResult =
     withContext(Dispatchers.IO) {
+      val host = hostBridgeProvider()
+      if (host != null) {
+        return@withContext runViaInternalHost(
+          host = host,
+          command = command,
+          executable = executable,
+          args = args,
+          workdir = workdir,
+          background = background,
+          timeoutSeconds = timeoutSeconds,
+        )
+      }
+
       val status = getStatus()
       if (!status.installed) {
         return@withContext TermuxExecutionResult.Err(NOT_INSTALLED_MESSAGE)
@@ -178,19 +228,7 @@ class AndroidTermuxBridge(
               putExtra(EXTRA_SESSION_ACTION, "0")
             }
             if (deferred != null) {
-              val resultIntent =
-                Intent(appContext, TermuxResultReceiver::class.java).apply {
-                  action = "io.github.hafefrock.mcpbase.TERMUX_RESULT.$executionId"
-                  putExtra(TermuxResultReceiver.EXTRA_EXECUTION_ID, executionId)
-                }
-              val pendingIntent =
-                PendingIntent.getBroadcast(
-                  appContext,
-                  executionId,
-                  resultIntent,
-                  PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
-                )
-              putExtra(EXTRA_PENDING_INTENT, pendingIntent)
+              putExtra(EXTRA_PENDING_INTENT, createResultPendingIntent(executionId))
             }
           }
 
@@ -245,6 +283,104 @@ class AndroidTermuxBridge(
       }
     }
 
+  private suspend fun runViaInternalHost(
+    host: TermuxHostBridge,
+    command: String?,
+    executable: String?,
+    args: List<String>,
+    workdir: String?,
+    background: Boolean,
+    timeoutSeconds: Int,
+  ): TermuxExecutionResult {
+    if (!host.isTerminalControlEnabled()) {
+      return TermuxExecutionResult.Err(UNIFIED_PERMISSION_DENIED_MESSAGE)
+    }
+
+    val resolution =
+      host.resolveCommand(
+        command = command,
+        executable = executable,
+        args = args.toTypedArray(),
+        workdir = workdir,
+      )
+    val errorMsg = resolution.errorMessage
+    val resolvedExec = resolution.executablePath
+    val resolvedWorkdir = resolution.workingDirectory
+    if (!errorMsg.isNullOrBlank() || resolvedExec.isNullOrBlank() || resolvedWorkdir.isNullOrBlank()) {
+      return TermuxExecutionResult.Err(errorMsg ?: "Perintah atau direktori kerja Termux tidak valid.")
+    }
+
+    val safeTimeout = timeoutSeconds.coerceIn(1, 300)
+    val (executionId, deferred) =
+      if (background) {
+        TermuxResultReceiver.allocateExecution()
+      } else {
+        -1 to null
+      }
+
+    try {
+      val pendingIntent = if (deferred != null) createResultPendingIntent(executionId) else null
+      val startError =
+        host.startExecution(
+          executablePath = resolvedExec,
+          arguments = resolution.arguments,
+          workingDirectory = resolvedWorkdir,
+          background = background,
+          pendingIntent = pendingIntent,
+        )
+      if (!startError.isNullOrBlank()) {
+        return TermuxExecutionResult.Err("Gagal menjalankan layanan Termux: $startError")
+      }
+
+      if (!background || deferred == null) {
+        return TermuxExecutionResult.Ok(
+          exitCode = 0,
+          stdout = "Perintah dijalankan di sesi terminal Termux.",
+          stderr = "",
+          launchedInForeground = true,
+        )
+      }
+
+      val raw =
+        withTimeoutOrNull(safeTimeout * 1_000L) { deferred.await() }
+          ?: return TermuxExecutionResult.Err(
+            "Timeout (${safeTimeout}d) menunggu output dari layanan terminal Termux."
+          )
+
+      if (raw.errCode > 0 || !raw.errMsg.isNullOrBlank()) {
+        val detail = raw.errMsg ?: "Perintah gagal dijalankan"
+        return TermuxExecutionResult.Err(
+          message = "Termux gagal menjalankan perintah (kode ${raw.errCode}): $detail",
+          errCode = raw.errCode,
+        )
+      }
+
+      return TermuxExecutionResult.Ok(
+        exitCode = raw.exitCode,
+        stdout = raw.stdout,
+        stderr = raw.stderr,
+      )
+    } finally {
+      if (executionId >= 0) {
+        TermuxResultReceiver.cancelExecution(executionId)
+      }
+    }
+  }
+
+  private fun createResultPendingIntent(executionId: Int): PendingIntent {
+    val resultIntent =
+      Intent(appContext, TermuxResultReceiver::class.java).apply {
+        action = "io.github.hafefrock.mcpbase.TERMUX_RESULT.$executionId"
+        putExtra(TermuxResultReceiver.EXTRA_EXECUTION_ID, executionId)
+      }
+    return PendingIntent.getBroadcast(
+      appContext,
+      executionId,
+      resultIntent,
+      PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
+    )
+  }
+
   companion object {
     const val TERMUX_PACKAGE = "com.termux"
     const val TERMUX_RUN_COMMAND_SERVICE = "com.termux.app.RunCommandService"
@@ -261,6 +397,8 @@ class AndroidTermuxBridge(
     const val NOT_INSTALLED_MESSAGE =
       "Aplikasi Termux (com.termux) belum terpasang di perangkat ini."
     const val PERMISSION_DENIED_MESSAGE =
-      "Izin Termux (RUN_COMMAND) belum aktif. Buka Pengaturan → Akses sistem → Izin Termux untuk mengaktifkannya."
+      "Izin Termux (RUN_COMMAND) belum aktif."
+    const val UNIFIED_PERMISSION_DENIED_MESSAGE =
+      "Kontrol terminal (MCP & aplikasi luar) belum aktif. Aktifkan di Pengaturan Utama → Kontrol Terminal."
   }
 }

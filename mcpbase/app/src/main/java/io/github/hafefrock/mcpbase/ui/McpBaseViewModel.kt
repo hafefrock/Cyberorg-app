@@ -2,9 +2,6 @@ package io.github.hafefrock.mcpbase.ui
 
 import android.app.Application
 import android.net.Uri
-import android.os.Build
-import android.os.PowerManager
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.hafefrock.mcpbase.McpBaseRuntime
@@ -60,9 +57,6 @@ data class SpecialPermissionsState(
   val allFilesGranted: Boolean = false,
   val usageStatsGranted: Boolean = false,
   val writeSettingsGranted: Boolean = false,
-  val termuxInstalled: Boolean = false,
-  val termuxPermissionGranted: Boolean = false,
-  val batteryUnrestricted: Boolean = false,
 )
 
 data class McpBaseUiState(
@@ -82,7 +76,6 @@ data class McpBaseUiState(
   val requestLogs: List<RequestLogEntry> = emptyList(),
   val connectionTestResult: ConnectionTestResult? = null,
   val selectedTheme: AppTheme = AppTheme.DEFAULT,
-  val wakeLockEnabled: Boolean = false,
   val externalConnectorDiscoveryUiState: ExternalConnectorDiscoveryUiState = ExternalConnectorDiscoveryUiState(),
 )
 
@@ -94,7 +87,7 @@ class McpBaseViewModel(application: Application) : AndroidViewModel(application)
   private val specialPermissionsState = MutableStateFlow(readSpecialPermissions())
   private var prevAccessibility = specialPermissionsState.value.accessibilityEnabled
   private var prevAllFiles = specialPermissionsState.value.allFilesGranted
-  private var prevTermuxGranted = specialPermissionsState.value.termuxPermissionGranted
+  private var prevTermuxGranted = container.termuxBridge.getStatus().permissionGranted
   private val _events = MutableSharedFlow<String>(extraBufferCapacity = 4)
   val events: SharedFlow<String> = _events.asSharedFlow()
 
@@ -147,9 +140,8 @@ class McpBaseViewModel(application: Application) : AndroidViewModel(application)
       connectionTestState,
       specialPermissionsState,
       container.themePreferencesStore.selectedThemeFlow,
-      container.servicePreferencesStore.wakeLockEnabledFlow,
-    ) { logs, testResult, permissions, selectedTheme, wakeLockEnabled ->
-      MiscUiSlice(logs.asReversed(), testResult, permissions, selectedTheme, wakeLockEnabled)
+    ) { logs, testResult, permissions, selectedTheme ->
+      MiscUiSlice(logs.asReversed(), testResult, permissions, selectedTheme)
     }
 
   val uiState: StateFlow<McpBaseUiState> =
@@ -176,7 +168,6 @@ class McpBaseViewModel(application: Application) : AndroidViewModel(application)
         requestLogs = misc.requestLogs,
         connectionTestResult = misc.connectionTestResult,
         selectedTheme = misc.selectedTheme,
-        wakeLockEnabled = misc.wakeLockEnabled,
         externalConnectorDiscoveryUiState = externalConnectorDiscoveryUiState,
       )
     }.stateIn(
@@ -195,6 +186,7 @@ class McpBaseViewModel(application: Application) : AndroidViewModel(application)
           tunnelState = container.tunnelRegistry.selectedProvider.value.state.value,
           zrokHasToken = container.zrokCredentialStore.info.value.hasToken,
           zrokName = container.zrokCredentialStore.info.value.name,
+          selectedTheme = container.themePreferencesStore.currentTheme,
           externalConnectorDiscoveryUiState = container.externalConnectorManager.discoveryState.value,
         ),
     )
@@ -391,18 +383,6 @@ class McpBaseViewModel(application: Application) : AndroidViewModel(application)
     }
   }
 
-  fun selectTheme(theme: AppTheme) {
-    viewModelScope.launch {
-      container.themePreferencesStore.setSelectedTheme(theme)
-    }
-  }
-
-  fun setWakeLockEnabled(enabled: Boolean) {
-    viewModelScope.launch {
-      container.servicePreferencesStore.setWakeLockEnabled(enabled)
-    }
-  }
-
   fun resetSshHostKey(successMessage: String) {
     viewModelScope.launch {
       val hostPortKey =
@@ -418,13 +398,6 @@ class McpBaseViewModel(application: Application) : AndroidViewModel(application)
     notificationDenied.value = !granted
   }
 
-  fun onTermuxPermissionResult(granted: Boolean, grantedMessage: String) {
-    refreshSpecialPermissions()
-    if (granted) {
-      _events.tryEmit(grantedMessage)
-    }
-  }
-
   fun refreshSpecialPermissions() {
     val updated = readSpecialPermissions()
     if (updated.accessibilityEnabled && !prevAccessibility) {
@@ -433,34 +406,22 @@ class McpBaseViewModel(application: Application) : AndroidViewModel(application)
     if (updated.allFilesGranted && !prevAllFiles) {
       container.appRegistry.setAppActive(FilesMcpApp.ID, true)
     }
-    if (updated.termuxPermissionGranted && !prevTermuxGranted) {
-      container.appRegistry.setAppActive(TermuxMcpApp.ID, true)
+    val termuxGranted = container.termuxBridge.getStatus().permissionGranted
+    if (termuxGranted != prevTermuxGranted) {
+      container.appRegistry.setAppActive(TermuxMcpApp.ID, termuxGranted)
+      prevTermuxGranted = termuxGranted
     }
     prevAccessibility = updated.accessibilityEnabled
     prevAllFiles = updated.allFilesGranted
-    prevTermuxGranted = updated.termuxPermissionGranted
     specialPermissionsState.value = updated
   }
 
   private fun readSpecialPermissions(): SpecialPermissionsState {
-    val app = getApplication<Application>()
-    val powerManager = ContextCompat.getSystemService(app, PowerManager::class.java)
-    val batteryUnrestricted =
-      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-        runCatching { powerManager?.isIgnoringBatteryOptimizations(app.packageName) ?: false }
-          .getOrDefault(false)
-      } else {
-        true
-      }
-    val termuxStatus = container.termuxBridge.getStatus()
     return SpecialPermissionsState(
       accessibilityEnabled = container.screenControlBridge.isServiceConnected(),
       allFilesGranted = container.externalStorageBridge.hasAllFilesAccess(),
       usageStatsGranted = container.deviceSystemBridge.hasUsageStatsAccess(),
       writeSettingsGranted = container.deviceSystemBridge.hasWriteSettingsAccess(),
-      termuxInstalled = termuxStatus.installed,
-      termuxPermissionGranted = termuxStatus.permissionGranted,
-      batteryUnrestricted = batteryUnrestricted,
     )
   }
 
@@ -485,6 +446,5 @@ class McpBaseViewModel(application: Application) : AndroidViewModel(application)
     val connectionTestResult: ConnectionTestResult?,
     val specialPermissions: SpecialPermissionsState,
     val selectedTheme: AppTheme,
-    val wakeLockEnabled: Boolean,
   )
 }

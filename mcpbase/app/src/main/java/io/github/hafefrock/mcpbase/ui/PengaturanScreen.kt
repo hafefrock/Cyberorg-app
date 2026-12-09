@@ -23,11 +23,8 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -57,8 +54,6 @@ import io.github.hafefrock.mcpbase.ui.theme.themeCardAccents
 @Composable
 fun PengaturanScreen(
   uiState: McpBaseUiState,
-  onSelectTheme: (AppTheme) -> Unit,
-  onToggleWakeLock: (Boolean) -> Unit,
   onSelectTunnelProvider: (String) -> Unit,
   onSaveManualUrl: (String) -> Unit,
   onResetSshHostKey: () -> Unit,
@@ -66,11 +61,8 @@ fun PengaturanScreen(
   onRegenerateToken: () -> Unit,
   onOpenRequestLogs: () -> Unit,
   onOpenAccessibilitySettings: () -> Unit,
-  onOpenAllFilesSettings: () -> Unit,
   onOpenUsageStatsSettings: () -> Unit,
   onOpenWriteSettings: () -> Unit,
-  onRequestTermuxPermission: () -> Unit,
-  onOpenBatteryOptimizationSettings: () -> Unit,
   onSaveZrokCredentials: (token: String, name: String) -> Unit = { _, _ -> },
   showHeader: Boolean = true,
 ) {
@@ -79,7 +71,6 @@ fun PengaturanScreen(
   val isCyberpunk = theme == AppTheme.CYBERPUNK
   val isHacker = theme == AppTheme.HACKER
   val isStylized = isCyberpunk || isHacker
-  var themeMenuExpanded by remember { mutableStateOf(false) }
   var providerMenuExpanded by remember { mutableStateOf(false) }
   var showRegenerateDialog by remember { mutableStateOf(false) }
   var showManualUrlDialog by remember { mutableStateOf(false) }
@@ -140,46 +131,6 @@ fun PengaturanScreen(
           ),
         verticalArrangement = Arrangement.spacedBy(20.dp),
       ) {
-
-        item(key = "section_appearance") {
-          SettingsSection(title = stringResource(R.string.pengaturan_section_appearance)) {
-            Box {
-              SettingsRow(
-                title = stringResource(R.string.pengaturan_theme_label),
-                trailingText = uiState.selectedTheme.displayName,
-                trailingColor = colorScheme.primary,
-                tag = "settings_theme_row",
-                onClick = { themeMenuExpanded = true },
-              )
-              DropdownMenu(
-                expanded = themeMenuExpanded,
-                onDismissRequest = { themeMenuExpanded = false },
-                modifier = Modifier.background(colorScheme.surfaceContainerHigh),
-              ) {
-                AppTheme.entries.forEach { option ->
-                  DropdownMenuItem(
-                    text = {
-                      Text(
-                        text = option.displayName,
-                        color =
-                          if (option == uiState.selectedTheme) {
-                            colorScheme.primary
-                          } else {
-                            colorScheme.onSurface
-                          },
-                      )
-                    },
-                    onClick = {
-                      themeMenuExpanded = false
-                      onSelectTheme(option)
-                    },
-                    modifier = Modifier.testTag("theme_option_${option.id}"),
-                  )
-                }
-              }
-            }
-          }
-        }
 
         item(key = "section_tunnel") {
           SettingsSection(title = stringResource(R.string.pengaturan_section_tunnel)) {
@@ -321,18 +272,6 @@ fun PengaturanScreen(
               modifier = Modifier.padding(horizontal = 16.dp),
             )
             SettingsRow(
-              title = stringResource(R.string.pengaturan_perm_all_files),
-              trailingText = if (perms.allFilesGranted) activeLabel else missingLabel,
-              trailingColor =
-                if (perms.allFilesGranted) colorScheme.primary else colorScheme.onSurfaceVariant,
-              tag = "settings_perm_all_files_row",
-              onClick = onOpenAllFilesSettings,
-            )
-            HorizontalDivider(
-              color = colorScheme.outline,
-              modifier = Modifier.padding(horizontal = 16.dp),
-            )
-            SettingsRow(
               title = stringResource(R.string.pengaturan_perm_usage_stats),
               trailingText = if (perms.usageStatsGranted) activeLabel else missingLabel,
               trailingColor =
@@ -352,57 +291,11 @@ fun PengaturanScreen(
               tag = "settings_perm_write_settings_row",
               onClick = onOpenWriteSettings,
             )
-            HorizontalDivider(
-              color = colorScheme.outline,
-              modifier = Modifier.padding(horizontal = 16.dp),
-            )
-            val notInstalledLabel = stringResource(R.string.pengaturan_perm_not_installed)
-            SettingsRow(
-              title = stringResource(R.string.pengaturan_perm_termux),
-              trailingText =
-                when {
-                  !perms.termuxInstalled -> notInstalledLabel
-                  perms.termuxPermissionGranted -> activeLabel
-                  else -> missingLabel
-                },
-              trailingColor =
-                if (perms.termuxInstalled && perms.termuxPermissionGranted) {
-                  colorScheme.primary
-                } else {
-                  colorScheme.onSurfaceVariant
-                },
-              tag = "settings_perm_termux_row",
-              onClick = onRequestTermuxPermission,
-            )
-            HorizontalDivider(
-              color = colorScheme.outline,
-              modifier = Modifier.padding(horizontal = 16.dp),
-            )
-            val batteryOptimizedLabel = stringResource(R.string.pengaturan_perm_battery_optimized)
-            SettingsRow(
-              title = stringResource(R.string.pengaturan_perm_battery_unrestricted),
-              trailingText = if (perms.batteryUnrestricted) activeLabel else batteryOptimizedLabel,
-              trailingColor =
-                if (perms.batteryUnrestricted) colorScheme.primary else colorScheme.onSurfaceVariant,
-              tag = "settings_perm_battery_row",
-              onClick = onOpenBatteryOptimizationSettings,
-            )
           }
         }
 
         item(key = "section_advanced") {
           SettingsSection(title = stringResource(R.string.pengaturan_section_advanced)) {
-            SettingsSwitchRow(
-              title = stringResource(R.string.pengaturan_wakelock_title),
-              subtitle = stringResource(R.string.pengaturan_wakelock_subtitle),
-              checked = uiState.wakeLockEnabled,
-              onCheckedChange = onToggleWakeLock,
-              tag = "settings_wakelock_switch",
-            )
-            HorizontalDivider(
-              color = colorScheme.outline,
-              modifier = Modifier.padding(horizontal = 16.dp),
-            )
             SettingsRow(
               title = stringResource(R.string.pengaturan_request_log),
               trailingText = stringResource(R.string.pengaturan_view_action),
@@ -703,63 +596,5 @@ private fun SettingsRow(
         overflow = TextOverflow.Ellipsis,
       )
     }
-  }
-}
-
-@Composable
-private fun SettingsSwitchRow(
-  title: String,
-  subtitle: String,
-  checked: Boolean,
-  onCheckedChange: (Boolean) -> Unit,
-  tag: String,
-) {
-  val colorScheme = MaterialTheme.colorScheme
-  val isHacker = LocalAppTheme.current == AppTheme.HACKER
-  Row(
-    modifier =
-      Modifier.fillMaxWidth()
-        .heightIn(min = 64.dp)
-        .clickable { onCheckedChange(!checked) }
-        .padding(horizontal = 16.dp, vertical = 12.dp),
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.SpaceBetween,
-  ) {
-    Column(modifier = Modifier.weight(1f).padding(end = 16.dp)) {
-      Text(
-        text = title,
-        style =
-          if (isHacker) {
-            MaterialTheme.typography.bodyMedium.copy(fontFamily = JetBrainsMonoFontFamily)
-          } else {
-            MaterialTheme.typography.bodyLarge
-          },
-        color = colorScheme.onSurface,
-      )
-      Text(
-        text = subtitle,
-        style =
-          if (isHacker) {
-            MaterialTheme.typography.bodySmall.copy(fontFamily = JetBrainsMonoFontFamily)
-          } else {
-            MaterialTheme.typography.bodySmall
-          },
-        color = colorScheme.onSurfaceVariant,
-      )
-    }
-    Switch(
-      checked = checked,
-      onCheckedChange = onCheckedChange,
-      colors =
-        SwitchDefaults.colors(
-          checkedThumbColor = colorScheme.background,
-          checkedTrackColor = colorScheme.primary,
-          checkedBorderColor = Color.Transparent,
-          uncheckedThumbColor = colorScheme.onSurfaceVariant,
-          uncheckedTrackColor = colorScheme.surfaceContainerHighest,
-          uncheckedBorderColor = Color.Transparent,
-        ),
-      modifier = Modifier.minimumInteractiveComponentSize().testTag(tag),
-    )
   }
 }

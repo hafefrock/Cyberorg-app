@@ -8,6 +8,36 @@
         app:title="@string/pref_mcp_entry_title" />
 
     <PreferenceCategory
+        app:key="terminal_access_category"
+        app:title="@string/pref_terminal_access_header">
+
+        <SwitchPreferenceCompat
+            app:defaultValue="false"
+            app:key="allow_external_apps"
+            app:summaryOff="@string/pref_allow_external_apps_off"
+            app:summaryOn="@string/pref_allow_external_apps_on"
+            app:title="@string/pref_allow_external_apps_title" />
+
+        <SwitchPreferenceCompat
+            app:defaultValue="false"
+            app:key="unified_wake_lock"
+            app:summaryOff="@string/pref_unified_wakelock_off"
+            app:summaryOn="@string/pref_unified_wakelock_on"
+            app:title="@string/pref_unified_wakelock_title" />
+
+        <Preference
+            app:key="all_files_access"
+            app:persistent="false"
+            app:title="@string/pref_all_files_access_title" />
+
+        <Preference
+            app:key="battery_unrestricted"
+            app:persistent="false"
+            app:title="@string/pref_battery_unrestricted_title" />
+
+    </PreferenceCategory>
+
+    <PreferenceCategory
         app:key="ui_navigation"
         app:title="@string/termux_ui_navigation_header">
 
