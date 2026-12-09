@@ -90,8 +90,10 @@ public class SettingsProviderUtils {
             }
         } catch (Settings.SettingNotFoundException e) {
             // Ignore
+        } catch (SecurityException e) {
+            Logger.logDebug(LOG_TAG, "Access denied getting \"" + key + "\" key value from settings \"" + namespace.name() + "\" namespace of type \"" + type.name() + "\": " + e.getMessage());
         } catch (Exception e) {
-            Logger.logError(LOG_TAG, "Failed to get \"" + key + "\" key value from settings \"" + namespace.name() + "\" namespace of type \"" + type.name() + "\"");
+            Logger.logWarn(LOG_TAG, "Failed to get \"" + key + "\" key value from settings \"" + namespace.name() + "\" namespace of type \"" + type.name() + "\": " + e.getMessage());
         }
         return def;
     }

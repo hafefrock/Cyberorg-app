@@ -138,10 +138,6 @@
     <!-- Termux Settings -->
     <string name="title_activity_termux_settings">&TERMUX_APP_NAME; Settings</string>
 
-    <!-- Termux App Preferences -->
-    <string name="termux_preferences_title">&TERMUX_APP_NAME;</string>
-    <string name="termux_preferences_summary">Preferences for &TERMUX_APP_NAME; app</string>
-
         <!-- Debugging Preferences -->
         <string name="termux_debugging_preferences_title">Debugging</string>
         <string name="termux_debugging_preferences_summary">Preferences for debugging</string>
@@ -205,12 +201,6 @@
 
 
 
-    <!-- Termux:API App Preferences -->
-    <string name="termux_api_preferences_title">&TERMUX_API_APP_NAME;</string>
-    <string name="termux_api_preferences_summary">Preferences for &TERMUX_API_APP_NAME; app</string>
-
-
-
     <!-- Termux:Float App Preferences -->
     <string name="termux_float_preferences_title">&TERMUX_FLOAT_APP_NAME;</string>
     <string name="termux_float_preferences_summary">Preferences for &TERMUX_FLOAT_APP_NAME; app</string>
@@ -231,9 +221,6 @@
 
     <!-- About Preference -->
     <string name="about_preference_title">About</string>
-
-    <!-- Donate Preference -->
-    <string name="donate_preference_title">Donate</string>
 
     <!-- Bottom Navigation Tabs -->
     <string name="tab_dashboard">Dashboard</string>
@@ -451,7 +438,6 @@
 
     <!-- Built-in Automation & Boot (Settings) -->
     <string name="pref_automation_entry_title">Automation &amp; Boot</string>
-    <string name="pref_automation_entry_summary">Auto-run scripts on boot, schedule, Wi-Fi, or charging</string>
     <string name="pref_automation_entry_off">Disabled — tap to configure schedules and triggers</string>
     <string name="pref_automation_entry_on_fmt">Enabled • %1$d rules configured</string>
     <string name="pref_automation_general_header">Automation &amp; Boot</string>
@@ -500,16 +486,12 @@
     <string name="automation_log_err_fmt">failed: %1$s</string>
 
     <string name="pref_builtin_api_entry_title">Notifications, Toast &amp; Dialogs (Termux:API)</string>
-    <string name="pref_builtin_api_entry_summary">Manage built-in termux-notification, termux-toast, and termux-dialog commands</string>
     <string name="pref_builtin_api_entry_on">Active: termux-notification, termux-toast, termux-dialog</string>
     <string name="pref_builtin_api_entry_off">Disabled</string>
     <string name="api_pref_core_header">Built-in API Bridge</string>
     <string name="api_pref_enabled_title">Enable Notification, Toast &amp; Dialog API</string>
     <string name="api_pref_enabled_on">Scripts and terminal can trigger notifications, toasts, and dialogs</string>
     <string name="api_pref_enabled_off">Built-in API commands are paused</string>
-    <string name="api_pref_notif_perm_title">Android Notification Permission</string>
-    <string name="api_pref_notif_perm_granted">Allowed — tap to open system notification settings</string>
-    <string name="api_pref_notif_perm_denied">Blocked — tap to enable notifications for this app</string>
     <string name="api_pref_test_header">Quick Test</string>
     <string name="api_pref_test_toast_title">Test termux-toast</string>
     <string name="api_pref_test_toast_summary">Show a sample floating toast message</string>

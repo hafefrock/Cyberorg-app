@@ -43,7 +43,7 @@ Dua package yang mengiklankan `connector_id` yang sama adalah konflik: McpBase h
 
 ## 2. Bound service API dan lifecycle
 
-AIDL sumber kontrak berada di `app/src/main/aidl/io/github/hafefrock/mcpbase/connector/`. Connector dapat menyalin tiga interface AIDL ini; tidak perlu bergantung pada source atau model internal McpBase.
+AIDL sumber kontrak berada di `mcpbase/src/main/aidl/io/github/hafefrock/mcpbase/connector/`. Connector dapat menyalin tiga interface AIDL ini; tidak perlu bergantung pada source atau model internal McpBase.
 
 `IMcpConnector` menetapkan:
 
@@ -94,7 +94,7 @@ JSON v1 dibatasi hingga 64 tingkat nesting untuk mencegah payload rekursif mengh
 
 `name` harus lokal, tidak kosong, paling banyak 64 karakter, lalu dinormalisasi ke lowercase dengan locale-independent rules. Pola setelah normalisasi: `^[a-z][a-z0-9_-]{0,63}$`. Nama dengan prefix tepat `${connector_id}_` ditolak—connector mengirim nama lokal, McpBase yang menambahkan prefix sekali. Nama yang berbeda sebelum normalisasi tetapi sama setelah normalisasi menyebabkan collision dan daftar connector ditolak. `description` adalah plain text. `inputSchema` harus JSON Schema object dengan root `type: "object"`; schema yang tidak valid/terlalu besar ditolak, tidak diteruskan ke client.
 
-Implementasi validator McpBase v1 menerima subset keyword JSON Schema yang umum (`type`, `properties`, `required`, `additionalProperties`, `items`, enum/const, batas numerik/string/array/object, `pattern`, `format`, dan komposisi `allOf`/`anyOf`/`oneOf`/`not`). Keyword yang tidak didukung dan `$ref` ditolak seluruhnya agar schema yang belum tervalidasi tidak diterbitkan; connector sebaiknya mengirim schema mandiri tanpa referensi eksternal.
+Implementasi validator McpBase v1 menerima subset keyword JSON Schema yang umum (`$schema`, `$id`, `title`, `description`, `default`, `type`, `properties`, `required`, `additionalProperties`, `items`, enum/const, batas numerik/string/array/object, `pattern`, `format`, dan komposisi `allOf`/`anyOf`/`oneOf`/`not`). Keyword yang tidak didukung dan `$ref` ditolak seluruhnya agar schema yang belum tervalidasi tidak diterbitkan; connector sebaiknya mengirim schema mandiri tanpa referensi eksternal.
 
 Tool descriptor dipetakan ke MCP `tools/list` dengan nama publik `<connector_id>_<tool_name>`. Contoh `notes_list-notes`. Connector tidak boleh memasukkan `connector_id` ke nama lokal.
 
@@ -159,7 +159,7 @@ Connector melaporkan versi pada `getContractVersion()` dan payload `listTools()`
 - **Production:** gunakan allowlist per-install yang terbentuk hanya setelah pengguna memilih connector dan memberi persetujuan eksplisit. Simpan pasangan package name + SHA-256 fingerprint signer. Pergantian package signer membatalkan trust dan pilihan aktif; package baru tidak otomatis dipercaya.
 - Selalu validasi package service aktual, `connector_id`, metadata, contract version, signer, jumlah tool, schema, dan batas byte sebelum mengaktifkan. Ambil `versionName`/`versionCode` dari `PackageManager`, bukan metadata/status connector; gunakan versi aplikasi untuk identifikasi kompatibilitas/update, bukan sebagai bukti trust. Jangan percaya `APP_NAME`, capability, `REQUIRES_APPROVAL`, status, atau descriptor sebelum verifikasi.
 - Connector ditemukan dalam keadaan nonaktif. Metadata `REQUIRES_APPROVAL=false` tidak dapat mengaktifkannya atau meniadakan persetujuan pengguna.
-- Binding menggunakan component eksplisit dan hanya dilakukan setelah verifikasi. Connector disarankan memeriksa UID/package caller pada tiap Binder entry point dan membatasi akses ke package McpBase serta signer release/debug yang diketahui; jangan mengandalkan implicit intent sebagai autentikasi.
+- Binding menggunakan component eksplisit dan hanya dilakukan setelah verifikasi. Connector disarankan memeriksa UID/package caller pada tiap Binder entry point dan membatasi akses ke package host (`com.termux`, atau package McpBase standalone jika ada) serta signer release/debug yang diketahui; jangan mengandalkan implicit intent sebagai autentikasi.
 - McpBase menjalankan connector failure isolation, timeout, dan cancellation sesuai fase 1; jangan pernah meneruskan exception internal atau payload sensitif ke request log.
 
 ## 6. Keputusan penamaan dan duplikasi
@@ -168,6 +168,6 @@ ID connector dilarang berisi underscore karena `_` menjadi pemisah publik. Tool 
 
 ## 7. File referensi
 
-- AIDL: `app/src/main/aidl/io/github/hafefrock/mcpbase/connector/`.
-- Konstanta dan validasi referensi: `app/src/main/java/io/github/hafefrock/mcpbase/connector/McpConnectorContract.kt`.
-- Consumer/discovery/adapter Binder berada pada Fase 3 dan masih harus diverifikasi terhadap connector pihak ketiga yang kompatibel.
+- AIDL: `mcpbase/src/main/aidl/io/github/hafefrock/mcpbase/connector/`.
+- Konstanta dan validasi referensi: `mcpbase/src/main/java/io/github/hafefrock/mcpbase/connector/McpConnectorContract.kt`.
+- Consumer, discovery `PackageManager`, validasi descriptor, adapter Binder `ExternalMcpApp`, dan UI persetujuan signer sudah diimplementasikan pada `mcpbase/src/main/java/io/github/hafefrock/mcpbase/connector/` serta `ui/McpExternalConnectorsSection.kt`; pengujian end-to-end dengan aplikasi pihak ketiga nyata tetap diperlukan sebelum merilis connector produksi.

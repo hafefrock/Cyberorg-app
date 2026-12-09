@@ -29,17 +29,33 @@ abstract class McpBoundService : Service() {
   protected abstract fun toolDescriptors(): JSONObject
   protected abstract fun executeTool(toolName: String, arguments: JSONObject): JSONObject
 
+  protected open fun isCallerAllowed(callingUid: Int): Boolean = true
+
+  private fun requireAllowedCaller() {
+    if (!isCallerAllowed(Binder.getCallingUid())) {
+      throw SecurityException("Caller tidak diizinkan mengakses connector.")
+    }
+  }
+
   private val binder = object : IMcpConnector.Stub() {
-    override fun getContractVersion(): Int = 1
+    override fun getContractVersion(): Int {
+      requireAllowedCaller()
+      return 1
+    }
 
-    override fun listTools(): String = toolDescriptors().put("contractVersion", 1).toString()
+    override fun listTools(): String {
+      requireAllowedCaller()
+      return toolDescriptors().put("contractVersion", 1).toString()
+    }
 
-    override fun getStatus(): String =
-      JSONObject()
+    override fun getStatus(): String {
+      requireAllowedCaller()
+      return JSONObject()
         .put("available", true)
         .put("appVersion", appVersion)
         .put("contractVersion", 1)
         .toString()
+    }
 
     override fun callTool(
       requestId: String,
@@ -47,6 +63,7 @@ abstract class McpBoundService : Service() {
       argumentsJson: String,
       callback: IMcpToolResultCallback,
     ) {
+      requireAllowedCaller()
       require(requestId.isNotBlank()) { "requestId wajib diisi" }
       require(argumentsJson.toByteArray(Charsets.UTF_8).size <= 64 * 1024) {
         "argumentsJson terlalu besar"
@@ -69,11 +86,20 @@ abstract class McpBoundService : Service() {
       jobs.put(requestId, job)?.cancel(true)
     }
 
-    override fun cancelTool(requestId: String): Boolean = jobs.remove(requestId)?.cancel(true) == true
+    override fun cancelTool(requestId: String): Boolean {
+      requireAllowedCaller()
+      return jobs.remove(requestId)?.cancel(true) == true
+    }
 
-    override fun registerToolListListener(listener: IMcpToolListListener) { listeners += listener }
+    override fun registerToolListListener(listener: IMcpToolListListener) {
+      requireAllowedCaller()
+      listeners += listener
+    }
 
-    override fun unregisterToolListListener(listener: IMcpToolListListener) { listeners -= listener }
+    override fun unregisterToolListListener(listener: IMcpToolListListener) {
+      requireAllowedCaller()
+      listeners -= listener
+    }
   }
 
   override fun onBind(intent: Intent): IBinder = binder

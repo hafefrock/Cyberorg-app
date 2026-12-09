@@ -117,10 +117,6 @@
     <!-- Pengaturan Termux -->
     <string name="title_activity_termux_settings">Pengaturan &TERMUX_APP_NAME;</string>
 
-    <!-- Preferensi Aplikasi Termux -->
-    <string name="termux_preferences_title">&TERMUX_APP_NAME;</string>
-    <string name="termux_preferences_summary">Pengaturan aplikasi &TERMUX_APP_NAME;</string>
-
         <!-- Pengaturan Diagnostik & Log -->
         <string name="termux_debugging_preferences_title">Diagnostik &amp; Log</string>
         <string name="termux_debugging_preferences_summary">Opsi pencatatan log dan diagnostik</string>
@@ -170,8 +166,6 @@
                 Jika layar berkedip pada perangkat Anda, silakan nonaktifkan. (Bawaan)</string>
 
     <!-- Pengaturan Pengaya -->
-    <string name="termux_api_preferences_title">&TERMUX_API_APP_NAME;</string>
-    <string name="termux_api_preferences_summary">Pengaturan aplikasi &TERMUX_API_APP_NAME;</string>
     <string name="termux_float_preferences_title">&TERMUX_FLOAT_APP_NAME;</string>
     <string name="termux_float_preferences_summary">Pengaturan aplikasi &TERMUX_FLOAT_APP_NAME;</string>
     <string name="termux_tasker_preferences_title">&TERMUX_TASKER_APP_NAME;</string>
@@ -180,7 +174,6 @@
     <string name="termux_widget_preferences_summary">Pengaturan aplikasi &TERMUX_WIDGET_APP_NAME;</string>
 
     <string name="about_preference_title">Tentang Aplikasi</string>
-    <string name="donate_preference_title">Donasi</string>
 
     <!-- Tab Navigasi Bawah -->
     <string name="tab_dashboard">Dasbor</string>
@@ -398,7 +391,6 @@
 
     <!-- Otomatisasi & Mulai Ulang Bawaan (Pengaturan) -->
     <string name="pref_automation_entry_title">Otomatisasi &amp; Mulai Ulang</string>
-    <string name="pref_automation_entry_summary">Jalankan skrip otomatis saat mulai ulang, jadwal, Wi-Fi, atau pengisian daya</string>
     <string name="pref_automation_entry_off">Nonaktif — ketuk untuk atur jadwal dan pemicu otomatis</string>
     <string name="pref_automation_entry_on_fmt">Aktif • %1$d aturan tersimpan</string>
     <string name="pref_automation_general_header">Otomatisasi &amp; Mulai Ulang</string>
@@ -448,16 +440,12 @@
 
     <!-- Termux:API Bawaan -->
     <string name="pref_builtin_api_entry_title">Notifikasi, Pesan Singkat &amp; Dialog (Termux:API)</string>
-    <string name="pref_builtin_api_entry_summary">Atur perintah bawaan termux-notification, termux-toast, dan termux-dialog</string>
     <string name="pref_builtin_api_entry_on">Aktif: termux-notification, termux-toast, termux-dialog</string>
     <string name="pref_builtin_api_entry_off">Nonaktif</string>
     <string name="api_pref_core_header">Jembatan API Bawaan</string>
     <string name="api_pref_enabled_title">Aktifkan API Notifikasi, Pesan Singkat &amp; Dialog</string>
     <string name="api_pref_enabled_on">Skrip dan terminal dapat memunculkan notifikasi, pesan singkat, dan kotak dialog</string>
     <string name="api_pref_enabled_off">Perintah API bawaan dijeda</string>
-    <string name="api_pref_notif_perm_title">Izin Notifikasi Android</string>
-    <string name="api_pref_notif_perm_granted">Diizinkan — ketuk untuk buka pengaturan notifikasi sistem</string>
-    <string name="api_pref_notif_perm_denied">Diblokir — ketuk untuk mengaktifkan notifikasi aplikasi</string>
     <string name="api_pref_test_header">Uji Coba Langsung</string>
     <string name="api_pref_test_toast_title">Coba termux-toast</string>
     <string name="api_pref_test_toast_summary">Tampilkan contoh pesan singkat mengambang</string>

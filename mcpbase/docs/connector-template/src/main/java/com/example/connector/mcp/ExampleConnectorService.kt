@@ -1,6 +1,5 @@
 package com.example.connector.mcp
 
-import android.os.Bundle
 import org.json.JSONArray
 import org.json.JSONObject
 

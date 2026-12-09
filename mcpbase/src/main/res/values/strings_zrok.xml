@@ -1,0 +1,15 @@
+<resources>
+    <string name="pengaturan_zrok_account_label">zrok account</string>
+    <string name="pengaturan_zrok_summary_saved">%1$s · token saved</string>
+    <string name="pengaturan_zrok_summary_missing">%1$s · token missing</string>
+    <string name="pengaturan_zrok_token_label">zrok account token</string>
+    <string name="pengaturan_zrok_name_label">Reserved name</string>
+    <string name="pengaturan_zrok_unset">Not set</string>
+    <string name="dialog_zrok_title">zrok account</string>
+    <string name="zrok_token_placeholder">Enable token from your zrok account</string>
+    <string name="zrok_token_keep_placeholder">Leave blank to keep saved token</string>
+    <string name="zrok_name_placeholder">Reserved address name, e.g. mcpbase-hafe</string>
+    <string name="zrok_save_button">Save</string>
+    <string name="zrok_saved_snackbar">zrok account saved</string>
+    <string name="zrok_invalid_name_snackbar">zrok name may only contain lowercase letters, digits, and hyphens (max. 63 chars).</string>
+</resources>
