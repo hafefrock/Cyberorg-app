@@ -289,4 +289,26 @@
     <string name="connector_issue_missing_signer_info">Signer certificate info is unavailable.</string>
     <string name="connector_issue_multiple_signers">Connectors with multiple signers are not supported yet.</string>
     <string name="connector_issue_invalid_signer">Single signer certificate unavailable or invalid.</string>
+
+    <string name="mcp_action_start">Start</string>
+    <string name="mcp_action_stop">Stop</string>
+    <string name="mcp_metric_local_endpoint">Local endpoint</string>
+    <string name="mcp_metric_active_tools">Active tools</string>
+    <string name="mcp_metric_tools_value">%1$d tools · %2$d apps</string>
+    <string name="mcp_local_url_copied_snackbar">Local endpoint copied</string>
+    <string name="mcp_connection_card_title">Connection &amp; Setup</string>
+    <string name="mcp_test_button_short">Test</string>
+    <string name="mcp_apps_section_title">Apps &amp; Tools</string>
+    <string name="mcp_scan_short">Scan</string>
+    <string name="mcp_tool_count_badge">%1$d tools</string>
+    <string name="mcp_status_off_badge">Off</string>
+    <string name="mcp_external_section_title">External Connectors &amp; History</string>
+    <string name="mcp_external_details_show">Details</string>
+    <string name="mcp_external_details_hide">Hide details</string>
+    <string name="cd_copy_local_url">Copy local endpoint URL</string>
+    <string name="cd_toggle_external_history">Toggle external connectors and history</string>
+    <string name="cd_mcp_brand_logo">McpBase app badge</string>
+    <string name="mcp_header_telemetry_format">127.0.0.1:%1$d · %2$d tools</string>
+    <string name="mcp_status_live_badge">LIVE</string>
+    <string name="mcp_status_idle_badge">OFF</string>
 </resources>

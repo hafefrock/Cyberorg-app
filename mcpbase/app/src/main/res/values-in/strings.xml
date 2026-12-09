@@ -289,4 +289,26 @@
     <string name="connector_issue_missing_signer_info">Informasi sertifikat signer tidak tersedia.</string>
     <string name="connector_issue_multiple_signers">Connector dengan lebih dari satu signer belum didukung.</string>
     <string name="connector_issue_invalid_signer">Sertifikat signer tidak tunggal atau tidak tersedia.</string>
+
+    <string name="mcp_action_start">Mulai</string>
+    <string name="mcp_action_stop">Hentikan</string>
+    <string name="mcp_metric_local_endpoint">Endpoint lokal</string>
+    <string name="mcp_metric_active_tools">Tools aktif</string>
+    <string name="mcp_metric_tools_value">%1$d tools · %2$d modul</string>
+    <string name="mcp_local_url_copied_snackbar">Endpoint lokal disalin</string>
+    <string name="mcp_connection_card_title">Koneksi &amp; Pengaturan</string>
+    <string name="mcp_test_button_short">Tes</string>
+    <string name="mcp_apps_section_title">Modul &amp; Tools</string>
+    <string name="mcp_scan_short">Pindai</string>
+    <string name="mcp_tool_count_badge">%1$d tools</string>
+    <string name="mcp_status_off_badge">Mati</string>
+    <string name="mcp_external_section_title">Konektor Eksternal &amp; Riwayat</string>
+    <string name="mcp_external_details_show">Detail</string>
+    <string name="mcp_external_details_hide">Tutup detail</string>
+    <string name="cd_copy_local_url">Salin URL endpoint lokal</string>
+    <string name="cd_toggle_external_history">Buka atau tutup konektor eksternal dan riwayat</string>
+    <string name="cd_mcp_brand_logo">Ikon aplikasi McpBase</string>
+    <string name="mcp_header_telemetry_format">127.0.0.1:%1$d · %2$d tools</string>
+    <string name="mcp_status_live_badge">AKTIF</string>
+    <string name="mcp_status_idle_badge">MATI</string>
 </resources>

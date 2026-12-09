@@ -184,14 +184,14 @@
 
     <!-- Tab Navigasi Bawah -->
     <string name="tab_dashboard">Dasbor</string>
-    <string name="tab_workspace">Ruang Kerja</string>
+    <string name="tab_workspace">Terminal</string>
     <string name="tab_settings">Pengaturan</string>
 
     <!-- Layar Dasbor -->
     <string name="dashboard_header_subtitle">Lingkungan Terminal Linux &amp; Shell</string>
     <string name="dashboard_service_active">Layanan Aktif</string>
     <string name="dashboard_service_connecting">Menghubungkan…</string>
-    <string name="dashboard_open_workspace">Buka Ruang Kerja</string>
+    <string name="dashboard_open_workspace">Buka Terminal</string>
     <string name="dashboard_wakelock_on">Kunci Bangun: Aktif</string>
     <string name="dashboard_wakelock_off">Kunci Bangun: Nonaktif</string>
     <string name="dashboard_metric_storage_label">Penyimpanan Lokal</string>
@@ -257,9 +257,9 @@
     <string name="pref_app_theme_hacker">Hacker</string>
     <string name="pref_start_screen_title">Layar Awal</string>
     <string name="pref_start_screen_dashboard">Dasbor (Bawaan)</string>
-    <string name="pref_start_screen_workspace">Ruang Kerja (Terminal)</string>
+    <string name="pref_start_screen_workspace">Terminal</string>
     <string name="pref_auto_hide_bottom_bar_title">Sembunyikan Bilah Bawah Otomatis</string>
-    <string name="pref_auto_hide_bottom_bar_on">Sembunyikan bilah tab bawah otomatis saat papan ketik terbuka di Ruang Kerja.</string>
+    <string name="pref_auto_hide_bottom_bar_on">Sembunyikan bilah tab bawah otomatis saat papan ketik terbuka di Terminal.</string>
     <string name="pref_auto_hide_bottom_bar_off">Selalu tampilkan bilah tab bawah meskipun papan ketik sedang terbuka.</string>
     <string name="pref_show_workspace_header_title">Bilah Atas Ruang Kerja</string>
     <string name="pref_show_workspace_header_on">Tampilkan bilah kontrol sesi cepat di atas layar terminal.</string>

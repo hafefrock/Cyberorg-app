@@ -950,7 +950,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void ensureMcpViewMounted() {
         if (mMcpViewMounted || mMcpContainer == null) return;
         mMcpViewMounted = true;
-        View mcpComposeView = McpBaseRuntime.createMcpTabComposeView(this, true);
+        View mcpComposeView = McpBaseRuntime.createMcpTabComposeView(this);
         mMcpContainer.addView(mcpComposeView, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT

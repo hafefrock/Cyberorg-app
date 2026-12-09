@@ -237,14 +237,14 @@
 
     <!-- Bottom Navigation Tabs -->
     <string name="tab_dashboard">Dashboard</string>
-    <string name="tab_workspace">Workspace</string>
+    <string name="tab_workspace">Terminal</string>
     <string name="tab_settings">Settings</string>
 
     <!-- Dashboard Screen -->
     <string name="dashboard_header_subtitle">Linux Terminal &amp; Shell Environment</string>
     <string name="dashboard_service_active">Service Active</string>
     <string name="dashboard_service_connecting">Connecting…</string>
-    <string name="dashboard_open_workspace">Open Workspace</string>
+    <string name="dashboard_open_workspace">Open Terminal</string>
     <string name="dashboard_wakelock_on">Wake Lock: On</string>
     <string name="dashboard_wakelock_off">Wake Lock: Off</string>
     <string name="dashboard_metric_storage_label">Local Storage</string>
@@ -310,9 +310,9 @@
     <string name="pref_app_theme_hacker">Hacker</string>
     <string name="pref_start_screen_title">Start Screen</string>
     <string name="pref_start_screen_dashboard">Dashboard (Default)</string>
-    <string name="pref_start_screen_workspace">Workspace (Terminal)</string>
+    <string name="pref_start_screen_workspace">Terminal</string>
     <string name="pref_auto_hide_bottom_bar_title">Auto-hide Bottom Bar</string>
-    <string name="pref_auto_hide_bottom_bar_on">Automatically hide bottom tab bar while keyboard is open in Workspace.</string>
+    <string name="pref_auto_hide_bottom_bar_on">Automatically hide bottom tab bar while keyboard is open in Terminal.</string>
     <string name="pref_auto_hide_bottom_bar_off">Always keep bottom tab bar visible even when keyboard is open.</string>
     <string name="pref_show_workspace_header_title">Workspace Header</string>
     <string name="pref_show_workspace_header_on">Show quick session control bar above the terminal view.</string>

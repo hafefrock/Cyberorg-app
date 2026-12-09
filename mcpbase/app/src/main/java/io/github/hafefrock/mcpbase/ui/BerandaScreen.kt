@@ -27,6 +27,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -81,6 +83,8 @@ fun BerandaScreen(
   onCopyPublicUrl: (String) -> Unit,
   onCopyPreset: (ClientSetupPreset) -> Unit,
   onTestConnection: () -> Unit,
+  showTopHeader: Boolean = true,
+  applyBackground: Boolean = true,
 ) {
   val colorScheme = MaterialTheme.colorScheme
   val theme = LocalAppTheme.current
@@ -207,50 +211,60 @@ fun BerandaScreen(
       false
     }
 
-  BoxWithConstraints(
-    modifier =
+  val rootModifier =
+    if (applyBackground) {
       Modifier.fillMaxSize().themeAtmosphereBackground(
         theme = theme,
         colorScheme = colorScheme,
         activeBoost = isServerActive,
         matrixPhase = matrixPhase,
-      ),
+      )
+    } else {
+      Modifier.fillMaxSize()
+    }
+
+  BoxWithConstraints(
+    modifier = rootModifier,
     contentAlignment = Alignment.Center,
   ) {
-    // Layar awal tidak boleh bisa digulir: pada layar pendek, ukuran dan jarak dikecilkan.
-    val compact = maxHeight < 700.dp
+    val compact = maxHeight < 620.dp
+    val scrollState = rememberScrollState()
     Column(
       modifier =
         Modifier.fillMaxSize()
+          .verticalScroll(scrollState)
+          .heightIn(min = maxHeight)
           .widthIn(max = 560.dp)
-          .padding(horizontal = 24.dp, vertical = if (compact) 8.dp else 20.dp),
+          .padding(horizontal = 24.dp, vertical = if (compact) 12.dp else 20.dp),
       horizontalAlignment = Alignment.CenterHorizontally,
-      verticalArrangement = Arrangement.SpaceBetween,
+      verticalArrangement = if (showTopHeader) Arrangement.SpaceBetween else Arrangement.Center,
     ) {
-      when (theme) {
-        AppTheme.DEFAULT ->
-          Text(
-            text = stringResource(R.string.app_name),
-            style = MaterialTheme.typography.titleMedium,
-            color = colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 8.dp),
-          )
-        AppTheme.CYBERPUNK ->
-          CyberTelemetryHeader(
-            port = uiState.serverState.port,
-            activeTools = activeToolCount,
-            isServerActive = isServerActive,
-          )
-        AppTheme.HACKER ->
-          HackerTerminalHeader(
-            port = uiState.serverState.port,
-            activeTools = activeToolCount,
-            isServerActive = isServerActive,
-            cursorVisible = cursorVisible,
-          )
-      }
+      if (showTopHeader) {
+        when (theme) {
+          AppTheme.DEFAULT ->
+            Text(
+              text = stringResource(R.string.app_name),
+              style = MaterialTheme.typography.titleMedium,
+              color = colorScheme.onSurfaceVariant,
+              modifier = Modifier.padding(top = 8.dp),
+            )
+          AppTheme.CYBERPUNK ->
+            CyberTelemetryHeader(
+              port = uiState.serverState.port,
+              activeTools = activeToolCount,
+              isServerActive = isServerActive,
+            )
+          AppTheme.HACKER ->
+            HackerTerminalHeader(
+              port = uiState.serverState.port,
+              activeTools = activeToolCount,
+              isServerActive = isServerActive,
+              cursorVisible = cursorVisible,
+            )
+        }
 
-      Spacer(modifier = Modifier.height(if (compact) 8.dp else 24.dp))
+        Spacer(modifier = Modifier.height(if (compact) 8.dp else 24.dp))
+      }
 
       Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -578,7 +592,9 @@ fun BerandaScreen(
         }
       }
 
-      Spacer(modifier = Modifier.height(16.dp))
+      if (showTopHeader) {
+        Spacer(modifier = Modifier.height(16.dp))
+      }
     }
   }
 

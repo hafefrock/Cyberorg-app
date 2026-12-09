@@ -237,10 +237,8 @@ object McpBaseRuntime {
   }
 
   @JvmStatic
-  @JvmOverloads
   fun createMcpTabComposeView(
     context: Context,
-    showBootOverlay: Boolean = true,
   ): View {
     getOrCreateContainer(context)
     return ComposeView(context).apply {
@@ -248,7 +246,6 @@ object McpBaseRuntime {
       setContent {
         McpBaseApp(
           contentWindowInsets = WindowInsets(0, 0, 0, 0),
-          showBootOverlayOnStart = showBootOverlay,
           showSettingsTab = false,
         )
       }
