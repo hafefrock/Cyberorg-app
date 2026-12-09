@@ -34,6 +34,7 @@ import com.termux.shared.termux.shell.TermuxShellUtils;
 import com.termux.shared.termux.TermuxConstants;
 import com.termux.shared.termux.TermuxConstants.TERMUX_APP.TERMUX_ACTIVITY;
 import com.termux.shared.termux.TermuxConstants.TERMUX_APP.TERMUX_SERVICE;
+import com.termux.shared.termux.TermuxLocaleUtils;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.termux.shell.TermuxShellManager;
 import com.termux.shared.termux.shell.command.runner.terminal.TermuxSession;
@@ -106,6 +107,11 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
     boolean mWantsToStop = false;
 
     private static final String LOG_TAG = "TermuxService";
+
+    @Override
+    protected void attachBaseContext(Context newBase) {
+        super.attachBaseContext(TermuxLocaleUtils.wrapContext(newBase));
+    }
 
     @Override
     public void onCreate() {

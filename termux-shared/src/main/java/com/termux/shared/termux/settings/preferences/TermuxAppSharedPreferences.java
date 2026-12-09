@@ -297,7 +297,15 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
     }
 
     public void setAppLanguage(String value) {
-        SharedPreferenceUtils.setString(mSharedPreferences, TERMUX_APP.KEY_APP_LANGUAGE, value, false);
+        SharedPreferenceUtils.setString(mSharedPreferences, TERMUX_APP.KEY_APP_LANGUAGE, value, true);
+    }
+
+    public String getAppTheme() {
+        return SharedPreferenceUtils.getString(mSharedPreferences, TERMUX_APP.KEY_APP_THEME, TERMUX_APP.DEFAULT_VALUE_APP_THEME, true);
+    }
+
+    public void setAppTheme(String value) {
+        SharedPreferenceUtils.setString(mSharedPreferences, TERMUX_APP.KEY_APP_THEME, value, true);
     }
 
     public boolean isHardwareScanCompleted() {

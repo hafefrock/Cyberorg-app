@@ -11,15 +11,27 @@
     </string-array>
 
     <string-array name="pref_app_language_entries">
+        <item>@string/pref_app_language_system</item>
         <item>@string/pref_app_language_indonesian</item>
         <item>@string/pref_app_language_english</item>
-        <item>@string/pref_app_language_system</item>
     </string-array>
 
     <string-array name="pref_app_language_values">
+        <item>system</item>
         <item>id</item>
         <item>en</item>
-        <item>system</item>
+    </string-array>
+
+    <string-array name="pref_app_theme_entries">
+        <item>@string/pref_app_theme_default</item>
+        <item>@string/pref_app_theme_cyberpunk</item>
+        <item>@string/pref_app_theme_hacker</item>
+    </string-array>
+
+    <string-array name="pref_app_theme_values">
+        <item>default</item>
+        <item>cyberpunk</item>
+        <item>hacker</item>
     </string-array>
 
     <string-array name="pref_floating_mode_entries">

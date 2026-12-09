@@ -22,7 +22,9 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.termux.R;
+import com.termux.app.theme.TermuxAppThemeUtils;
 import com.termux.shared.logger.Logger;
+import com.termux.shared.termux.TermuxLocaleUtils;
 import com.termux.shared.termux.theme.TermuxThemeUtils;
 import com.termux.shared.theme.NightMode;
 import com.termux.shared.activity.media.AppCompatActivityUtils;
@@ -65,7 +67,13 @@ public class ApiDialogActivity extends AppCompatActivity {
     private boolean mResultWritten = false;
 
     @Override
+    protected void attachBaseContext(Context newBase) {
+        super.attachBaseContext(TermuxLocaleUtils.wrapContext(newBase));
+    }
+
+    @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
+        TermuxAppThemeUtils.applyDialogTranslucentTheme(this);
         AppCompatActivityUtils.setNightMode(this, NightMode.getAppNightMode().getName(), true);
         super.onCreate(savedInstanceState);
 

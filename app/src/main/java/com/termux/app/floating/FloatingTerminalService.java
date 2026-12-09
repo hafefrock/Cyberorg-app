@@ -35,6 +35,7 @@ import com.termux.app.TermuxService;
 import com.termux.shared.shell.command.ExecutionCommand;
 import com.termux.shared.shell.command.ExecutionCommand.Runner;
 import com.termux.shared.termux.TermuxConstants;
+import com.termux.shared.termux.TermuxLocaleUtils;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.termux.shell.TermuxShellManager;
 import com.termux.shared.termux.shell.command.runner.terminal.TermuxSession;
@@ -76,6 +77,11 @@ public class FloatingTerminalService extends Service {
     private boolean mFocusable = false;
     private boolean mCtrlSticky = false;
     private boolean mShowingBubble = false;
+
+    @Override
+    protected void attachBaseContext(Context newBase) {
+        super.attachBaseContext(TermuxLocaleUtils.wrapContext(newBase));
+    }
 
     public static boolean canDrawOverlays(@NonNull Context context) {
         return Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(context);

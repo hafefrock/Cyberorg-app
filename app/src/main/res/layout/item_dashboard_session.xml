@@ -7,11 +7,11 @@
     android:clickable="true"
     android:focusable="true"
     android:minHeight="56dp"
-    app:cardBackgroundColor="@color/console_surface_alt"
+    app:cardBackgroundColor="?attr/consoleSurfaceAlt"
     app:cardCornerRadius="12dp"
     app:cardElevation="0dp"
-    app:rippleColor="@color/console_accent_soft"
-    app:strokeColor="@color/console_border"
+    app:rippleColor="?attr/consoleAccentSoft"
+    app:strokeColor="?attr/consoleBorder"
     app:strokeWidth="1dp">
 
     <LinearLayout
@@ -41,7 +41,7 @@
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:textColor="@color/console_text_primary"
+                android:textColor="?attr/consoleTextPrimary"
                 android:textSize="14sp"
                 android:textStyle="bold" />
 
@@ -53,7 +53,7 @@
                 android:ellipsize="end"
                 android:fontFamily="monospace"
                 android:maxLines="1"
-                android:textColor="@color/console_text_secondary"
+                android:textColor="?attr/consoleTextSecondary"
                 android:textSize="12sp" />
         </LinearLayout>
 
@@ -65,7 +65,7 @@
             android:background="@drawable/bg_status_pill"
             android:paddingHorizontal="10dp"
             android:paddingVertical="4dp"
-            android:textColor="@color/console_accent"
+            android:textColor="?attr/consoleAccent"
             android:textSize="11sp"
             android:textStyle="bold" />
 

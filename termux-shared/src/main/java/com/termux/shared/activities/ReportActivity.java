@@ -24,6 +24,7 @@ import com.termux.shared.file.filesystem.FileType;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.errors.Error;
 import com.termux.shared.termux.TermuxConstants;
+import com.termux.shared.termux.TermuxLocaleUtils;
 import com.termux.shared.markdown.MarkdownUtils;
 import com.termux.shared.interact.ShareUtils;
 import com.termux.shared.models.ReportInfo;
@@ -68,6 +69,11 @@ public class ReportActivity extends AppCompatActivity {
     private Bundle mBundle;
 
     private static final String LOG_TAG = "ReportActivity";
+
+    @Override
+    protected void attachBaseContext(Context newBase) {
+        super.attachBaseContext(TermuxLocaleUtils.wrapContext(newBase));
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {

@@ -8,6 +8,7 @@ import com.termux.shared.errors.Error;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.termux.TermuxBootstrap;
 import com.termux.shared.termux.TermuxConstants;
+import com.termux.shared.termux.TermuxLocaleUtils;
 import com.termux.shared.termux.crash.TermuxCrashUtils;
 import com.termux.shared.termux.file.TermuxFileUtils;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
@@ -19,6 +20,8 @@ import com.termux.shared.termux.shell.TermuxShellManager;
 import com.termux.shared.termux.theme.TermuxThemeUtils;
 import com.termux.app.api.builtin.BuiltinApiCliInstaller;
 import com.termux.app.api.builtin.BuiltinApiDispatcher;
+
+import io.github.hafefrock.mcpbase.McpBaseRuntime;
 
 public class TermuxApplication extends Application {
 
@@ -50,10 +53,14 @@ public class TermuxApplication extends Application {
         TermuxThemeUtils.setAppNightMode(properties.getNightMode());
 
         // Apply saved app language (Indonesian / English / System)
-        TermuxAppSharedPreferences appPrefs = TermuxAppSharedPreferences.build(context);
-        if (appPrefs != null) {
-            TermuxActivity.applyAppLanguage(appPrefs.getAppLanguage());
-        }
+        TermuxLocaleUtils.applyLocaleToResources(context);
+
+        // Initialize embedded McpBase runtime so server, tile, and dashboard share one container
+        McpBaseRuntime.initialize(
+            context,
+            TermuxActivity.class,
+            intent -> intent.putExtra(TermuxActivity.EXTRA_OPEN_MCP_TAB, true)
+        );
 
         // Check and create termux files directory. If failed to access it like in case of secondary
         // user or external sd card installation, then don't run files directory related code

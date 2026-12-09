@@ -24,4 +24,58 @@
     <color name="console_nav_inactive">#8B949E</color>
     <color name="console_workspace_bar_bg">#161B22</color>
     <color name="console_workspace_bar_text">#F0F6FC</color>
+
+    <!-- Cyberpunk Night / Dark Mode Palette -->
+    <color name="cyberpunk_chrome">#130D24</color>
+    <color name="cyberpunk_bg">#090612</color>
+    <color name="cyberpunk_surface">#130D24</color>
+    <color name="cyberpunk_surface_alt">#1C1435</color>
+    <color name="cyberpunk_border">#5A227A</color>
+
+    <color name="cyberpunk_accent">#00F0FF</color>
+    <color name="cyberpunk_accent_soft">#10384A</color>
+    <color name="cyberpunk_on_accent">#050814</color>
+
+    <color name="cyberpunk_blue">#FF2A85</color>
+    <color name="cyberpunk_blue_soft">#3B1030</color>
+
+    <color name="cyberpunk_warning">#FCE803</color>
+    <color name="cyberpunk_warning_soft">#332B06</color>
+
+    <color name="cyberpunk_error">#FF3860</color>
+
+    <color name="cyberpunk_text_primary">#EDF7FF</color>
+    <color name="cyberpunk_text_secondary">#A89EC9</color>
+
+    <color name="cyberpunk_nav_bg">#100A1F</color>
+    <color name="cyberpunk_nav_inactive">#8779B0</color>
+    <color name="cyberpunk_workspace_bar_bg">#130D24</color>
+    <color name="cyberpunk_workspace_bar_text">#EDF7FF</color>
+
+    <!-- Hacker Night / Dark Mode Palette -->
+    <color name="hacker_chrome">#07140B</color>
+    <color name="hacker_bg">#030804</color>
+    <color name="hacker_surface">#08140B</color>
+    <color name="hacker_surface_alt">#0E2113</color>
+    <color name="hacker_border">#1B5E2E</color>
+
+    <color name="hacker_accent">#00FF66</color>
+    <color name="hacker_accent_soft">#0B3B1E</color>
+    <color name="hacker_on_accent">#031207</color>
+
+    <color name="hacker_blue">#00E5B8</color>
+    <color name="hacker_blue_soft">#0A332B</color>
+
+    <color name="hacker_warning">#FFD600</color>
+    <color name="hacker_warning_soft">#2E2605</color>
+
+    <color name="hacker_error">#FF4D6D</color>
+
+    <color name="hacker_text_primary">#D8FFE4</color>
+    <color name="hacker_text_secondary">#79B88B</color>
+
+    <color name="hacker_nav_bg">#061009</color>
+    <color name="hacker_nav_inactive">#5A946B</color>
+    <color name="hacker_workspace_bar_bg">#07140B</color>
+    <color name="hacker_workspace_bar_text">#D8FFE4</color>
 </resources>

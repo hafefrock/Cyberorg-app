@@ -28,6 +28,7 @@ import com.termux.shared.interact.ShareUtils;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.R;
 import com.termux.shared.models.TextIOInfo;
+import com.termux.shared.termux.TermuxLocaleUtils;
 import com.termux.shared.view.KeyboardUtils;
 
 import org.jetbrains.annotations.NotNull;
@@ -57,6 +58,11 @@ public class TextIOActivity extends AppCompatActivity {
     private Bundle mBundle;
 
     private static final String LOG_TAG = "TextIOActivity";
+
+    @Override
+    protected void attachBaseContext(Context newBase) {
+        super.attachBaseContext(TermuxLocaleUtils.wrapContext(newBase));
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {

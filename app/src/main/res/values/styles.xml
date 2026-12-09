@@ -14,4 +14,16 @@
         <item name="android:textColor">@color/white</item>
     </style>
 
+    <style name="CyberpunkDialog.Title.Panel" parent="@style/MaterialAlertDialog.MaterialComponents.Title.Panel">
+        <item name="android:background">@color/cyberpunk_chrome</item>
+        <item name="android:paddingTop">14dp</item>
+        <item name="android:paddingBottom">14dp</item>
+    </style>
+
+    <style name="HackerDialog.Title.Panel" parent="@style/MaterialAlertDialog.MaterialComponents.Title.Panel">
+        <item name="android:background">@color/hacker_chrome</item>
+        <item name="android:paddingTop">14dp</item>
+        <item name="android:paddingBottom">14dp</item>
+    </style>
+
 </resources>

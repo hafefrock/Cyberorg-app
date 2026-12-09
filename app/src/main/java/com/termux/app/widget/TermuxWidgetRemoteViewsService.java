@@ -11,6 +11,7 @@ import android.widget.RemoteViewsService;
 import androidx.annotation.NonNull;
 
 import com.termux.R;
+import com.termux.shared.termux.TermuxLocaleUtils;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -21,8 +22,13 @@ import java.util.List;
 public class TermuxWidgetRemoteViewsService extends RemoteViewsService {
 
     @Override
+    protected void attachBaseContext(Context newBase) {
+        super.attachBaseContext(TermuxLocaleUtils.wrapContext(newBase));
+    }
+
+    @Override
     public RemoteViewsFactory onGetViewFactory(Intent intent) {
-        return new WidgetRemoteViewsFactory(getApplicationContext());
+        return new WidgetRemoteViewsFactory(TermuxLocaleUtils.wrapContext(getApplicationContext()));
     }
 
     private static final class WidgetRemoteViewsFactory implements RemoteViewsFactory {

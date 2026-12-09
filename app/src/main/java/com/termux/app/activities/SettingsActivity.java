@@ -1,9 +1,11 @@
 package com.termux.app.activities;
 
+import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.os.Bundle;
 import android.os.Environment;
+import android.text.TextUtils;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
@@ -18,6 +20,7 @@ import com.termux.R;
 import com.termux.app.TermuxActivity;
 import com.termux.app.automation.AutomationRepository;
 import com.termux.app.floating.FloatingTerminalService;
+import com.termux.app.theme.TermuxAppThemeUtils;
 import com.termux.shared.activities.ReportActivity;
 import com.termux.shared.file.FileUtils;
 import com.termux.shared.models.ReportInfo;
@@ -32,6 +35,7 @@ import com.termux.shared.termux.settings.preferences.TermuxTaskerAppSharedPrefer
 import com.termux.shared.termux.settings.preferences.TermuxWidgetAppSharedPreferences;
 import com.termux.shared.android.AndroidUtils;
 import com.termux.shared.termux.TermuxConstants;
+import com.termux.shared.termux.TermuxLocaleUtils;
 import com.termux.shared.termux.TermuxUtils;
 import com.termux.shared.activity.media.AppCompatActivityUtils;
 import com.termux.shared.theme.NightMode;
@@ -39,7 +43,13 @@ import com.termux.shared.theme.NightMode;
 public class SettingsActivity extends AppCompatActivity implements PreferenceFragmentCompat.OnPreferenceStartFragmentCallback {
 
     @Override
+    protected void attachBaseContext(Context newBase) {
+        super.attachBaseContext(TermuxLocaleUtils.wrapContext(newBase));
+    }
+
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
+        TermuxAppThemeUtils.applyNoActionBarTheme(this);
         super.onCreate(savedInstanceState);
 
         AppCompatActivityUtils.setNightMode(this, NightMode.getAppNightMode().getName(), true);
@@ -54,6 +64,18 @@ public class SettingsActivity extends AppCompatActivity implements PreferenceFra
 
         AppCompatActivityUtils.setToolbar(this, com.termux.shared.R.id.toolbar);
         AppCompatActivityUtils.setShowBackButtonInActionBar(this, true);
+        getSupportFragmentManager().addOnBackStackChangedListener(this::updateToolbarTitleFromBackStack);
+        updateToolbarTitleFromBackStack();
+    }
+
+    private void updateToolbarTitleFromBackStack() {
+        int count = getSupportFragmentManager().getBackStackEntryCount();
+        if (count > 0) {
+            CharSequence title = getSupportFragmentManager().getBackStackEntryAt(count - 1).getBreadCrumbTitle();
+            setTitle(!TextUtils.isEmpty(title) ? title : getString(R.string.title_activity_termux_settings));
+        } else {
+            setTitle(R.string.title_activity_termux_settings);
+        }
     }
 
     @Override
@@ -72,6 +94,7 @@ public class SettingsActivity extends AppCompatActivity implements PreferenceFra
         fragment.setTargetFragment(caller, 0);
         getSupportFragmentManager().beginTransaction()
             .replace(R.id.settings, fragment)
+            .setBreadCrumbTitle(pref.getTitle())
             .addToBackStack(null)
             .commit();
         return true;
@@ -87,7 +110,7 @@ public class SettingsActivity extends AppCompatActivity implements PreferenceFra
             if (context == null) return;
 
             PreferenceManager preferenceManager = getPreferenceManager();
-            preferenceManager.setPreferenceDataStore(new RootPreferencesDataStore(context, () -> {
+            preferenceManager.setPreferenceDataStore(new RootPreferencesDataStore(context, getActivity(), () -> {
                 if (getActivity() instanceof TermuxActivity) {
                     ((TermuxActivity) getActivity()).onUiNavigationPreferencesChanged();
                 }
@@ -233,7 +256,7 @@ public class SettingsActivity extends AppCompatActivity implements PreferenceFra
                     new Thread() {
                         @Override
                         public void run() {
-                            String title = "About";
+                            String title = context.getString(R.string.about_preference_title);
 
                             StringBuilder aboutString = new StringBuilder();
                             aboutString.append(TermuxUtils.getAppInfoMarkdownString(context, TermuxUtils.AppInfoMode.TERMUX_AND_PLUGIN_PACKAGES));
@@ -286,11 +309,13 @@ public class SettingsActivity extends AppCompatActivity implements PreferenceFra
     private static class RootPreferencesDataStore extends PreferenceDataStore {
 
         private final Context mContext;
+        private final Activity mActivity;
         private final TermuxAppSharedPreferences mPreferences;
         private final Runnable mOnPreferenceChanged;
 
-        RootPreferencesDataStore(@NonNull Context context, Runnable onPreferenceChanged) {
+        RootPreferencesDataStore(@NonNull Context context, Activity activity, Runnable onPreferenceChanged) {
             mContext = context.getApplicationContext();
+            mActivity = activity;
             mPreferences = TermuxAppSharedPreferences.build(context, false);
             mOnPreferenceChanged = onPreferenceChanged;
         }
@@ -302,8 +327,19 @@ public class SettingsActivity extends AppCompatActivity implements PreferenceFra
                 mPreferences.setStartScreen(value);
                 if (mOnPreferenceChanged != null) mOnPreferenceChanged.run();
             } else if (TERMUX_APP.KEY_APP_LANGUAGE.equals(key)) {
+                String previous = mPreferences.getAppLanguage();
                 mPreferences.setAppLanguage(value);
-                TermuxActivity.applyAppLanguage(value);
+                TermuxLocaleUtils.applyLocaleToResources(mContext);
+                boolean recreatedByAppCompat = TermuxActivity.applyAppLanguage(value);
+                if (!TextUtils.equals(previous, value) && !recreatedByAppCompat && mActivity != null) {
+                    mActivity.recreate();
+                }
+            } else if (TERMUX_APP.KEY_APP_THEME.equals(key)) {
+                String previous = mPreferences.getAppTheme();
+                mPreferences.setAppTheme(value);
+                if (!TextUtils.equals(previous, value) && mActivity != null) {
+                    mActivity.recreate();
+                }
             } else if (TERMUX_APP.KEY_FLOATING_TERMINAL_MODE.equals(key)) {
                 mPreferences.setFloatingTerminalMode(value);
                 if (mPreferences.isFloatingTerminalEnabled() && FloatingTerminalService.canDrawOverlays(mContext)) {
@@ -329,6 +365,8 @@ public class SettingsActivity extends AppCompatActivity implements PreferenceFra
                 return mPreferences.getStartScreen();
             } else if (TERMUX_APP.KEY_APP_LANGUAGE.equals(key)) {
                 return mPreferences.getAppLanguage();
+            } else if (TERMUX_APP.KEY_APP_THEME.equals(key)) {
+                return mPreferences.getAppTheme();
             } else if (TERMUX_APP.KEY_FLOATING_TERMINAL_MODE.equals(key)) {
                 return mPreferences.getFloatingTerminalMode();
             } else if (TERMUX_APP.KEY_FLOATING_TERMINAL_OPACITY.equals(key)) {

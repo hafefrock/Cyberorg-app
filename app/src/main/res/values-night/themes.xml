@@ -37,4 +37,52 @@
         <item name="extraKeysButtonActiveBackgroundColor">@color/grey_500</item>
     </style>
 
+    <!-- TermuxActivity Cyberpunk Night NoActionBar overrides. -->
+    <style name="Theme.TermuxActivity.Cyberpunk.DayNight.NoActionBar" parent="Theme.TermuxApp.Cyberpunk.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/cyberpunk_accent</item>
+        <item name="colorPrimaryVariant">@color/cyberpunk_chrome</item>
+
+        <item name="android:windowBackground">@color/cyberpunk_chrome</item>
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:windowTranslucentStatus">true</item>
+        <item name="android:windowTranslucentNavigation">true</item>
+        <item name="android:windowAllowReturnTransitionOverlap">true</item>
+        <item name="android:windowAllowEnterTransitionOverlap">true</item>
+
+        <!-- Left drawer. -->
+        <item name="buttonBarButtonStyle">@style/TermuxActivity.Drawer.ButtonBarStyle.Dark</item>
+        <item name="termuxActivityDrawerBackground">@color/cyberpunk_surface</item>
+        <item name="termuxActivityDrawerImageTint">@color/cyberpunk_accent</item>
+
+        <!-- Extra keys colors. -->
+        <item name="extraKeysButtonTextColor">@color/cyberpunk_workspace_bar_text</item>
+        <item name="extraKeysButtonActiveTextColor">@color/cyberpunk_accent</item>
+        <item name="extraKeysButtonBackgroundColor">@color/cyberpunk_workspace_bar_bg</item>
+        <item name="extraKeysButtonActiveBackgroundColor">@color/cyberpunk_border</item>
+    </style>
+
+    <!-- TermuxActivity Hacker Night NoActionBar overrides. -->
+    <style name="Theme.TermuxActivity.Hacker.DayNight.NoActionBar" parent="Theme.TermuxApp.Hacker.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/hacker_accent</item>
+        <item name="colorPrimaryVariant">@color/hacker_chrome</item>
+
+        <item name="android:windowBackground">@color/hacker_chrome</item>
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:windowTranslucentStatus">true</item>
+        <item name="android:windowTranslucentNavigation">true</item>
+        <item name="android:windowAllowReturnTransitionOverlap">true</item>
+        <item name="android:windowAllowEnterTransitionOverlap">true</item>
+
+        <!-- Left drawer. -->
+        <item name="buttonBarButtonStyle">@style/TermuxActivity.Drawer.ButtonBarStyle.Dark</item>
+        <item name="termuxActivityDrawerBackground">@color/hacker_surface</item>
+        <item name="termuxActivityDrawerImageTint">@color/hacker_accent</item>
+
+        <!-- Extra keys colors. -->
+        <item name="extraKeysButtonTextColor">@color/hacker_workspace_bar_text</item>
+        <item name="extraKeysButtonActiveTextColor">@color/hacker_accent</item>
+        <item name="extraKeysButtonBackgroundColor">@color/hacker_workspace_bar_bg</item>
+        <item name="extraKeysButtonActiveBackgroundColor">@color/hacker_border</item>
+    </style>
+
 </resources>

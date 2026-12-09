@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <!--
      https://material.io/develop/android/theming/dark
     -->
@@ -9,13 +9,240 @@
     <!-- TermuxApp Light NoActionBar theme. -->
     <style name="Theme.TermuxApp.Light.NoActionBar" parent="Theme.BaseActivity.Light.NoActionBar"/>
 
-    <!-- TermuxApp DayNight DarkActionBar theme. -->
-    <style name="Theme.TermuxApp.DayNight.DarkActionBar" parent="Theme.BaseActivity.DayNight.DarkActionBar"/>
-    <!-- TermuxApp DayNight NoActionBar theme. -->
-    <style name="Theme.TermuxApp.DayNight.NoActionBar" parent="Theme.BaseActivity.DayNight.NoActionBar"/>
+    <!-- TermuxApp DayNight DarkActionBar theme (Default). -->
+    <style name="Theme.TermuxApp.DayNight.DarkActionBar" parent="Theme.BaseActivity.DayNight.DarkActionBar">
+        <item name="consoleBg">@color/console_bg</item>
+        <item name="consoleSurface">@color/console_surface</item>
+        <item name="consoleSurfaceAlt">@color/console_surface_alt</item>
+        <item name="consoleBorder">@color/console_border</item>
+        <item name="consoleAccent">@color/console_accent</item>
+        <item name="consoleAccentSoft">@color/console_accent_soft</item>
+        <item name="consoleOnAccent">@color/console_on_accent</item>
+        <item name="consoleBlue">@color/console_blue</item>
+        <item name="consoleBlueSoft">@color/console_blue_soft</item>
+        <item name="consoleWarning">@color/console_warning</item>
+        <item name="consoleWarningSoft">@color/console_warning_soft</item>
+        <item name="consoleError">@color/console_error</item>
+        <item name="consoleTextPrimary">@color/console_text_primary</item>
+        <item name="consoleTextSecondary">@color/console_text_secondary</item>
+        <item name="consoleNavBg">@color/console_nav_bg</item>
+        <item name="consoleNavInactive">@color/console_nav_inactive</item>
+        <item name="consoleWorkspaceBarBg">@color/console_workspace_bar_bg</item>
+        <item name="consoleWorkspaceBarText">@color/console_workspace_bar_text</item>
+    </style>
+
+    <!-- TermuxApp DayNight NoActionBar theme (Default). -->
+    <style name="Theme.TermuxApp.DayNight.NoActionBar" parent="Theme.BaseActivity.DayNight.NoActionBar">
+        <item name="consoleBg">@color/console_bg</item>
+        <item name="consoleSurface">@color/console_surface</item>
+        <item name="consoleSurfaceAlt">@color/console_surface_alt</item>
+        <item name="consoleBorder">@color/console_border</item>
+        <item name="consoleAccent">@color/console_accent</item>
+        <item name="consoleAccentSoft">@color/console_accent_soft</item>
+        <item name="consoleOnAccent">@color/console_on_accent</item>
+        <item name="consoleBlue">@color/console_blue</item>
+        <item name="consoleBlueSoft">@color/console_blue_soft</item>
+        <item name="consoleWarning">@color/console_warning</item>
+        <item name="consoleWarningSoft">@color/console_warning_soft</item>
+        <item name="consoleError">@color/console_error</item>
+        <item name="consoleTextPrimary">@color/console_text_primary</item>
+        <item name="consoleTextSecondary">@color/console_text_secondary</item>
+        <item name="consoleNavBg">@color/console_nav_bg</item>
+        <item name="consoleNavInactive">@color/console_nav_inactive</item>
+        <item name="consoleWorkspaceBarBg">@color/console_workspace_bar_bg</item>
+        <item name="consoleWorkspaceBarText">@color/console_workspace_bar_text</item>
+    </style>
+
+    <!-- TermuxApp Cyberpunk DayNight DarkActionBar theme. -->
+    <style name="Theme.TermuxApp.Cyberpunk.DayNight.DarkActionBar" parent="Theme.TermuxApp.DayNight.DarkActionBar">
+        <item name="colorPrimary">@color/cyberpunk_accent</item>
+        <item name="colorPrimaryVariant">@color/cyberpunk_chrome</item>
+        <item name="colorPrimaryDark">@color/cyberpunk_chrome</item>
+        <item name="colorOnPrimary">@color/cyberpunk_on_accent</item>
+        <item name="colorSecondary">@color/cyberpunk_accent</item>
+        <item name="colorSecondaryVariant">@color/cyberpunk_blue</item>
+        <item name="colorOnSecondary">@color/cyberpunk_on_accent</item>
+        <item name="colorAccent">@color/cyberpunk_accent</item>
+        <item name="colorSurface">@color/cyberpunk_surface</item>
+        <item name="colorOnSurface">@color/cyberpunk_text_primary</item>
+        <item name="android:statusBarColor" tools:targetApi="l">@color/cyberpunk_chrome</item>
+        <item name="android:windowBackground">@color/cyberpunk_bg</item>
+        <item name="android:textColorPrimary">@color/cyberpunk_text_primary</item>
+        <item name="android:textColorSecondary">@color/cyberpunk_text_secondary</item>
+        <item name="alertDialogTheme">@style/ThemeOverlay.TermuxApp.Cyberpunk.Dialog.DayNight</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.TermuxApp.Cyberpunk.Dialog.DayNight</item>
+
+        <item name="consoleBg">@color/cyberpunk_bg</item>
+        <item name="consoleSurface">@color/cyberpunk_surface</item>
+        <item name="consoleSurfaceAlt">@color/cyberpunk_surface_alt</item>
+        <item name="consoleBorder">@color/cyberpunk_border</item>
+        <item name="consoleAccent">@color/cyberpunk_accent</item>
+        <item name="consoleAccentSoft">@color/cyberpunk_accent_soft</item>
+        <item name="consoleOnAccent">@color/cyberpunk_on_accent</item>
+        <item name="consoleBlue">@color/cyberpunk_blue</item>
+        <item name="consoleBlueSoft">@color/cyberpunk_blue_soft</item>
+        <item name="consoleWarning">@color/cyberpunk_warning</item>
+        <item name="consoleWarningSoft">@color/cyberpunk_warning_soft</item>
+        <item name="consoleError">@color/cyberpunk_error</item>
+        <item name="consoleTextPrimary">@color/cyberpunk_text_primary</item>
+        <item name="consoleTextSecondary">@color/cyberpunk_text_secondary</item>
+        <item name="consoleNavBg">@color/cyberpunk_nav_bg</item>
+        <item name="consoleNavInactive">@color/cyberpunk_nav_inactive</item>
+        <item name="consoleWorkspaceBarBg">@color/cyberpunk_workspace_bar_bg</item>
+        <item name="consoleWorkspaceBarText">@color/cyberpunk_workspace_bar_text</item>
+    </style>
+
+    <!-- TermuxApp Cyberpunk DayNight NoActionBar theme. -->
+    <style name="Theme.TermuxApp.Cyberpunk.DayNight.NoActionBar" parent="Theme.TermuxApp.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/cyberpunk_accent</item>
+        <item name="colorPrimaryVariant">@color/cyberpunk_chrome</item>
+        <item name="colorPrimaryDark">@color/cyberpunk_chrome</item>
+        <item name="colorOnPrimary">@color/cyberpunk_on_accent</item>
+        <item name="colorSecondary">@color/cyberpunk_accent</item>
+        <item name="colorSecondaryVariant">@color/cyberpunk_blue</item>
+        <item name="colorOnSecondary">@color/cyberpunk_on_accent</item>
+        <item name="colorAccent">@color/cyberpunk_accent</item>
+        <item name="colorSurface">@color/cyberpunk_surface</item>
+        <item name="colorOnSurface">@color/cyberpunk_text_primary</item>
+        <item name="android:statusBarColor" tools:targetApi="l">@color/cyberpunk_chrome</item>
+        <item name="android:windowBackground">@color/cyberpunk_bg</item>
+        <item name="android:textColorPrimary">@color/cyberpunk_text_primary</item>
+        <item name="android:textColorSecondary">@color/cyberpunk_text_secondary</item>
+        <item name="alertDialogTheme">@style/ThemeOverlay.TermuxApp.Cyberpunk.Dialog.DayNight</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.TermuxApp.Cyberpunk.Dialog.DayNight</item>
+
+        <item name="consoleBg">@color/cyberpunk_bg</item>
+        <item name="consoleSurface">@color/cyberpunk_surface</item>
+        <item name="consoleSurfaceAlt">@color/cyberpunk_surface_alt</item>
+        <item name="consoleBorder">@color/cyberpunk_border</item>
+        <item name="consoleAccent">@color/cyberpunk_accent</item>
+        <item name="consoleAccentSoft">@color/cyberpunk_accent_soft</item>
+        <item name="consoleOnAccent">@color/cyberpunk_on_accent</item>
+        <item name="consoleBlue">@color/cyberpunk_blue</item>
+        <item name="consoleBlueSoft">@color/cyberpunk_blue_soft</item>
+        <item name="consoleWarning">@color/cyberpunk_warning</item>
+        <item name="consoleWarningSoft">@color/cyberpunk_warning_soft</item>
+        <item name="consoleError">@color/cyberpunk_error</item>
+        <item name="consoleTextPrimary">@color/cyberpunk_text_primary</item>
+        <item name="consoleTextSecondary">@color/cyberpunk_text_secondary</item>
+        <item name="consoleNavBg">@color/cyberpunk_nav_bg</item>
+        <item name="consoleNavInactive">@color/cyberpunk_nav_inactive</item>
+        <item name="consoleWorkspaceBarBg">@color/cyberpunk_workspace_bar_bg</item>
+        <item name="consoleWorkspaceBarText">@color/cyberpunk_workspace_bar_text</item>
+    </style>
+
+    <!-- Cyberpunk DayNight AlertDialog overlay. -->
+    <style name="ThemeOverlay.TermuxApp.Cyberpunk.Dialog.DayNight" parent="ThemeOverlay.BaseDialog.DayNight">
+        <item name="colorPrimary">@color/cyberpunk_accent</item>
+        <item name="colorPrimaryVariant">@color/cyberpunk_chrome</item>
+        <item name="colorOnPrimary">@color/cyberpunk_on_accent</item>
+        <item name="colorSecondary">@color/cyberpunk_accent</item>
+        <item name="colorSecondaryVariant">@color/cyberpunk_blue</item>
+        <item name="colorOnSecondary">@color/cyberpunk_on_accent</item>
+        <item name="colorAccent">@color/cyberpunk_accent</item>
+        <item name="colorSurface">@color/cyberpunk_surface</item>
+        <item name="colorOnSurface">@color/cyberpunk_text_primary</item>
+        <item name="android:textColorPrimary">@color/cyberpunk_text_primary</item>
+        <item name="android:textColorSecondary">@color/cyberpunk_text_secondary</item>
+        <item name="materialAlertDialogTitlePanelStyle">@style/CyberpunkDialog.Title.Panel</item>
+    </style>
+
+    <!-- TermuxApp Hacker DayNight DarkActionBar theme. -->
+    <style name="Theme.TermuxApp.Hacker.DayNight.DarkActionBar" parent="Theme.TermuxApp.DayNight.DarkActionBar">
+        <item name="colorPrimary">@color/hacker_accent</item>
+        <item name="colorPrimaryVariant">@color/hacker_chrome</item>
+        <item name="colorPrimaryDark">@color/hacker_chrome</item>
+        <item name="colorOnPrimary">@color/hacker_on_accent</item>
+        <item name="colorSecondary">@color/hacker_accent</item>
+        <item name="colorSecondaryVariant">@color/hacker_blue</item>
+        <item name="colorOnSecondary">@color/hacker_on_accent</item>
+        <item name="colorAccent">@color/hacker_accent</item>
+        <item name="colorSurface">@color/hacker_surface</item>
+        <item name="colorOnSurface">@color/hacker_text_primary</item>
+        <item name="android:statusBarColor" tools:targetApi="l">@color/hacker_chrome</item>
+        <item name="android:windowBackground">@color/hacker_bg</item>
+        <item name="android:textColorPrimary">@color/hacker_text_primary</item>
+        <item name="android:textColorSecondary">@color/hacker_text_secondary</item>
+        <item name="alertDialogTheme">@style/ThemeOverlay.TermuxApp.Hacker.Dialog.DayNight</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.TermuxApp.Hacker.Dialog.DayNight</item>
+
+        <item name="consoleBg">@color/hacker_bg</item>
+        <item name="consoleSurface">@color/hacker_surface</item>
+        <item name="consoleSurfaceAlt">@color/hacker_surface_alt</item>
+        <item name="consoleBorder">@color/hacker_border</item>
+        <item name="consoleAccent">@color/hacker_accent</item>
+        <item name="consoleAccentSoft">@color/hacker_accent_soft</item>
+        <item name="consoleOnAccent">@color/hacker_on_accent</item>
+        <item name="consoleBlue">@color/hacker_blue</item>
+        <item name="consoleBlueSoft">@color/hacker_blue_soft</item>
+        <item name="consoleWarning">@color/hacker_warning</item>
+        <item name="consoleWarningSoft">@color/hacker_warning_soft</item>
+        <item name="consoleError">@color/hacker_error</item>
+        <item name="consoleTextPrimary">@color/hacker_text_primary</item>
+        <item name="consoleTextSecondary">@color/hacker_text_secondary</item>
+        <item name="consoleNavBg">@color/hacker_nav_bg</item>
+        <item name="consoleNavInactive">@color/hacker_nav_inactive</item>
+        <item name="consoleWorkspaceBarBg">@color/hacker_workspace_bar_bg</item>
+        <item name="consoleWorkspaceBarText">@color/hacker_workspace_bar_text</item>
+    </style>
+
+    <!-- TermuxApp Hacker DayNight NoActionBar theme. -->
+    <style name="Theme.TermuxApp.Hacker.DayNight.NoActionBar" parent="Theme.TermuxApp.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/hacker_accent</item>
+        <item name="colorPrimaryVariant">@color/hacker_chrome</item>
+        <item name="colorPrimaryDark">@color/hacker_chrome</item>
+        <item name="colorOnPrimary">@color/hacker_on_accent</item>
+        <item name="colorSecondary">@color/hacker_accent</item>
+        <item name="colorSecondaryVariant">@color/hacker_blue</item>
+        <item name="colorOnSecondary">@color/hacker_on_accent</item>
+        <item name="colorAccent">@color/hacker_accent</item>
+        <item name="colorSurface">@color/hacker_surface</item>
+        <item name="colorOnSurface">@color/hacker_text_primary</item>
+        <item name="android:statusBarColor" tools:targetApi="l">@color/hacker_chrome</item>
+        <item name="android:windowBackground">@color/hacker_bg</item>
+        <item name="android:textColorPrimary">@color/hacker_text_primary</item>
+        <item name="android:textColorSecondary">@color/hacker_text_secondary</item>
+        <item name="alertDialogTheme">@style/ThemeOverlay.TermuxApp.Hacker.Dialog.DayNight</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.TermuxApp.Hacker.Dialog.DayNight</item>
+
+        <item name="consoleBg">@color/hacker_bg</item>
+        <item name="consoleSurface">@color/hacker_surface</item>
+        <item name="consoleSurfaceAlt">@color/hacker_surface_alt</item>
+        <item name="consoleBorder">@color/hacker_border</item>
+        <item name="consoleAccent">@color/hacker_accent</item>
+        <item name="consoleAccentSoft">@color/hacker_accent_soft</item>
+        <item name="consoleOnAccent">@color/hacker_on_accent</item>
+        <item name="consoleBlue">@color/hacker_blue</item>
+        <item name="consoleBlueSoft">@color/hacker_blue_soft</item>
+        <item name="consoleWarning">@color/hacker_warning</item>
+        <item name="consoleWarningSoft">@color/hacker_warning_soft</item>
+        <item name="consoleError">@color/hacker_error</item>
+        <item name="consoleTextPrimary">@color/hacker_text_primary</item>
+        <item name="consoleTextSecondary">@color/hacker_text_secondary</item>
+        <item name="consoleNavBg">@color/hacker_nav_bg</item>
+        <item name="consoleNavInactive">@color/hacker_nav_inactive</item>
+        <item name="consoleWorkspaceBarBg">@color/hacker_workspace_bar_bg</item>
+        <item name="consoleWorkspaceBarText">@color/hacker_workspace_bar_text</item>
+    </style>
+
+    <!-- Hacker DayNight AlertDialog overlay. -->
+    <style name="ThemeOverlay.TermuxApp.Hacker.Dialog.DayNight" parent="ThemeOverlay.BaseDialog.DayNight">
+        <item name="colorPrimary">@color/hacker_accent</item>
+        <item name="colorPrimaryVariant">@color/hacker_chrome</item>
+        <item name="colorOnPrimary">@color/hacker_on_accent</item>
+        <item name="colorSecondary">@color/hacker_accent</item>
+        <item name="colorSecondaryVariant">@color/hacker_blue</item>
+        <item name="colorOnSecondary">@color/hacker_on_accent</item>
+        <item name="colorAccent">@color/hacker_accent</item>
+        <item name="colorSurface">@color/hacker_surface</item>
+        <item name="colorOnSurface">@color/hacker_text_primary</item>
+        <item name="android:textColorPrimary">@color/hacker_text_primary</item>
+        <item name="android:textColorSecondary">@color/hacker_text_secondary</item>
+        <item name="materialAlertDialogTitlePanelStyle">@style/HackerDialog.Title.Panel</item>
+    </style>
 
 
-    <!-- TermuxActivity DayNight NoActionBar theme. -->
+    <!-- TermuxActivity DayNight NoActionBar theme (Default). -->
     <style name="Theme.TermuxActivity.DayNight.NoActionBar" parent="Theme.TermuxApp.DayNight.NoActionBar">
         <!-- Primary brand color. -->
         <item name="colorPrimary">@color/black</item>
@@ -46,8 +273,74 @@
         <item name="extraKeysButtonActiveBackgroundColor">@color/grey_500</item>
     </style>
 
+    <!-- TermuxActivity Cyberpunk DayNight NoActionBar theme. -->
+    <style name="Theme.TermuxActivity.Cyberpunk.DayNight.NoActionBar" parent="Theme.TermuxApp.Cyberpunk.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/cyberpunk_accent</item>
+        <item name="colorPrimaryVariant">@color/cyberpunk_chrome</item>
+
+        <item name="android:windowBackground">@color/cyberpunk_chrome</item>
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:windowTranslucentStatus">true</item>
+        <item name="android:windowTranslucentNavigation">true</item>
+        <item name="android:windowAllowReturnTransitionOverlap">true</item>
+        <item name="android:windowAllowEnterTransitionOverlap">true</item>
+
+        <!-- Left drawer. -->
+        <item name="buttonBarButtonStyle">@style/TermuxActivity.Drawer.ButtonBarStyle.Light</item>
+        <item name="termuxActivityDrawerBackground">@color/cyberpunk_surface</item>
+        <item name="termuxActivityDrawerImageTint">@color/cyberpunk_accent</item>
+
+        <!-- Extra keys colors. -->
+        <item name="extraKeysButtonTextColor">@color/cyberpunk_workspace_bar_text</item>
+        <item name="extraKeysButtonActiveTextColor">@color/cyberpunk_accent</item>
+        <item name="extraKeysButtonBackgroundColor">@color/cyberpunk_workspace_bar_bg</item>
+        <item name="extraKeysButtonActiveBackgroundColor">@color/cyberpunk_border</item>
+    </style>
+
+    <!-- TermuxActivity Hacker DayNight NoActionBar theme. -->
+    <style name="Theme.TermuxActivity.Hacker.DayNight.NoActionBar" parent="Theme.TermuxApp.Hacker.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/hacker_accent</item>
+        <item name="colorPrimaryVariant">@color/hacker_chrome</item>
+
+        <item name="android:windowBackground">@color/hacker_chrome</item>
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:windowTranslucentStatus">true</item>
+        <item name="android:windowTranslucentNavigation">true</item>
+        <item name="android:windowAllowReturnTransitionOverlap">true</item>
+        <item name="android:windowAllowEnterTransitionOverlap">true</item>
+
+        <!-- Left drawer. -->
+        <item name="buttonBarButtonStyle">@style/TermuxActivity.Drawer.ButtonBarStyle.Light</item>
+        <item name="termuxActivityDrawerBackground">@color/hacker_surface</item>
+        <item name="termuxActivityDrawerImageTint">@color/hacker_accent</item>
+
+        <!-- Extra keys colors. -->
+        <item name="extraKeysButtonTextColor">@color/hacker_workspace_bar_text</item>
+        <item name="extraKeysButtonActiveTextColor">@color/hacker_accent</item>
+        <item name="extraKeysButtonBackgroundColor">@color/hacker_workspace_bar_bg</item>
+        <item name="extraKeysButtonActiveBackgroundColor">@color/hacker_border</item>
+    </style>
+
     <!-- Translucent DayNight dialog host theme for built-in termux-dialog. -->
     <style name="Theme.TermuxApiDialog.Translucent" parent="Theme.TermuxApp.DayNight.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:backgroundDimEnabled">true</item>
+    </style>
+
+    <!-- Translucent Cyberpunk DayNight dialog host theme for built-in termux-dialog. -->
+    <style name="Theme.TermuxApiDialog.Cyberpunk.Translucent" parent="Theme.TermuxApp.Cyberpunk.DayNight.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:backgroundDimEnabled">true</item>
+    </style>
+
+    <!-- Translucent Hacker DayNight dialog host theme for built-in termux-dialog. -->
+    <style name="Theme.TermuxApiDialog.Hacker.Translucent" parent="Theme.TermuxApp.Hacker.DayNight.NoActionBar">
         <item name="android:windowIsTranslucent">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:windowContentOverlay">@null</item>

@@ -1,124 +1,301 @@
 <?xml version="1.0" encoding="utf-8"?>
+
+<!DOCTYPE resources [
+    <!ENTITY TERMUX_PACKAGE_NAME "com.termux">
+    <!ENTITY TERMUX_APP_NAME "Termux">
+    <!ENTITY TERMUX_API_APP_NAME "Termux:API">
+    <!ENTITY TERMUX_BOOT_APP_NAME "Termux:Boot">
+    <!ENTITY TERMUX_FLOAT_APP_NAME "Termux:Float">
+    <!ENTITY TERMUX_STYLING_APP_NAME "Termux:Styling">
+    <!ENTITY TERMUX_TASKER_APP_NAME "Termux:Tasker">
+    <!ENTITY TERMUX_WIDGET_APP_NAME "Termux:Widget">
+    ]>
+
 <resources>
-    <!-- Bottom Navigation Tabs -->
-    <string name="tab_dashboard">Dashboard</string>
-    <string name="tab_workspace">Workspace</string>
+
+    <string name="application_name">&TERMUX_APP_NAME;</string>
+    <string name="shared_user_label">Pengguna &TERMUX_APP_NAME;</string>
+
+    <!-- Izin RUN_COMMAND Termux -->
+    <string name="permission_run_command_label">Jalankan perintah di lingkungan &TERMUX_APP_NAME;</string>
+    <string name="permission_run_command_description">menjalankan perintah apa pun di dalam lingkungan &TERMUX_APP_NAME; dan mengakses berkas</string>
+
+    <!-- Pemasangan Paket Dasar Termux -->
+    <string name="bootstrap_installer_body">Memasang paket dasar…</string>
+    <string name="bootstrap_error_title">Gagal memasang paket dasar</string>
+    <string name="bootstrap_error_body">&TERMUX_APP_NAME; tidak dapat memasang paket dasar.</string>
+    <string name="bootstrap_error_abort">Batalkan</string>
+    <string name="bootstrap_error_try_again">Coba lagi</string>
+    <string name="bootstrap_error_not_primary_user_message">&TERMUX_APP_NAME; hanya dapat dijalankan sebagai pengguna utama.
+        \nBiner dasar yang dikompilasi untuk &TERMUX_APP_NAME; memiliki jalur $PREFIX tetap dan tidak dapat dipasang
+        di jalur lain selain:\n%1$s.</string>
+    <string name="bootstrap_error_installed_on_portable_sd">&TERMUX_APP_NAME; tidak dapat dipasang di
+        kartu SD portabel/eksternal/lepas-pasang pada perangkat Anda.
+        \nBiner dasar yang dikompilasi untuk &TERMUX_APP_NAME; memiliki jalur $PREFIX tetap dan tidak dapat dipasang
+        di jalur lain selain:\n%1$s.</string>
+
+    <!-- Bilah Samping dan Pintasan Terminal -->
+    <string name="action_new_session">Sesi baru</string>
+    <string name="action_new_session_failsafe">Mode aman</string>
+    <string name="title_max_terminals_reached">Batas maksimal terminal tercapai</string>
+    <string name="msg_max_terminals_reached">Tutup sesi yang ada terlebih dahulu sebelum membuat sesi baru.</string>
+
+    <string name="title_rename_session">Atur nama sesi</string>
+    <string name="action_rename_session_confirm">Atur</string>
+    <string name="title_create_named_session">Sesi baru bernama</string>
+    <string name="action_create_named_session_confirm">Buat</string>
+
+    <string name="action_toggle_soft_keyboard">Papan Ketik</string>
+
+    <string name="msg_enabling_terminal_toolbar">Mengaktifkan Bilah Alat Terminal</string>
+    <string name="msg_disabling_terminal_toolbar">Menonaktifkan Bilah Alat Terminal</string>
+
+    <!-- Menu Konteks Terminal -->
+    <string name="action_select_url">Pilih Tautan</string>
+    <string name="title_select_url_dialog">Ketuk tautan untuk menyalin atau tekan lama untuk membuka</string>
+    <string name="title_select_url_none_found">Tidak ada tautan yang ditemukan di terminal.</string>
+    <string name="msg_select_url_copied_to_clipboard">Tautan disalin ke papan klip</string>
+
+    <string name="action_share_transcript">Bagikan transkrip</string>
+    <string name="title_share_transcript">Transkrip terminal</string>
+    <string name="title_share_transcript_with">Kirim transkrip ke:</string>
+
+    <string name="action_share_selected_text">Bagikan teks terpilih</string>
+    <string name="title_share_selected_text">Teks Terminal</string>
+    <string name="title_share_selected_text_with">Kirim teks terpilih ke:</string>
+
+    <string name="action_autofill_username">Isi otomatis nama pengguna</string>
+    <string name="action_autofill_password">Isi otomatis kata sandi</string>
+
+    <string name="action_reset_terminal">Atur ulang</string>
+    <string name="msg_terminal_reset">Terminal diatur ulang</string>
+
+    <string name="action_kill_process">Hentikan proses (%d)</string>
+    <string name="title_confirm_kill_process">Yakin ingin menghentikan sesi ini?</string>
+
+    <string name="action_style_terminal">Gaya</string>
+    <string name="action_toggle_keep_screen_on">Biarkan layar menyala</string>
+    <string name="action_open_help">Bantuan</string>
+    <string name="action_open_settings">Pengaturan</string>
+
+    <string name="action_report_issue">Laporkan Masalah</string>
+    <string name="msg_generating_report">Membuat Laporan</string>
+    <string name="msg_add_termux_debug_info">Tambahkan info diagnostik Termux ke laporan?</string>
+
+    <string name="error_styling_not_installed">Aplikasi pengaya &TERMUX_STYLING_APP_NAME; belum terpasang.</string>
+    <string name="action_styling_install">Pasang</string>
+
+    <!-- Notifikasi Termux -->
+    <string name="notification_action_exit">Keluar</string>
+    <string name="notification_action_wake_lock">Aktifkan kunci bangun</string>
+    <string name="notification_action_wake_unlock">Lepaskan kunci bangun</string>
+
+    <!-- TermuxService -->
+    <string name="error_display_over_other_apps_permission_not_granted_to_start_terminal">&TERMUX_APP_NAME; memerlukan
+        izin \"Tampil di atas aplikasi lain\" untuk memulai sesi terminal dari latar belakang pada Android >= 10.
+        Berikan izin dari Setelan -> Aplikasi -> &TERMUX_APP_NAME; -> Lanjutan</string>
+    <string name="error_termux_service_invalid_execution_command_runner">Pelaksana perintah tidak valid untuk TermuxService: `%1$s`</string>
+    <string name="error_termux_service_unsupported_execution_command_runner">Pelaksana perintah tidak didukung untuk TermuxService: `%1$s`</string>
+    <string name="error_termux_service_unsupported_execution_command_shell_create_mode">Mode pembuatan shell perintah tidak didukung untuk TermuxService: `%1$s`</string>
+    <string name="error_termux_service_execution_command_shell_name_unset">Nama shell belum diatur tetapi mode pembuatan shell `%1$s` diberikan</string>
+
+    <!-- Termux RunCommandService -->
+    <string name="error_run_command_service_invalid_intent_action">Aksi intent tidak valid untuk RunCommandService: `%1$s`</string>
+    <string name="error_run_command_service_invalid_execution_command_runner">Pelaksana perintah tidak valid untuk RunCommandService: `%1$s`</string>
+    <string name="error_run_command_service_mandatory_extra_missing">Data wajib tidak ditemukan untuk RunCommandService: \"%1$s\"</string>
+    <string name="error_run_command_service_api_help">Kunjungi %1$s untuk info lebih lanjut tentang penggunaan Intent RUN_COMMAND.</string>
+
+    <!-- Penerima Berkas Termux -->
+    <string name="title_file_received">Simpan berkas di ~/downloads/</string>
+    <string name="action_file_received_edit">Sunting</string>
+    <string name="action_file_received_open_directory">Buka direktori</string>
+
+    <!-- Lainnya -->
+    <string name="error_termux_service_start_failed_general">Gagal menjalankan TermuxService. Periksa logcat untuk pesan pengecualian.</string>
+    <string name="error_termux_service_start_failed_bg">Gagal menjalankan TermuxService saat aplikasi di latar belakang karena pembatasan latar belakang Android.</string>
+
+    <!-- Pengaturan Termux -->
+    <string name="title_activity_termux_settings">Pengaturan &TERMUX_APP_NAME;</string>
+
+    <!-- Preferensi Aplikasi Termux -->
+    <string name="termux_preferences_title">&TERMUX_APP_NAME;</string>
+    <string name="termux_preferences_summary">Pengaturan aplikasi &TERMUX_APP_NAME;</string>
+
+        <!-- Pengaturan Diagnostik & Log -->
+        <string name="termux_debugging_preferences_title">Diagnostik &amp; Log</string>
+        <string name="termux_debugging_preferences_summary">Opsi pencatatan log dan diagnostik</string>
+
+            <string name="termux_logging_header">Pencatatan Log</string>
+            <string name="termux_log_level_title">Tingkat Log</string>
+
+            <string name="termux_terminal_view_key_logging_enabled_title">Pencatatan Tombol Tampilan Terminal</string>
+            <string name="termux_terminal_view_key_logging_enabled_off">Log tidak akan mencatat penekanan tombol tampilan terminal. (Bawaan)</string>
+            <string name="termux_terminal_view_key_logging_enabled_on">Logcat akan mencatat entri untuk tombol tampilan terminal.
+                Catatan ini sangat rinci dan sebaiknya dinonaktifkan pada penggunaan normal agar tidak menurunkan performa.</string>
+
+            <string name="termux_plugin_error_notifications_enabled_title">Notifikasi Kesalahan Pengaya</string>
+            <string name="termux_plugin_error_notifications_enabled_off">Nonaktifkan pesan singkat dan notifikasi untuk kesalahan pengaya.</string>
+            <string name="termux_plugin_error_notifications_enabled_on">Tampilkan pesan singkat dan notifikasi untuk kesalahan pengaya. (Bawaan)</string>
+
+            <string name="termux_crash_report_notifications_enabled_title">Notifikasi Laporan Kerusakan</string>
+            <string name="termux_crash_report_notifications_enabled_off">Nonaktifkan notifikasi untuk laporan kerusakan.</string>
+            <string name="termux_crash_report_notifications_enabled_on">Tampilkan notifikasi untuk laporan kerusakan. (Bawaan)</string>
+
+        <!-- Pengaturan Masukan/Keluaran Terminal -->
+        <string name="termux_terminal_io_preferences_title">Masukan/Keluaran Terminal</string>
+        <string name="termux_terminal_io_preferences_summary">Pengaturan papan ketik &amp; masukan terminal</string>
+
+            <string name="termux_keyboard_header">Papan Ketik</string>
+
+            <string name="termux_soft_keyboard_enabled_title">Aktifkan Papan Ketik Layar</string>
+            <string name="termux_soft_keyboard_enabled_off">Papan ketik layar akan dinonaktifkan.</string>
+            <string name="termux_soft_keyboard_enabled_on">Papan ketik layar akan diaktifkan. (Bawaan)</string>
+
+            <string name="termux_soft_keyboard_enabled_only_if_no_hardware_title">Papan Ketik Layar Hanya Jika Tanpa Papan Ketik Fisik</string>
+            <string name="termux_soft_keyboard_enabled_only_if_no_hardware_off">Papan ketik layar tetap diaktifkan meskipun
+                papan ketik fisik terhubung. (Bawaan)</string>
+            <string name="termux_soft_keyboard_enabled_only_if_no_hardware_on">Papan ketik layar hanya diaktifkan jika
+                tidak ada papan ketik fisik yang terhubung.</string>
+
+        <!-- Pengaturan Tampilan Terminal -->
+        <string name="termux_terminal_view_preferences_title">Tampilan Terminal</string>
+        <string name="termux_terminal_view_preferences_summary">Pengaturan tampilan terminal</string>
+
+            <string name="termux_terminal_view_view_header">Tampilan</string>
+
+            <string name="termux_terminal_view_terminal_margin_adjustment_title">Penyesuaian Margin Terminal</string>
+            <string name="termux_terminal_view_terminal_margin_adjustment_off">Penyesuaian margin terminal akan dinonaktifkan.</string>
+            <string name="termux_terminal_view_terminal_margin_adjustment_on">Penyesuaian margin terminal akan diaktifkan.
+                Opsi ini sebaiknya diaktifkan untuk mengatasi papan ketik layar yang menutupi tombol tambahan atau tampilan terminal.
+                Jika layar berkedip pada perangkat Anda, silakan nonaktifkan. (Bawaan)</string>
+
+    <!-- Pengaturan Pengaya -->
+    <string name="termux_api_preferences_title">&TERMUX_API_APP_NAME;</string>
+    <string name="termux_api_preferences_summary">Pengaturan aplikasi &TERMUX_API_APP_NAME;</string>
+    <string name="termux_float_preferences_title">&TERMUX_FLOAT_APP_NAME;</string>
+    <string name="termux_float_preferences_summary">Pengaturan aplikasi &TERMUX_FLOAT_APP_NAME;</string>
+    <string name="termux_tasker_preferences_title">&TERMUX_TASKER_APP_NAME;</string>
+    <string name="termux_tasker_preferences_summary">Pengaturan aplikasi &TERMUX_TASKER_APP_NAME;</string>
+    <string name="termux_widget_preferences_title">&TERMUX_WIDGET_APP_NAME;</string>
+    <string name="termux_widget_preferences_summary">Pengaturan aplikasi &TERMUX_WIDGET_APP_NAME;</string>
+
+    <string name="about_preference_title">Tentang Aplikasi</string>
+    <string name="donate_preference_title">Donasi</string>
+
+    <!-- Tab Navigasi Bawah -->
+    <string name="tab_dashboard">Dasbor</string>
+    <string name="tab_workspace">Ruang Kerja</string>
     <string name="tab_settings">Pengaturan</string>
 
-    <!-- Dashboard Screen (Bahasa Indonesia natural + istilah teknis tetap cocok) -->
-    <string name="dashboard_header_subtitle">Terminal &amp; Shell Environment</string>
-    <string name="dashboard_service_active">Service Aktif</string>
+    <!-- Layar Dasbor -->
+    <string name="dashboard_header_subtitle">Lingkungan Terminal Linux &amp; Shell</string>
+    <string name="dashboard_service_active">Layanan Aktif</string>
     <string name="dashboard_service_connecting">Menghubungkan…</string>
-    <string name="dashboard_open_workspace">Buka Workspace</string>
-    <string name="dashboard_wakelock_on">Wake Lock: Aktif</string>
-    <string name="dashboard_wakelock_off">Wake Lock: Nonaktif</string>
-    <string name="dashboard_metric_storage_label">Storage Lokal</string>
+    <string name="dashboard_open_workspace">Buka Ruang Kerja</string>
+    <string name="dashboard_wakelock_on">Kunci Bangun: Aktif</string>
+    <string name="dashboard_wakelock_off">Kunci Bangun: Nonaktif</string>
+    <string name="dashboard_metric_storage_label">Penyimpanan Lokal</string>
     <string name="dashboard_storage_free_fmt">%1$s tersedia</string>
-    <string name="dashboard_metric_sessions_label">Session &amp; Task</string>
-    <string name="dashboard_tasks_detail_fmt">%1$d sesi • %2$d background task</string>
+    <string name="dashboard_metric_sessions_label">Sesi &amp; Tugas</string>
+    <string name="dashboard_tasks_detail_fmt">%1$d sesi • %2$d tugas latar belakang</string>
     <string name="dashboard_storage_ready">~/storage siap</string>
     <string name="dashboard_storage_setup_needed">Perlu izin akses</string>
     <string name="dashboard_sessions_title">Sesi Terminal Aktif</string>
-    <string name="dashboard_sessions_empty">Belum ada sesi aktif. Ketuk tombol di atas untuk mulai.</string>
+    <string name="dashboard_sessions_empty">Belum ada sesi aktif. Ketuk Sesi baru di atas untuk memulai.</string>
     <string name="dashboard_session_running">Berjalan</string>
     <string name="dashboard_session_exited">Selesai (%1$d)</string>
-    <string name="dashboard_quick_actions_title">Quick Commands</string>
-    <string name="dashboard_add_custom_command">+ Command</string>
-    <string name="dashboard_custom_command_title">Tambah Quick Command</string>
+    <string name="dashboard_quick_actions_title">Perintah Cepat</string>
+    <string name="dashboard_add_custom_command">+ Perintah</string>
+    <string name="dashboard_custom_command_title">Tambah Perintah Cepat</string>
     <string name="dashboard_custom_command_label_hint">Nama tombol (mis. Cek IP)</string>
     <string name="dashboard_custom_command_cmd_hint">Perintah shell (mis. ifconfig)</string>
     <string name="dashboard_custom_command_empty_error">Nama dan perintah harus diisi</string>
     <string name="dashboard_custom_command_save">Simpan</string>
-    <string name="dashboard_custom_command_delete_title">Hapus Quick Command?</string>
-    <string name="dashboard_custom_command_delete_msg">Hapus \"%1$s\" dari daftar Quick Commands?</string>
-    <string name="dashboard_quick_cmd_update">Update Package</string>
-    <string name="dashboard_quick_cmd_sysinfo">System Info</string>
-    <string name="dashboard_quick_cmd_storage">Setup Storage</string>
+    <string name="dashboard_custom_command_delete_title">Hapus Perintah Cepat?</string>
+    <string name="dashboard_custom_command_delete_msg">Hapus \"%1$s\" dari daftar Perintah Cepat?</string>
+    <string name="dashboard_quick_cmd_update">Perbarui Paket</string>
+    <string name="dashboard_quick_cmd_sysinfo">Informasi Sistem</string>
+    <string name="dashboard_quick_cmd_storage">Atur Penyimpanan</string>
     <string name="dashboard_quick_cmd_storage_desc">termux-setup-storage (izin penyimpanan)</string>
-    <string name="dashboard_quick_cmd_files">Cek Home Directory</string>
-    <string name="dashboard_resources_title">Bantuan &amp; Info</string>
+    <string name="dashboard_quick_cmd_files">Cek Direktori Beranda</string>
+    <string name="dashboard_resources_title">Bantuan &amp; Diagnostik</string>
     <string name="dashboard_open_help">Panduan Termux</string>
     <string name="dashboard_open_diagnostics">Info Sistem &amp; Versi</string>
 
-    <!-- Workspace Top Bar -->
+    <!-- Bilah Atas Ruang Kerja -->
     <string name="workspace_menu_desc">Buka daftar sesi</string>
-    <string name="workspace_keyboard_desc">Tampilkan atau sembunyikan keyboard</string>
+    <string name="workspace_keyboard_desc">Tampilkan atau sembunyikan papan ketik</string>
     <string name="workspace_new_session_desc">Buat sesi baru</string>
     <string name="workspace_more_desc">Menu terminal lainnya</string>
     <string name="workspace_no_session">Belum ada sesi</string>
 
-    <!-- UI & Navigation Settings -->
+    <!-- Pengaturan Navigasi & Tampilan -->
     <string name="termux_ui_navigation_header">Navigasi &amp; Tampilan</string>
-    <string name="pref_app_language_title">Bahasa / Language</string>
-    <string name="pref_app_language_indonesian">Indonesia</string>
-    <string name="pref_app_language_english">English</string>
+    <string name="pref_app_language_title">Bahasa</string>
+    <string name="pref_app_language_indonesian">Bahasa Indonesia</string>
+    <string name="pref_app_language_english">Bahasa Inggris</string>
     <string name="pref_app_language_system">Ikuti Sistem</string>
-    <string name="pref_start_screen_title">Start Screen</string>
-    <string name="pref_start_screen_dashboard">Dashboard (Default)</string>
-    <string name="pref_start_screen_workspace">Workspace (Terminal)</string>
-    <string name="pref_auto_hide_bottom_bar_title">Auto-hide Bottom Bar</string>
-    <string name="pref_auto_hide_bottom_bar_on">Sembunyikan bottom bar otomatis saat keyboard terbuka di Workspace.</string>
-    <string name="pref_auto_hide_bottom_bar_off">Selalu tampilkan bottom bar meskipun keyboard sedang terbuka.</string>
-    <string name="pref_show_workspace_header_title">Workspace Header</string>
-    <string name="pref_show_workspace_header_on">Tampilkan header kontrol cepat di atas layar terminal.</string>
-    <string name="pref_show_workspace_header_off">Sembunyikan header atas untuk tampilan terminal penuh.</string>
+    <string name="pref_app_theme_title">Tema</string>
+    <string name="pref_app_theme_default">Bawaan</string>
+    <string name="pref_app_theme_cyberpunk">Cyberpunk</string>
+    <string name="pref_app_theme_hacker">Hacker</string>
+    <string name="pref_start_screen_title">Layar Awal</string>
+    <string name="pref_start_screen_dashboard">Dasbor (Bawaan)</string>
+    <string name="pref_start_screen_workspace">Ruang Kerja (Terminal)</string>
+    <string name="pref_auto_hide_bottom_bar_title">Sembunyikan Bilah Bawah Otomatis</string>
+    <string name="pref_auto_hide_bottom_bar_on">Sembunyikan bilah tab bawah otomatis saat papan ketik terbuka di Ruang Kerja.</string>
+    <string name="pref_auto_hide_bottom_bar_off">Selalu tampilkan bilah tab bawah meskipun papan ketik sedang terbuka.</string>
+    <string name="pref_show_workspace_header_title">Bilah Atas Ruang Kerja</string>
+    <string name="pref_show_workspace_header_on">Tampilkan bilah kontrol sesi cepat di atas layar terminal.</string>
+    <string name="pref_show_workspace_header_off">Sembunyikan bilah kontrol atas untuk tampilan terminal penuh.</string>
     <string name="settings_back_desc">Kembali ke pengaturan</string>
 
-    <!-- Selected Termux Setting Labels (tetap natural tanpa diterjemahkan paksa) -->
-    <string name="title_activity_termux_settings">Pengaturan Termux</string>
-    <string name="termux_preferences_summary">Pengaturan aplikasi Termux</string>
-    <string name="termux_debugging_preferences_summary">Opsi log dan debugging</string>
-    <string name="termux_terminal_io_preferences_summary">Pengaturan keyboard &amp; input terminal</string>
-    <string name="termux_terminal_view_preferences_summary">Pengaturan tampilan terminal</string>
-    <string name="about_preference_title">Tentang Aplikasi</string>
-    <string name="donate_preference_title">Donasi</string>
-
-    <!-- Linux Desktop & Auto Hardware Scan -->
-    <string name="desktop_card_title">Linux Desktop</string>
-    <string name="desktop_status_not_installed">Belum Terinstall</string>
+    <!-- Desktop Linux & Pemindaian Perangkat Keras Otomatis -->
+    <string name="desktop_card_title">Desktop Linux</string>
+    <string name="desktop_status_not_installed">Belum Terpasang</string>
     <string name="desktop_status_ready">Siap</string>
     <string name="desktop_status_starting">Menjalankan…</string>
     <string name="desktop_status_running">Aktif</string>
-    <string name="desktop_hw_specs_fmt">RAM %1$s • %2$d Core • %3$s</string>
+    <string name="desktop_hw_specs_fmt">RAM %1$s • %2$d Inti • %3$s</string>
     <string name="desktop_profile_summary_fmt">Profil: %1$s (%2$s • %3$s)</string>
-    <string name="desktop_action_install">Install Desktop</string>
-    <string name="desktop_action_install_fmt">Install Desktop (%1$s)</string>
-    <string name="desktop_action_start_open">Start &amp; Buka Desktop</string>
+    <string name="desktop_action_install">Pasang Desktop</string>
+    <string name="desktop_action_install_fmt">Pasang Desktop (%1$s)</string>
+    <string name="desktop_action_start_open">Jalankan &amp; Buka Desktop</string>
     <string name="desktop_action_open">Buka Desktop</string>
-    <string name="desktop_action_stop">Stop</string>
-    <string name="desktop_action_scan_profile">Scan Device &amp; Profil</string>
-    <string name="desktop_stopping_toast">Menghentikan server desktop…</string>
+    <string name="desktop_action_stop">Hentikan</string>
+    <string name="desktop_action_scan_profile">Pindai Perangkat &amp; Profil</string>
+    <string name="desktop_stopping_toast">Menghentikan layanan desktop…</string>
 
-    <string name="desktop_profile_lite_name">Lite</string>
-    <string name="desktop_profile_balanced_name">Balanced</string>
-    <string name="desktop_profile_performance_name">Full Performance</string>
-    <string name="desktop_profile_lite_reason">RAM/CPU atau storage cukup terbatas. Mode ringan Openbox menjaga desktop tetap responsif.</string>
-    <string name="desktop_profile_balanced_reason">Spesifikasi kelas menengah terdeteksi. XFCE4 standar 720p seimbang antara tampilan dan baterai.</string>
-    <string name="desktop_profile_performance_reason">RAM &amp; CPU tinggi terdeteksi. Mendukung XFCE4 penuh dengan compositor dan resolusi tajam.</string>
+    <string name="desktop_profile_lite_name">Ringan</string>
+    <string name="desktop_profile_balanced_name">Seimbang</string>
+    <string name="desktop_profile_performance_name">Performa Penuh</string>
+    <string name="desktop_profile_lite_reason">RAM/CPU atau penyimpanan perangkat terbatas. Mode ringan Openbox menjaga desktop tetap responsif.</string>
+    <string name="desktop_profile_balanced_reason">Spesifikasi kelas menengah terdeteksi. XFCE4 standar 720p seimbang antara tampilan dan daya baterai.</string>
+    <string name="desktop_profile_performance_reason">RAM &amp; CPU berkapasitas tinggi terdeteksi. Mendukung XFCE4 penuh dengan kompositor dan resolusi tajam.</string>
 
-    <string name="desktop_scan_auto_title">Scan Perangkat Otomatis</string>
-    <string name="desktop_scan_manual_title">Scan Hardware &amp; Profil Desktop</string>
-    <string name="desktop_scan_result_message_fmt">Perangkat: %1$s (%2$s)\nRAM: %3$s\nCPU: %4$d Core%5$s\nStorage Tersisa: %6$s\n\nRekomendasi Profil: %7$s\nDesktop: %8$s (%9$s)\n\n%10$s</string>
+    <string name="desktop_scan_auto_title">Pemindaian Perangkat Otomatis</string>
+    <string name="desktop_scan_manual_title">Pindai Perangkat Keras &amp; Profil Desktop</string>
+    <string name="desktop_scan_result_message_fmt">Perangkat: %1$s (%2$s)\nRAM: %3$s\nCPU: %4$d Inti%5$s\nPenyimpanan Tersisa: %6$s\n\nRekomendasi Profil: %7$s\nDesktop: %8$s (%9$s)\n\n%10$s</string>
     <string name="desktop_scan_change_profile">Ubah Profil</string>
     <string name="desktop_scan_later">Nanti</string>
-    <string name="desktop_scan_install_now">Install Desktop</string>
+    <string name="desktop_scan_install_now">Pasang Desktop</string>
     <string name="desktop_scan_apply_recommended">Terapkan</string>
     <string name="desktop_profile_picker_title">Pilih Profil Desktop</string>
     <string name="desktop_resolution_picker_button">Resolusi</string>
     <string name="desktop_resolution_picker_title">Resolusi Desktop</string>
-    <string name="desktop_resolution_auto">Auto (Ikuti Profil)</string>
+    <string name="desktop_resolution_auto">Otomatis (Ikuti Profil)</string>
 
-    <string name="desktop_install_confirm_title">Install Linux Desktop?</string>
-    <string name="desktop_install_confirm_msg_fmt">Profil: %1$s (%2$s)\nPaket: %3$s\n\nProses install berjalan di Workspace terminal dan membutuhkan koneksi internet.</string>
+    <string name="desktop_install_confirm_title">Pasang Desktop Linux?</string>
+    <string name="desktop_install_confirm_msg_fmt">Profil: %1$s (%2$s)\nPaket: %3$s\n\nProses pemasangan berjalan di sesi terminal Ruang Kerja dan membutuhkan koneksi internet.</string>
 
-    <!-- Built-in Desktop Viewer HUD -->
+    <!-- Kontrol Penampil Desktop Bawaan -->
     <string name="desktop_hud_hide">Sembunyikan</string>
     <string name="desktop_hud_show">Kontrol</string>
-    <string name="desktop_hud_dashboard">Dashboard</string>
-    <string name="desktop_mode_touch">Touch</string>
-    <string name="desktop_mode_trackpad">Trackpad</string>
+    <string name="desktop_hud_dashboard">Dasbor</string>
+    <string name="desktop_mode_touch">Sentuh</string>
+    <string name="desktop_mode_trackpad">Panel Sentuh</string>
     <string name="desktop_right_click">Klik Kanan</string>
-    <string name="desktop_fit_screen">Fit</string>
+    <string name="desktop_fit_screen">Sesuaikan</string>
     <string name="desktop_rotate">Putar</string>
     <string name="desktop_connecting_default">Menghubungkan ke desktop…</string>
     <string name="desktop_connecting_fmt">Menghubungkan ke %1$s…</string>
@@ -126,139 +303,141 @@
     <string name="desktop_disconnected">Koneksi desktop terputus.</string>
     <string name="desktop_disconnected_err_fmt">Terputus: %1$s</string>
 
-    <!-- Built-in Floating Terminal -->
-    <string name="dashboard_open_floating">Buka Floating Terminal</string>
-    <string name="floating_window_title_default">Floating Terminal</string>
-    <string name="floating_window_title_fmt">Float • %1$s</string>
-    <string name="floating_minimize_desc">Perkecil ke Floating Bubble</string>
-    <string name="floating_expand_desc">Buka penuh di Workspace</string>
-    <string name="floating_close_desc">Tutup Floating Terminal</string>
+    <!-- Terminal Mengambang Bawaan -->
+    <string name="dashboard_open_floating">Buka Terminal Mengambang</string>
+    <string name="floating_window_title_default">Terminal Mengambang</string>
+    <string name="floating_window_title_fmt">Mengambang • %1$s</string>
+    <string name="floating_minimize_desc">Perkecil ke Gelembung Mengambang</string>
+    <string name="floating_expand_desc">Buka penuh di Ruang Kerja</string>
+    <string name="floating_close_desc">Tutup Terminal Mengambang</string>
     <string name="floating_resize_desc">Tarik untuk ubah ukuran jendela</string>
-    <string name="floating_bubble_desc">Ketuk untuk buka Floating Terminal</string>
-    <string name="workspace_float_desc">Buka Floating Terminal</string>
-    <string name="floating_permission_title">Butuh Izin Tampil di Atas Aplikasi</string>
-    <string name="floating_permission_message">Aktifkan izin \"Tampil di atas aplikasi lain\" untuk Termux supaya Floating Terminal bisa muncul saat kamu membuka aplikasi lain.</string>
+    <string name="floating_bubble_desc">Ketuk untuk membuka Terminal Mengambang</string>
+    <string name="workspace_float_desc">Buka Terminal Mengambang</string>
+    <string name="floating_permission_title">Perlu Izin Tampil di Atas Aplikasi</string>
+    <string name="floating_permission_message">Aktifkan izin \"Tampil di atas aplikasi lain\" untuk Termux agar Terminal Mengambang dapat muncul saat Anda membuka aplikasi lain.</string>
     <string name="floating_permission_open_settings">Buka Pengaturan</string>
 
-    <string name="pref_floating_header">Floating Terminal</string>
-    <string name="pref_floating_enabled_title">Floating Terminal</string>
-    <string name="pref_floating_enabled_on">Tombol Float cepat dan jendela overlay di atas aplikasi lain aktif.</string>
-    <string name="pref_floating_enabled_off">Aktifkan jendela terminal mini yang bisa digeser di atas aplikasi lain.</string>
-    <string name="pref_floating_mode_title">Mode Float</string>
-    <string name="pref_floating_mode_manual">Manual (lewat tombol Float)</string>
-    <string name="pref_floating_mode_auto_leave">Auto-Float saat keluar aplikasi</string>
-    <string name="pref_floating_mode_bubble">Floating Bubble selalu siap</string>
-    <string name="pref_floating_opacity_title">Opacity Jendela</string>
-    <string name="pref_floating_opacity_100">100% (Solid)</string>
+    <string name="pref_floating_header">Terminal Mengambang</string>
+    <string name="pref_floating_enabled_title">Terminal Mengambang</string>
+    <string name="pref_floating_enabled_on">Tombol cepat dan jendela mengambang di atas aplikasi lain aktif.</string>
+    <string name="pref_floating_enabled_off">Aktifkan jendela terminal mini yang dapat digeser dan diubah ukurannya di atas aplikasi lain.</string>
+    <string name="pref_floating_mode_title">Mode Mengambang</string>
+    <string name="pref_floating_mode_manual">Manual (lewat tombol Mengambang)</string>
+    <string name="pref_floating_mode_auto_leave">Mengambang otomatis saat keluar aplikasi</string>
+    <string name="pref_floating_mode_bubble">Gelembung Mengambang selalu siap</string>
+    <string name="pref_floating_opacity_title">Transparansi Jendela</string>
+    <string name="pref_floating_opacity_100">100% (Padat)</string>
     <string name="pref_floating_opacity_70">70% (Transparan)</string>
 
-    <!-- Built-in Widget & Shortcut Scripts -->
+    <!-- Widget & Skrip Pintasan Bawaan -->
     <string name="widget_list_provider_label">Daftar Skrip Termux</string>
-    <string name="widget_shortcut_provider_label">Shortcut Termux (1x1)</string>
-    <string name="widget_list_title">Termux Scripts</string>
-    <string name="widget_refresh_desc">Refresh daftar skrip</string>
-    <string name="widget_empty_hint">Belum ada skrip di ~/.shortcuts.\nKetuk di sini untuk buat skrip widget pertama.</string>
+    <string name="widget_shortcut_provider_label">Pintasan Termux (1x1)</string>
+    <string name="widget_list_title">Skrip Termux</string>
+    <string name="widget_refresh_desc">Segarkan daftar skrip</string>
+    <string name="widget_empty_hint">Belum ada skrip di ~/.shortcuts.\nKetuk di sini untuk membuat skrip widget pertama.</string>
     <string name="widget_shortcut_unconfigured">Pilih Skrip</string>
     <string name="widget_configure_title">Pilih Skrip Widget</string>
-    <string name="widget_configure_subtitle">Pilih skrip dari ~/.shortcuts atau buat baru untuk tombol Home Screen ini.</string>
+    <string name="widget_configure_subtitle">Pilih skrip dari ~/.shortcuts atau buat baru untuk tombol Layar Utama ini.</string>
     <string name="widget_create_script_button">Buat Skrip</string>
-    <string name="widget_scripts_empty_msg">Belum ada skrip di ~/.shortcuts. Ketuk Buat Skrip untuk bikin shortcut sekali ketuk.</string>
+    <string name="widget_scripts_empty_msg">Belum ada skrip di ~/.shortcuts. Ketuk Buat Skrip untuk menambahkan pintasan sekali ketuk.</string>
     <string name="widget_refreshed_toast">Daftar skrip widget diperbarui</string>
-    <string name="widget_script_missing">File skrip tidak ditemukan</string>
-    <string name="widget_floating_fallback_toast">Izin overlay belum aktif — dibuka di Workspace</string>
-    <string name="widget_running_bg_toast">Menjalankan di background: %1$s</string>
-    <string name="widget_pin_unsupported">Launcher HP tidak mendukung pin otomatis. Tambahkan lewat Home Screen -> Widget.</string>
-    <string name="widget_pin_requested">Shortcut %1$s ditambahkan ke Home Screen</string>
-    <string name="widget_card_title">Widget &amp; Shortcut Scripts</string>
-    <string name="widget_card_subtitle">Skrip di ~/.shortcuts bisa di-pin ke Home Screen atau dijalankan sekali ketuk.</string>
+    <string name="widget_script_missing">Berkas skrip tidak ditemukan</string>
+    <string name="widget_floating_fallback_toast">Izin tampilan di atas aplikasi belum aktif — dibuka di Ruang Kerja</string>
+    <string name="widget_running_bg_toast">Menjalankan di latar belakang: %1$s</string>
+    <string name="widget_pin_unsupported">Peluncur ponsel tidak mendukung semat otomatis. Tambahkan melalui Layar Utama -> Widget.</string>
+    <string name="widget_pin_requested">Pintasan %1$s ditambahkan ke Layar Utama</string>
+    <string name="widget_card_title">Widget &amp; Skrip Pintasan</string>
+    <string name="widget_card_subtitle">Skrip di ~/.shortcuts dapat disematkan ke Layar Utama atau dijalankan sekali ketuk.</string>
     <string name="widget_count_fmt">%1$d skrip</string>
     <string name="widget_add_homescreen_button">Pasang Widget</string>
-    <string name="widget_badge_background">Background</string>
+    <string name="widget_badge_background">Latar Belakang</string>
+    <string name="widget_badge_bg_short">LB</string>
     <string name="widget_badge_foreground">Terminal</string>
-    <string name="widget_pin_desc">Pin shortcut ke Home Screen</string>
+    <string name="widget_pin_desc">Sematkan pintasan ke Layar Utama</string>
     <string name="widget_script_options_desc">Opsi skrip</string>
-    <string name="widget_dialog_name_hint">Nama file skrip (mis. update.sh)</string>
-    <string name="widget_dialog_background_task">Jalankan di Background (~/.shortcuts/tasks)</string>
+    <string name="widget_dialog_name_hint">Nama berkas skrip (mis. perbarui.sh)</string>
+    <string name="widget_dialog_background_task">Jalankan di Latar Belakang (~/.shortcuts/tasks)</string>
     <string name="widget_dialog_code_label">Isi Perintah Shell</string>
     <string name="widget_dialog_code_hint">#!/data/data/com.termux/files/usr/bin/bash</string>
     <string name="widget_dialog_create_title">Buat Skrip Widget</string>
-    <string name="widget_dialog_edit_title">Edit Skrip Widget</string>
+    <string name="widget_dialog_edit_title">Sunting Skrip Widget</string>
     <string name="widget_dialog_empty_error">Nama skrip dan perintah harus diisi</string>
     <string name="widget_saved_toast">Skrip %1$s tersimpan</string>
-    <string name="widget_opt_run_workspace">Jalankan di Workspace</string>
-    <string name="widget_opt_run_floating">Jalankan di Floating Terminal</string>
-    <string name="widget_opt_run_background">Jalankan di Background</string>
-    <string name="widget_opt_pin_home">Pin ke Home Screen</string>
-    <string name="widget_opt_edit">Edit Skrip</string>
+    <string name="widget_opt_run_workspace">Jalankan di Ruang Kerja</string>
+    <string name="widget_opt_run_floating">Jalankan di Terminal Mengambang</string>
+    <string name="widget_opt_run_background">Jalankan di Latar Belakang</string>
+    <string name="widget_opt_pin_home">Sematkan ke Layar Utama</string>
+    <string name="widget_opt_edit">Sunting Skrip</string>
     <string name="widget_opt_delete">Hapus Skrip</string>
     <string name="widget_delete_title">Hapus Skrip?</string>
     <string name="widget_delete_msg">Hapus \"%1$s\" dari ~/.shortcuts?</string>
-    <string name="widget_add_homescreen_title">Pasang Widget di Home Screen</string>
-    <string name="widget_add_homescreen_guide">Tekan lama area kosong di Home Screen HP -> pilih Widget -> pilih \"Daftar Skrip Termux\" atau \"Shortcut Termux (1x1)\".</string>
+    <string name="widget_add_homescreen_title">Pasang Widget di Layar Utama</string>
+    <string name="widget_add_homescreen_guide">Tekan lama area kosong di Layar Utama ponsel -> pilih Widget -> pilih \"Daftar Skrip Termux\" atau \"Pintasan Termux (1x1)\".</string>
 
-    <string name="pref_widget_header">Widget &amp; Shortcuts</string>
+    <string name="pref_widget_header">Widget &amp; Pintasan</string>
     <string name="pref_widget_target_title">Target Eksekusi Widget</string>
-    <string name="pref_widget_target_workspace">Workspace (Terminal Penuh)</string>
-    <string name="pref_widget_target_floating">Floating Terminal Overlay</string>
-    <string name="pref_widget_target_background">Background Task</string>
+    <string name="pref_widget_target_workspace">Ruang Kerja (Terminal Penuh)</string>
+    <string name="pref_widget_target_floating">Terminal Mengambang</string>
+    <string name="pref_widget_target_background">Tugas Latar Belakang</string>
 
-    <!-- Built-in Automation & Boot (Pengaturan) -->
-    <string name="pref_automation_entry_title">Otomatisasi &amp; Boot</string>
-    <string name="pref_automation_entry_summary">Jalankan skrip otomatis saat boot, jadwal, Wi-Fi, atau charging</string>
+    <!-- Otomatisasi & Mulai Ulang Bawaan (Pengaturan) -->
+    <string name="pref_automation_entry_title">Otomatisasi &amp; Mulai Ulang</string>
+    <string name="pref_automation_entry_summary">Jalankan skrip otomatis saat mulai ulang, jadwal, Wi-Fi, atau pengisian daya</string>
     <string name="pref_automation_entry_off">Nonaktif — ketuk untuk atur jadwal dan pemicu otomatis</string>
     <string name="pref_automation_entry_on_fmt">Aktif • %1$d aturan tersimpan</string>
-    <string name="pref_automation_general_header">Otomatisasi &amp; Boot</string>
+    <string name="pref_automation_general_header">Otomatisasi &amp; Mulai Ulang</string>
     <string name="pref_automation_enabled_title">Aktifkan Otomatisasi</string>
-    <string name="pref_automation_enabled_on">Jadwal otomatis, pemicu kondisi HP, dan skrip boot aktif.</string>
+    <string name="pref_automation_enabled_on">Jadwal otomatis, pemicu kondisi perangkat, dan skrip mulai ulang aktif.</string>
     <string name="pref_automation_enabled_off">Semua jadwal dan pemicu otomatis sedang dijeda.</string>
-    <string name="pref_automation_boot_title">Jalankan ~/.termux/boot saat Boot</string>
-    <string name="pref_automation_boot_summary_fmt">Jalankan skrip di folder ~/.termux/boot otomatis setelah HP restart (%1$d skrip ditemukan).</string>
+    <string name="pref_automation_boot_title">Jalankan ~/.termux/boot saat Mulai Ulang</string>
+    <string name="pref_automation_boot_summary_fmt">Jalankan skrip di folder ~/.termux/boot otomatis setelah perangkat dimulai ulang (%1$d skrip ditemukan).</string>
     <string name="pref_automation_add_rule_title">+ Tambah Aturan Otomatis</string>
-    <string name="pref_automation_add_rule_summary">Buat perintah berdasarkan jadwal, Wi-Fi, charging, atau saat boot</string>
+    <string name="pref_automation_add_rule_summary">Buat perintah berdasarkan jadwal, Wi-Fi, pengisian daya, atau saat mulai ulang</string>
     <string name="pref_automation_rules_header">Daftar Aturan</string>
     <string name="pref_automation_status_header">Status Eksekusi</string>
     <string name="pref_automation_last_log_title">Eksekusi Otomatis Terakhir (Ketuk untuk hapus)</string>
     <string name="pref_automation_last_log_empty">Belum ada riwayat eksekusi otomatis.</string>
     <string name="automation_rules_empty_title">Belum ada aturan otomatis</string>
-    <string name="automation_rules_empty_summary">Ketuk \"+ Tambah Aturan Otomatis\" di atas untuk membuat jadwal atau trigger.</string>
+    <string name="automation_rules_empty_summary">Ketuk \"+ Tambah Aturan Otomatis\" di atas untuk membuat jadwal atau pemicu.</string>
     <string name="automation_trigger_daily">Jadwal Harian</string>
     <string name="automation_trigger_interval">Interval Berkala</string>
     <string name="automation_trigger_wifi">Saat Wi-Fi Tersambung</string>
-    <string name="automation_trigger_charging">Saat HP Di-charge</string>
-    <string name="automation_trigger_boot">Saat HP Restart (Boot)</string>
+    <string name="automation_trigger_charging">Saat Mengisi Daya</string>
+    <string name="automation_trigger_boot">Saat Perangkat Mulai Ulang</string>
     <string name="automation_rule_active">Aktif</string>
     <string name="automation_rule_paused">Dijeda</string>
     <string name="automation_interval_hours_fmt">Setiap %1$d jam</string>
     <string name="automation_interval_mins_fmt">Setiap %1$d menit</string>
-    <string name="automation_rule_name_hint">Nama aturan (mis. Backup Malam)</string>
-    <string name="automation_rule_trigger_label">Pemicu (Trigger)</string>
+    <string name="automation_rule_name_hint">Nama aturan (mis. Cadangan Malam)</string>
+    <string name="automation_rule_trigger_label">Pemicu</string>
     <string name="automation_time_fmt">Jam: %1$02d:%2$02d</string>
     <string name="automation_rule_command_label">Perintah Shell atau Skrip</string>
     <string name="automation_rule_command_hint">mis. ~/.shortcuts/backup.sh atau pkg update -y</string>
     <string name="automation_pick_widget_script">Pilih dari ~/.shortcuts</string>
     <string name="automation_rule_enable_switch">Aktifkan aturan ini</string>
     <string name="automation_add_rule_title">Tambah Aturan Otomatis</string>
-    <string name="automation_edit_rule_title">Edit Aturan Otomatis</string>
+    <string name="automation_edit_rule_title">Sunting Aturan Otomatis</string>
     <string name="automation_rule_empty_error">Nama aturan dan perintah harus diisi</string>
     <string name="automation_rule_saved_toast">Aturan otomatis tersimpan</string>
     <string name="automation_opt_enable">Aktifkan Aturan</string>
     <string name="automation_opt_disable">Jeda Aturan</string>
-    <string name="automation_opt_run_now">Jalankan Sekarang (Test)</string>
-    <string name="automation_opt_edit">Edit Aturan</string>
+    <string name="automation_opt_run_now">Jalankan Sekarang (Uji Coba)</string>
+    <string name="automation_opt_edit">Sunting Aturan</string>
     <string name="automation_opt_delete">Hapus Aturan</string>
-    <string name="automation_running_now_toast">Menjalankan di background: %1$s</string>
+    <string name="automation_running_now_toast">Menjalankan di latar belakang: %1$s</string>
     <string name="automation_delete_title">Hapus Aturan Otomatis?</string>
     <string name="automation_delete_msg">Hapus aturan \"%1$s\"?</string>
     <string name="automation_log_ok">dijalankan</string>
     <string name="automation_log_err_fmt">gagal: %1$s</string>
 
-    <string name="pref_builtin_api_entry_title">Notifikasi, Toast &amp; Dialog (Termux:API)</string>
+    <!-- Termux:API Bawaan -->
+    <string name="pref_builtin_api_entry_title">Notifikasi, Pesan Singkat &amp; Dialog (Termux:API)</string>
     <string name="pref_builtin_api_entry_summary">Atur perintah bawaan termux-notification, termux-toast, dan termux-dialog</string>
     <string name="pref_builtin_api_entry_on">Aktif: termux-notification, termux-toast, termux-dialog</string>
     <string name="pref_builtin_api_entry_off">Nonaktif</string>
     <string name="api_pref_core_header">Jembatan API Bawaan</string>
-    <string name="api_pref_enabled_title">Aktifkan API Notifikasi, Toast &amp; Dialog</string>
-    <string name="api_pref_enabled_on">Skrip dan terminal dapat memunculkan notifikasi, toast, dan kotak dialog</string>
+    <string name="api_pref_enabled_title">Aktifkan API Notifikasi, Pesan Singkat &amp; Dialog</string>
+    <string name="api_pref_enabled_on">Skrip dan terminal dapat memunculkan notifikasi, pesan singkat, dan kotak dialog</string>
     <string name="api_pref_enabled_off">Perintah API bawaan dijeda</string>
     <string name="api_pref_notif_perm_title">Izin Notifikasi Android</string>
     <string name="api_pref_notif_perm_granted">Diizinkan — ketuk untuk buka pengaturan notifikasi sistem</string>
@@ -271,7 +450,7 @@
     <string name="api_pref_test_dialog_title">Coba termux-dialog</string>
     <string name="api_pref_test_dialog_summary">Buka contoh kotak dialog interaktif dan lihat hasil JSON-nya</string>
     <string name="api_pref_cli_header">Perintah Terminal &amp; Panduan</string>
-    <string name="api_pref_install_cli_title">Pasang / Perbaiki Perintah CLI</string>
+    <string name="api_pref_install_cli_title">Pasang / Perbaiki Perintah Terminal</string>
     <string name="api_pref_install_cli_summary_fmt">%1$d/%2$d perintah siap dipakai di $PREFIX/bin</string>
     <string name="api_pref_guide_title">Contoh Penggunaan</string>
     <string name="api_pref_guide_summary">Cuplikan perintah siap pakai untuk terminal, Widget, dan Otomatisasi</string>
@@ -280,13 +459,13 @@
     <string name="api_notif_channel_high">Notifikasi Penting Termux:API</string>
     <string name="api_notif_channel_low">Notifikasi Senyap Termux:API</string>
     <string name="api_test_toast_message">Halo dari termux-toast bawaan!</string>
-    <string name="api_notif_perm_blocked_toast">Izin notifikasi masih diblokir di pengaturan HP</string>
+    <string name="api_notif_perm_blocked_toast">Izin notifikasi masih diblokir di pengaturan perangkat</string>
     <string name="api_test_notif_sent_toast">Contoh notifikasi dikirim</string>
     <string name="api_test_notif_title">Termux:API Siap</string>
-    <string name="api_test_notif_body">Skrip sekarang bisa kirim notifikasi dan tombol aksi langsung dari terminal.</string>
+    <string name="api_test_notif_body">Skrip sekarang dapat mengirim notifikasi dan tombol aksi langsung dari terminal.</string>
     <string name="api_test_notif_btn">Sapa</string>
     <string name="api_test_notif_btn_toast">Tombol notifikasi ditekan!</string>
-    <string name="api_dialog_prompt_title">Kotak dialog menunggu input</string>
+    <string name="api_dialog_prompt_title">Kotak dialog menunggu masukan</string>
     <string name="api_dialog_prompt_body">Ketuk untuk membuka dialog Termux</string>
     <string name="api_dialog_default_confirm_title">Konfirmasi</string>
     <string name="api_dialog_default_text_title">Masukkan Teks</string>
@@ -295,7 +474,7 @@
     <string name="api_dialog_yes">Ya</string>
     <string name="api_dialog_no">Tidak</string>
     <string name="api_test_dialog_picker_title">Pilih Jenis Dialog untuk Dicoba</string>
-    <string name="api_test_dialog_mode_text">Input Teks (text)</string>
+    <string name="api_test_dialog_mode_text">Masukan Teks (text)</string>
     <string name="api_test_dialog_mode_confirm">Konfirmasi Ya/Tidak (confirm)</string>
     <string name="api_test_dialog_mode_radio">Pilihan Tunggal (radio)</string>
     <string name="api_test_dialog_mode_checkbox">Centang Banyak (checkbox)</string>
@@ -304,19 +483,38 @@
     <string name="api_test_dialog_hint">Ketik pesan apa saja...</string>
     <string name="api_test_dialog_confirm_msg">Lanjutkan uji coba konfirmasi ini?</string>
     <string name="api_test_dialog_result_title">Hasil JSON Dialog</string>
-    <string name="api_cli_bootstrap_not_ready">Buka tab Workspace sekali dulu agar sistem Linux terpasang.</string>
-    <string name="api_cli_installed_toast">Perintah CLI dipasang ke $PREFIX/bin</string>
-    <string name="api_guide_dialog_body"># Pesan toast singkat\ntermux-toast "Tugas selesai!"\n\n# Notifikasi dengan tombol aksi\ntermux-notification -i backup -t "Backup" -c "Selesai!" --button1 "OK" --button1-action "termux-notification-remove backup"\n\n# Kotak dialog input teks\ntermux-dialog text -t "Catatan" -i "Tulis sesuatu..."</string>
-    <string name="widget_dialog_insert_template">Sisipkan Template Dialog / Notifikasi…</string>
-    <string name="widget_tpl_quick_note">Catatan Cepat (Dialog + Toast)</string>
-    <string name="widget_tpl_confirm_notify">Konfirmasi &amp; Notifikasi (Confirm + Notification)</string>
-    <string name="widget_tpl_radio_menu">Menu Aksi Cepat (Radio + Toast)</string>
-    <string name="automation_insert_api_feedback">Tambah Notifikasi / Toast…</string>
+    <string name="api_cli_bootstrap_not_ready">Buka tab Ruang Kerja sekali terlebih dahulu agar sistem Linux terpasang.</string>
+    <string name="api_cli_installed_toast">Perintah terminal dipasang ke $PREFIX/bin</string>
+    <string name="api_guide_dialog_body"># Pesan singkat\ntermux-toast "Tugas selesai!"\n\n# Notifikasi dengan tombol aksi\ntermux-notification -i backup -t "Cadangan" -c "Selesai!" --button1 "OK" --button1-action "termux-notification-remove backup"\n\n# Kotak dialog masukan teks\ntermux-dialog text -t "Catatan" -i "Tulis sesuatu..."</string>
+    <string name="widget_dialog_insert_template">Sisipkan Templat Dialog / Notifikasi…</string>
+    <string name="widget_tpl_quick_note">Catatan Cepat (Dialog + Pesan Singkat)</string>
+    <string name="widget_tpl_confirm_notify">Konfirmasi &amp; Notifikasi</string>
+    <string name="widget_tpl_radio_menu">Menu Aksi Cepat (Pilihan + Pesan Singkat)</string>
+    <string name="automation_insert_api_feedback">Tambah Notifikasi / Pesan Singkat…</string>
     <string name="automation_api_opt_notify_done">Kirim notifikasi saat perintah selesai</string>
-    <string name="automation_api_opt_toast_done">Tampilkan toast saat perintah selesai</string>
+    <string name="automation_api_opt_toast_done">Tampilkan pesan singkat saat perintah selesai</string>
     <string name="automation_api_opt_notify_only">Pengingat notifikasi saja</string>
     <string name="automation_default_notif_title">Tugas Otomatis</string>
     <string name="automation_api_sample_done">Tugas berhasil dijalankan</string>
     <string name="automation_api_sample_reminder_name">Pengingat Harian</string>
     <string name="automation_api_sample_reminder_body">Pengingat terjadwal dari Termux</string>
+
+    <!-- Tab MCP & Kartu MCP Dashboard -->
+    <string name="tab_mcp">MCP</string>
+    <string name="dashboard_mcp_card_title">Server MCP</string>
+    <string name="dashboard_mcp_status_running">Berjalan</string>
+    <string name="dashboard_mcp_status_starting">Memulai…</string>
+    <string name="dashboard_mcp_status_stopped">Mati</string>
+    <string name="dashboard_mcp_status_error">Error</string>
+    <string name="dashboard_mcp_summary_fmt">http://%1$s:%2$d • %3$d app aktif (%4$d tools)</string>
+    <string name="dashboard_mcp_tunnel_connected_fmt">%1$s: %2$s</string>
+    <string name="dashboard_mcp_tunnel_starting_fmt">Tunnel (%1$s): menghubungkan…</string>
+    <string name="dashboard_mcp_tunnel_error_fmt">Tunnel (%1$s): %2$s</string>
+    <string name="dashboard_mcp_tunnel_local_fmt">Server lokal siap • Tunnel: %1$s</string>
+    <string name="dashboard_mcp_action_start">Mulai MCP</string>
+    <string name="dashboard_mcp_action_stop">Hentikan</string>
+    <string name="dashboard_mcp_action_open_tab">Buka MCP</string>
+    <string name="pref_mcp_entry_title">MCP</string>
+    <string name="pref_mcp_entry_summary">Pengaturan server, tunnel, keamanan token &amp; akses sistem</string>
+
 </resources>

@@ -2,4 +2,29 @@
 <resources>
     <attr name="termuxActivityDrawerBackground" format="reference" />
     <attr name="termuxActivityDrawerImageTint" format="reference" />
+
+    <attr name="consoleBg" format="color" />
+    <attr name="consoleSurface" format="color" />
+    <attr name="consoleSurfaceAlt" format="color" />
+    <attr name="consoleBorder" format="color" />
+
+    <attr name="consoleAccent" format="color" />
+    <attr name="consoleAccentSoft" format="color" />
+    <attr name="consoleOnAccent" format="color" />
+
+    <attr name="consoleBlue" format="color" />
+    <attr name="consoleBlueSoft" format="color" />
+
+    <attr name="consoleWarning" format="color" />
+    <attr name="consoleWarningSoft" format="color" />
+
+    <attr name="consoleError" format="color" />
+
+    <attr name="consoleTextPrimary" format="color" />
+    <attr name="consoleTextSecondary" format="color" />
+
+    <attr name="consoleNavBg" format="color" />
+    <attr name="consoleNavInactive" format="color" />
+    <attr name="consoleWorkspaceBarBg" format="color" />
+    <attr name="consoleWorkspaceBarText" format="color" />
 </resources>

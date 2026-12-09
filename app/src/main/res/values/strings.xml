@@ -284,10 +284,14 @@
 
     <!-- UI & Navigation Settings -->
     <string name="termux_ui_navigation_header">Navigation &amp; Display</string>
-    <string name="pref_app_language_title">Language / Bahasa</string>
-    <string name="pref_app_language_indonesian">Indonesia</string>
+    <string name="pref_app_language_title">Language</string>
+    <string name="pref_app_language_indonesian">Indonesian</string>
     <string name="pref_app_language_english">English</string>
     <string name="pref_app_language_system">Follow System</string>
+    <string name="pref_app_theme_title">Theme</string>
+    <string name="pref_app_theme_default">Default</string>
+    <string name="pref_app_theme_cyberpunk">Cyberpunk</string>
+    <string name="pref_app_theme_hacker">Hacker</string>
     <string name="pref_start_screen_title">Start Screen</string>
     <string name="pref_start_screen_dashboard">Dashboard (Default)</string>
     <string name="pref_start_screen_workspace">Workspace (Terminal)</string>
@@ -400,6 +404,7 @@
     <string name="widget_count_fmt">%1$d scripts</string>
     <string name="widget_add_homescreen_button">Home Widget</string>
     <string name="widget_badge_background">Background</string>
+    <string name="widget_badge_bg_short">BG</string>
     <string name="widget_badge_foreground">Terminal</string>
     <string name="widget_pin_desc">Pin shortcut to Home Screen</string>
     <string name="widget_script_options_desc">Script options</string>
@@ -545,6 +550,24 @@
     <string name="automation_api_sample_done">Task completed</string>
     <string name="automation_api_sample_reminder_name">Daily Reminder</string>
     <string name="automation_api_sample_reminder_body">Scheduled Termux reminder</string>
+
+    <!-- MCP Tab & Dashboard Card -->
+    <string name="tab_mcp">MCP</string>
+    <string name="dashboard_mcp_card_title">MCP Server</string>
+    <string name="dashboard_mcp_status_running">Running</string>
+    <string name="dashboard_mcp_status_starting">Starting…</string>
+    <string name="dashboard_mcp_status_stopped">Stopped</string>
+    <string name="dashboard_mcp_status_error">Error</string>
+    <string name="dashboard_mcp_summary_fmt">http://%1$s:%2$d • %3$d active apps (%4$d tools)</string>
+    <string name="dashboard_mcp_tunnel_connected_fmt">%1$s: %2$s</string>
+    <string name="dashboard_mcp_tunnel_starting_fmt">Tunnel (%1$s): connecting…</string>
+    <string name="dashboard_mcp_tunnel_error_fmt">Tunnel (%1$s): %2$s</string>
+    <string name="dashboard_mcp_tunnel_local_fmt">Local endpoint ready • Tunnel: %1$s</string>
+    <string name="dashboard_mcp_action_start">Start MCP</string>
+    <string name="dashboard_mcp_action_stop">Stop MCP</string>
+    <string name="dashboard_mcp_action_open_tab">Open MCP</string>
+    <string name="pref_mcp_entry_title">MCP</string>
+    <string name="pref_mcp_entry_summary">Server settings, tunnel provider, token security &amp; system access</string>
 
 </resources>
 

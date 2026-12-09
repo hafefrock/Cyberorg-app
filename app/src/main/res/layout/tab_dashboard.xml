@@ -4,7 +4,7 @@
     android:id="@+id/tab_dashboard_container"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/console_bg"
+    android:background="?attr/consoleBg"
     android:clipToPadding="false"
     android:fillViewport="true"
     android:paddingBottom="16dp">
@@ -21,10 +21,10 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="12dp"
-            app:cardBackgroundColor="@color/console_surface"
+            app:cardBackgroundColor="?attr/consoleSurface"
             app:cardCornerRadius="16dp"
             app:cardElevation="0dp"
-            app:strokeColor="@color/console_border"
+            app:strokeColor="?attr/consoleBorder"
             app:strokeWidth="1dp">
 
             <LinearLayout
@@ -56,7 +56,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="@string/application_name"
-                            android:textColor="@color/console_text_primary"
+                            android:textColor="?attr/consoleTextPrimary"
                             android:textSize="20sp"
                             android:textStyle="bold" />
 
@@ -66,7 +66,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"
                             android:text="@string/dashboard_header_subtitle"
-                            android:textColor="@color/console_text_secondary"
+                            android:textColor="?attr/consoleTextSecondary"
                             android:textSize="12sp" />
                     </LinearLayout>
 
@@ -78,7 +78,7 @@
                         android:paddingHorizontal="10dp"
                         android:paddingVertical="5dp"
                         android:text="@string/dashboard_service_connecting"
-                        android:textColor="@color/console_accent"
+                        android:textColor="?attr/consoleAccent"
                         android:textSize="11sp"
                         android:textStyle="bold" />
                 </LinearLayout>
@@ -97,14 +97,14 @@
                         android:paddingVertical="10dp"
                         android:text="@string/dashboard_open_workspace"
                         android:textAllCaps="false"
-                        android:textColor="@color/console_on_accent"
+                        android:textColor="?attr/consoleOnAccent"
                         android:textSize="14sp"
                         android:textStyle="bold"
-                        app:backgroundTint="@color/console_accent"
+                        app:backgroundTint="?attr/consoleAccent"
                         app:cornerRadius="12dp"
                         app:icon="@drawable/ic_nav_terminal"
                         app:iconGravity="textStart"
-                        app:iconTint="@color/console_on_accent" />
+                        app:iconTint="?attr/consoleOnAccent" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/dashboard_wakelock_button"
@@ -116,14 +116,14 @@
                         android:paddingVertical="8dp"
                         android:text="@string/dashboard_wakelock_off"
                         android:textAllCaps="false"
-                        android:textColor="@color/console_text_primary"
+                        android:textColor="?attr/consoleTextPrimary"
                         android:textSize="13sp"
                         app:cornerRadius="12dp"
                         app:icon="@drawable/ic_wakelock"
                         app:iconGravity="textStart"
                         app:iconSize="18dp"
-                        app:iconTint="@color/console_text_secondary"
-                        app:strokeColor="@color/console_border" />
+                        app:iconTint="?attr/consoleTextSecondary"
+                        app:strokeColor="?attr/consoleBorder" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/dashboard_float_button"
@@ -135,7 +135,7 @@
                         android:paddingVertical="8dp"
                         android:text="@string/dashboard_open_floating"
                         android:textAllCaps="false"
-                        android:textColor="@color/console_blue"
+                        android:textColor="?attr/consoleBlue"
                         android:textSize="13sp"
                         android:textStyle="bold"
                         android:visibility="gone"
@@ -143,8 +143,8 @@
                         app:icon="@drawable/ic_float_window"
                         app:iconGravity="textStart"
                         app:iconSize="18dp"
-                        app:iconTint="@color/console_blue"
-                        app:strokeColor="@color/console_blue" />
+                        app:iconTint="?attr/consoleBlue"
+                        app:strokeColor="?attr/consoleBlue" />
                 </LinearLayout>
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
@@ -162,10 +162,10 @@
                 android:layout_height="wrap_content"
                 android:layout_marginEnd="6dp"
                 android:layout_weight="1"
-                app:cardBackgroundColor="@color/console_surface"
+                app:cardBackgroundColor="?attr/consoleSurface"
                 app:cardCornerRadius="14dp"
                 app:cardElevation="0dp"
-                app:strokeColor="@color/console_border"
+                app:strokeColor="?attr/consoleBorder"
                 app:strokeWidth="1dp">
 
                 <LinearLayout
@@ -186,13 +186,13 @@
                             android:layout_marginEnd="6dp"
                             android:contentDescription="@null"
                             android:src="@drawable/ic_storage"
-                            app:tint="@color/console_blue" />
+                            app:tint="?attr/consoleBlue" />
 
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="@string/dashboard_metric_storage_label"
-                            android:textColor="@color/console_text_secondary"
+                            android:textColor="?attr/consoleTextSecondary"
                             android:textSize="12sp" />
                     </LinearLayout>
 
@@ -203,7 +203,7 @@
                         android:layout_marginTop="8dp"
                         android:fontFamily="monospace"
                         android:text="—"
-                        android:textColor="@color/console_text_primary"
+                        android:textColor="?attr/consoleTextPrimary"
                         android:textSize="16sp"
                         android:textStyle="bold" />
 
@@ -213,7 +213,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
                         android:text="@string/dashboard_storage_setup_needed"
-                        android:textColor="@color/console_text_secondary"
+                        android:textColor="?attr/consoleTextSecondary"
                         android:textSize="11sp" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
@@ -223,10 +223,10 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="6dp"
                 android:layout_weight="1"
-                app:cardBackgroundColor="@color/console_surface"
+                app:cardBackgroundColor="?attr/consoleSurface"
                 app:cardCornerRadius="14dp"
                 app:cardElevation="0dp"
-                app:strokeColor="@color/console_border"
+                app:strokeColor="?attr/consoleBorder"
                 app:strokeWidth="1dp">
 
                 <LinearLayout
@@ -247,13 +247,13 @@
                             android:layout_marginEnd="6dp"
                             android:contentDescription="@null"
                             android:src="@drawable/ic_nav_terminal"
-                            app:tint="@color/console_accent" />
+                            app:tint="?attr/consoleAccent" />
 
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="@string/dashboard_metric_sessions_label"
-                            android:textColor="@color/console_text_secondary"
+                            android:textColor="?attr/consoleTextSecondary"
                             android:textSize="12sp" />
                     </LinearLayout>
 
@@ -264,7 +264,7 @@
                         android:layout_marginTop="8dp"
                         android:fontFamily="monospace"
                         android:text="0"
-                        android:textColor="@color/console_text_primary"
+                        android:textColor="?attr/consoleTextPrimary"
                         android:textSize="16sp"
                         android:textStyle="bold" />
 
@@ -273,7 +273,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
-                        android:textColor="@color/console_text_secondary"
+                        android:textColor="?attr/consoleTextSecondary"
                         android:textSize="11sp" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
@@ -285,10 +285,10 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="12dp"
-            app:cardBackgroundColor="@color/console_surface"
+            app:cardBackgroundColor="?attr/consoleSurface"
             app:cardCornerRadius="16dp"
             app:cardElevation="0dp"
-            app:strokeColor="@color/console_border"
+            app:strokeColor="?attr/consoleBorder"
             app:strokeWidth="1dp">
 
             <LinearLayout
@@ -309,14 +309,14 @@
                         android:layout_marginEnd="10dp"
                         android:contentDescription="@null"
                         android:src="@drawable/ic_desktop"
-                        app:tint="@color/console_blue" />
+                        app:tint="?attr/consoleBlue" />
 
                     <TextView
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:text="@string/desktop_card_title"
-                        android:textColor="@color/console_text_primary"
+                        android:textColor="?attr/consoleTextPrimary"
                         android:textSize="15sp"
                         android:textStyle="bold" />
 
@@ -328,7 +328,7 @@
                         android:paddingHorizontal="10dp"
                         android:paddingVertical="4dp"
                         android:text="@string/desktop_status_not_installed"
-                        android:textColor="@color/console_text_secondary"
+                        android:textColor="?attr/consoleTextSecondary"
                         android:textSize="11sp"
                         android:textStyle="bold" />
                 </LinearLayout>
@@ -339,7 +339,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
                     android:fontFamily="monospace"
-                    android:textColor="@color/console_text_secondary"
+                    android:textColor="?attr/consoleTextSecondary"
                     android:textSize="12sp" />
 
                 <TextView
@@ -347,7 +347,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:textColor="@color/console_text_primary"
+                    android:textColor="?attr/consoleTextPrimary"
                     android:textSize="13sp"
                     android:textStyle="bold" />
 
@@ -366,15 +366,15 @@
                         android:paddingVertical="8dp"
                         android:text="@string/desktop_action_install"
                         android:textAllCaps="false"
-                        android:textColor="@color/console_on_accent"
+                        android:textColor="?attr/consoleOnAccent"
                         android:textSize="13sp"
                         android:textStyle="bold"
-                        app:backgroundTint="@color/console_blue"
+                        app:backgroundTint="?attr/consoleBlue"
                         app:cornerRadius="12dp"
                         app:icon="@drawable/ic_desktop"
                         app:iconGravity="textStart"
                         app:iconSize="18dp"
-                        app:iconTint="@color/console_on_accent" />
+                        app:iconTint="?attr/consoleOnAccent" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/dashboard_desktop_stop_button"
@@ -385,14 +385,14 @@
                         android:minHeight="48dp"
                         android:text="@string/desktop_action_stop"
                         android:textAllCaps="false"
-                        android:textColor="@color/console_error"
+                        android:textColor="?attr/consoleError"
                         android:textSize="13sp"
                         android:visibility="gone"
                         app:cornerRadius="12dp"
                         app:icon="@drawable/ic_stop"
                         app:iconSize="16dp"
-                        app:iconTint="@color/console_error"
-                        app:strokeColor="@color/console_error" />
+                        app:iconTint="?attr/consoleError"
+                        app:strokeColor="?attr/consoleError" />
                 </LinearLayout>
 
                 <com.google.android.material.button.MaterialButton
@@ -404,14 +404,132 @@
                     android:minHeight="44dp"
                     android:text="@string/desktop_action_scan_profile"
                     android:textAllCaps="false"
-                    android:textColor="@color/console_text_primary"
+                    android:textColor="?attr/consoleTextPrimary"
                     android:textSize="12sp"
                     app:cornerRadius="12dp"
                     app:icon="@drawable/ic_tune"
                     app:iconGravity="textStart"
                     app:iconSize="18dp"
-                    app:iconTint="@color/console_text_secondary"
-                    app:strokeColor="@color/console_border" />
+                    app:iconTint="?attr/consoleTextSecondary"
+                    app:strokeColor="?attr/consoleBorder" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- MCP Server Card -->
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/dashboard_mcp_card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="12dp"
+            app:cardBackgroundColor="?attr/consoleSurface"
+            app:cardCornerRadius="16dp"
+            app:cardElevation="0dp"
+            app:strokeColor="?attr/consoleBorder"
+            app:strokeWidth="1dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <ImageView
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:layout_marginEnd="10dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_nav_mcp"
+                        app:tint="?attr/consoleAccent" />
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/dashboard_mcp_card_title"
+                        android:textColor="?attr/consoleTextPrimary"
+                        android:textSize="15sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/dashboard_mcp_status_badge"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:background="@drawable/bg_status_pill"
+                        android:paddingHorizontal="10dp"
+                        android:paddingVertical="4dp"
+                        android:text="@string/dashboard_mcp_status_stopped"
+                        android:textColor="?attr/consoleTextSecondary"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/dashboard_mcp_summary"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:fontFamily="monospace"
+                    android:textColor="?attr/consoleTextSecondary"
+                    android:textSize="12sp" />
+
+                <TextView
+                    android:id="@+id/dashboard_mcp_tunnel_status"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:ellipsize="end"
+                    android:maxLines="2"
+                    android:textColor="?attr/consoleTextPrimary"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:orientation="horizontal">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/dashboard_mcp_toggle_button"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="8dp"
+                        android:layout_weight="1"
+                        android:minHeight="48dp"
+                        android:paddingVertical="8dp"
+                        android:text="@string/dashboard_mcp_action_start"
+                        android:textAllCaps="false"
+                        android:textColor="?attr/consoleOnAccent"
+                        android:textSize="13sp"
+                        android:textStyle="bold"
+                        app:backgroundTint="?attr/consoleAccent"
+                        app:cornerRadius="12dp"
+                        app:icon="@drawable/ic_nav_mcp"
+                        app:iconGravity="textStart"
+                        app:iconSize="18dp"
+                        app:iconTint="?attr/consoleOnAccent" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/dashboard_mcp_open_tab_button"
+                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:minHeight="48dp"
+                        android:paddingHorizontal="16dp"
+                        android:text="@string/dashboard_mcp_action_open_tab"
+                        android:textAllCaps="false"
+                        android:textColor="?attr/consoleTextPrimary"
+                        android:textSize="13sp"
+                        android:textStyle="bold"
+                        app:cornerRadius="12dp"
+                        app:strokeColor="?attr/consoleBorder" />
+                </LinearLayout>
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
@@ -420,10 +538,10 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="12dp"
-            app:cardBackgroundColor="@color/console_surface"
+            app:cardBackgroundColor="?attr/consoleSurface"
             app:cardCornerRadius="16dp"
             app:cardElevation="0dp"
-            app:strokeColor="@color/console_border"
+            app:strokeColor="?attr/consoleBorder"
             app:strokeWidth="1dp">
 
             <LinearLayout
@@ -437,7 +555,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginBottom="8dp"
                     android:text="@string/dashboard_sessions_title"
-                    android:textColor="@color/console_text_primary"
+                    android:textColor="?attr/consoleTextPrimary"
                     android:textSize="15sp"
                     android:textStyle="bold" />
 
@@ -457,15 +575,15 @@
                         android:minHeight="48dp"
                         android:text="@string/action_new_session"
                         android:textAllCaps="false"
-                        android:textColor="@color/console_accent"
+                        android:textColor="?attr/consoleAccent"
                         android:textSize="13sp"
                         android:textStyle="bold"
                         app:cornerRadius="10dp"
                         app:icon="@drawable/ic_add"
                         app:iconGravity="textStart"
                         app:iconSize="18dp"
-                        app:iconTint="@color/console_accent"
-                        app:strokeColor="@color/console_border" />
+                        app:iconTint="?attr/consoleAccent"
+                        app:strokeColor="?attr/consoleBorder" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/dashboard_failsafe_session_button"
@@ -475,10 +593,10 @@
                         android:minHeight="48dp"
                         android:text="@string/action_new_session_failsafe"
                         android:textAllCaps="false"
-                        android:textColor="@color/console_text_secondary"
+                        android:textColor="?attr/consoleTextSecondary"
                         android:textSize="13sp"
                         app:cornerRadius="10dp"
-                        app:strokeColor="@color/console_border" />
+                        app:strokeColor="?attr/consoleBorder" />
                 </LinearLayout>
 
                 <TextView
@@ -487,7 +605,7 @@
                     android:layout_height="wrap_content"
                     android:paddingVertical="8dp"
                     android:text="@string/dashboard_sessions_empty"
-                    android:textColor="@color/console_text_secondary"
+                    android:textColor="?attr/consoleTextSecondary"
                     android:textSize="13sp"
                     android:visibility="gone" />
 
@@ -504,10 +622,10 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="12dp"
-            app:cardBackgroundColor="@color/console_surface"
+            app:cardBackgroundColor="?attr/consoleSurface"
             app:cardCornerRadius="16dp"
             app:cardElevation="0dp"
-            app:strokeColor="@color/console_border"
+            app:strokeColor="?attr/consoleBorder"
             app:strokeWidth="1dp">
 
             <LinearLayout
@@ -528,7 +646,7 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:text="@string/dashboard_quick_actions_title"
-                        android:textColor="@color/console_text_primary"
+                        android:textColor="?attr/consoleTextPrimary"
                         android:textSize="15sp"
                         android:textStyle="bold" />
 
@@ -540,7 +658,7 @@
                         android:minHeight="40dp"
                         android:text="@string/dashboard_add_custom_command"
                         android:textAllCaps="false"
-                        android:textColor="@color/console_blue"
+                        android:textColor="?attr/consoleBlue"
                         android:textSize="12sp"
                         android:textStyle="bold" />
                 </LinearLayout>
@@ -559,10 +677,10 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="12dp"
-            app:cardBackgroundColor="@color/console_surface"
+            app:cardBackgroundColor="?attr/consoleSurface"
             app:cardCornerRadius="16dp"
             app:cardElevation="0dp"
-            app:strokeColor="@color/console_border"
+            app:strokeColor="?attr/consoleBorder"
             app:strokeWidth="1dp">
 
             <LinearLayout
@@ -583,14 +701,14 @@
                         android:layout_marginEnd="8dp"
                         android:contentDescription="@null"
                         android:src="@drawable/ic_code_script"
-                        app:tint="@color/console_accent" />
+                        app:tint="?attr/consoleAccent" />
 
                     <TextView
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:text="@string/widget_card_title"
-                        android:textColor="@color/console_text_primary"
+                        android:textColor="?attr/consoleTextPrimary"
                         android:textSize="15sp"
                         android:textStyle="bold" />
 
@@ -601,7 +719,7 @@
                         android:background="@drawable/bg_status_pill"
                         android:paddingHorizontal="9dp"
                         android:paddingVertical="3dp"
-                        android:textColor="@color/console_text_secondary"
+                        android:textColor="?attr/consoleTextSecondary"
                         android:textSize="11sp"
                         android:textStyle="bold" />
                 </LinearLayout>
@@ -611,7 +729,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
                     android:text="@string/widget_card_subtitle"
-                    android:textColor="@color/console_text_secondary"
+                    android:textColor="?attr/consoleTextSecondary"
                     android:textSize="12sp" />
 
                 <LinearLayout
@@ -631,14 +749,14 @@
                         android:minHeight="44dp"
                         android:text="@string/widget_create_script_button"
                         android:textAllCaps="false"
-                        android:textColor="@color/console_accent"
+                        android:textColor="?attr/consoleAccent"
                         android:textSize="12sp"
                         android:textStyle="bold"
                         app:cornerRadius="10dp"
                         app:icon="@drawable/ic_add"
                         app:iconSize="16dp"
-                        app:iconTint="@color/console_accent"
-                        app:strokeColor="@color/console_border" />
+                        app:iconTint="?attr/consoleAccent"
+                        app:strokeColor="?attr/consoleBorder" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/dashboard_widget_pin_list_button"
@@ -648,14 +766,14 @@
                         android:minHeight="44dp"
                         android:text="@string/widget_add_homescreen_button"
                         android:textAllCaps="false"
-                        android:textColor="@color/console_blue"
+                        android:textColor="?attr/consoleBlue"
                         android:textSize="12sp"
                         android:textStyle="bold"
                         app:cornerRadius="10dp"
                         app:icon="@drawable/ic_pin"
                         app:iconSize="16dp"
-                        app:iconTint="@color/console_blue"
-                        app:strokeColor="@color/console_border" />
+                        app:iconTint="?attr/consoleBlue"
+                        app:strokeColor="?attr/consoleBorder" />
                 </LinearLayout>
 
                 <TextView
@@ -664,7 +782,7 @@
                     android:layout_height="wrap_content"
                     android:paddingVertical="6dp"
                     android:text="@string/widget_scripts_empty_msg"
-                    android:textColor="@color/console_text_secondary"
+                    android:textColor="?attr/consoleTextSecondary"
                     android:textSize="12sp"
                     android:visibility="gone" />
 
@@ -680,10 +798,10 @@
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            app:cardBackgroundColor="@color/console_surface"
+            app:cardBackgroundColor="?attr/consoleSurface"
             app:cardCornerRadius="16dp"
             app:cardElevation="0dp"
-            app:strokeColor="@color/console_border"
+            app:strokeColor="?attr/consoleBorder"
             app:strokeWidth="1dp">
 
             <LinearLayout
@@ -697,7 +815,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginBottom="10dp"
                     android:text="@string/dashboard_resources_title"
-                    android:textColor="@color/console_text_primary"
+                    android:textColor="?attr/consoleTextPrimary"
                     android:textSize="15sp"
                     android:textStyle="bold" />
 
@@ -716,13 +834,13 @@
                         android:minHeight="48dp"
                         android:text="@string/dashboard_open_help"
                         android:textAllCaps="false"
-                        android:textColor="@color/console_text_primary"
+                        android:textColor="?attr/consoleTextPrimary"
                         android:textSize="12sp"
                         app:cornerRadius="12dp"
                         app:icon="@drawable/ic_help"
                         app:iconSize="18dp"
-                        app:iconTint="@color/console_text_secondary"
-                        app:strokeColor="@color/console_border" />
+                        app:iconTint="?attr/consoleTextSecondary"
+                        app:strokeColor="?attr/consoleBorder" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/dashboard_diagnostics_button"
@@ -734,13 +852,13 @@
                         android:minHeight="48dp"
                         android:text="@string/dashboard_open_diagnostics"
                         android:textAllCaps="false"
-                        android:textColor="@color/console_text_primary"
+                        android:textColor="?attr/consoleTextPrimary"
                         android:textSize="12sp"
                         app:cornerRadius="12dp"
                         app:icon="@drawable/ic_bug_report"
                         app:iconSize="18dp"
-                        app:iconTint="@color/console_text_secondary"
-                        app:strokeColor="@color/console_border" />
+                        app:iconTint="?attr/consoleTextSecondary"
+                        app:strokeColor="?attr/consoleBorder" />
                 </LinearLayout>
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>

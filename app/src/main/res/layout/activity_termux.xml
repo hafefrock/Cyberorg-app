@@ -21,6 +21,7 @@
             android:id="@+id/tab_workspace_container"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
+            android:background="@color/black"
             android:orientation="vertical"
             android:visibility="gone">
 
@@ -28,7 +29,7 @@
                 android:id="@+id/workspace_top_bar"
                 android:layout_width="match_parent"
                 android:layout_height="48dp"
-                android:background="@color/console_workspace_bar_bg"
+                android:background="?attr/consoleWorkspaceBarBg"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
                 android:paddingHorizontal="4dp">
@@ -40,7 +41,7 @@
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:contentDescription="@string/workspace_menu_desc"
                     android:src="@drawable/ic_menu"
-                    app:tint="@color/console_workspace_bar_text" />
+                    app:tint="?attr/consoleWorkspaceBarText" />
 
                 <TextView
                     android:id="@+id/workspace_session_title"
@@ -52,7 +53,7 @@
                     android:maxLines="1"
                     android:paddingHorizontal="6dp"
                     android:text="@string/workspace_no_session"
-                    android:textColor="@color/console_workspace_bar_text"
+                    android:textColor="?attr/consoleWorkspaceBarText"
                     android:textSize="13sp"
                     android:textStyle="bold" />
 
@@ -64,7 +65,7 @@
                     android:contentDescription="@string/workspace_float_desc"
                     android:src="@drawable/ic_float_window"
                     android:visibility="gone"
-                    app:tint="@color/console_workspace_bar_text" />
+                    app:tint="?attr/consoleWorkspaceBarText" />
 
                 <ImageButton
                     android:id="@+id/workspace_keyboard_button"
@@ -73,7 +74,7 @@
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:contentDescription="@string/workspace_keyboard_desc"
                     android:src="@drawable/ic_keyboard"
-                    app:tint="@color/console_workspace_bar_text" />
+                    app:tint="?attr/consoleWorkspaceBarText" />
 
                 <ImageButton
                     android:id="@+id/workspace_new_session_button"
@@ -82,7 +83,7 @@
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:contentDescription="@string/workspace_new_session_desc"
                     android:src="@drawable/ic_add"
-                    app:tint="@color/console_workspace_bar_text" />
+                    app:tint="?attr/consoleWorkspaceBarText" />
 
                 <ImageButton
                     android:id="@+id/workspace_more_button"
@@ -91,7 +92,7 @@
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:contentDescription="@string/workspace_more_desc"
                     android:src="@drawable/ic_more_vert"
-                    app:tint="@color/console_workspace_bar_text" />
+                    app:tint="?attr/consoleWorkspaceBarText" />
             </LinearLayout>
 
             <RelativeLayout
@@ -192,22 +193,30 @@
             </RelativeLayout>
         </LinearLayout>
 
-        <!-- Tab 2: Settings -->
+        <!-- Tab 2: MCP -->
+        <FrameLayout
+            android:id="@+id/tab_mcp_container"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clickable="true"
+            android:focusable="true"
+            android:visibility="gone" />
+
+        <!-- Tab 3: Settings -->
         <LinearLayout
             android:id="@+id/tab_settings_container"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:background="@color/console_bg"
+            android:background="?attr/consoleBg"
             android:clickable="true"
             android:focusable="true"
             android:orientation="vertical"
-            android:theme="@style/Theme.TermuxApp.DayNight.NoActionBar"
             android:visibility="gone">
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="56dp"
-                android:background="@color/console_surface"
+                android:background="?attr/consoleSurface"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
                 android:paddingHorizontal="12dp">
@@ -220,7 +229,7 @@
                     android:contentDescription="@string/settings_back_desc"
                     android:src="@drawable/ic_arrow_back"
                     android:visibility="gone"
-                    app:tint="@color/console_text_primary" />
+                    app:tint="?attr/consoleTextPrimary" />
 
                 <TextView
                     android:id="@+id/settings_tab_title"
@@ -229,7 +238,7 @@
                     android:layout_weight="1"
                     android:paddingHorizontal="8dp"
                     android:text="@string/tab_settings"
-                    android:textColor="@color/console_text_primary"
+                    android:textColor="?attr/consoleTextPrimary"
                     android:textSize="18sp"
                     android:textStyle="bold" />
             </LinearLayout>
@@ -237,7 +246,7 @@
             <View
                 android:layout_width="match_parent"
                 android:layout_height="1dp"
-                android:background="@color/console_border" />
+                android:background="?attr/consoleBorder" />
 
             <FrameLayout
                 android:id="@+id/settings_container"
@@ -252,16 +261,16 @@
         android:id="@+id/bottom_navigation_divider"
         android:layout_width="match_parent"
         android:layout_height="1dp"
-        android:background="@color/console_border" />
+        android:background="?attr/consoleBorder" />
 
     <com.google.android.material.bottomnavigation.BottomNavigationView
         android:id="@+id/bottom_navigation"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@color/console_nav_bg"
+        android:background="?attr/consoleNavBg"
         app:elevation="0dp"
         app:itemIconTint="@color/bottom_nav_color_state"
-        app:itemRippleColor="@color/console_accent_soft"
+        app:itemRippleColor="?attr/consoleAccentSoft"
         app:itemTextColor="@color/bottom_nav_color_state"
         app:labelVisibilityMode="labeled"
         app:menu="@menu/bottom_nav_menu" />

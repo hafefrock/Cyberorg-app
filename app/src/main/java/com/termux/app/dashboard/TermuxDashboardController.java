@@ -32,6 +32,7 @@ import com.termux.app.desktop.DesktopProfile;
 import com.termux.app.desktop.DeviceHardwareScanner;
 import com.termux.app.desktop.TermuxDesktopManager;
 import com.termux.app.models.UserAction;
+import com.termux.app.theme.TermuxAppThemeUtils;
 import com.termux.app.widget.WidgetDialogs;
 import com.termux.app.widget.WidgetScript;
 import com.termux.app.widget.WidgetScriptRepository;
@@ -57,6 +58,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+
+import io.github.hafefrock.mcpbase.McpBaseRuntime;
+import io.github.hafefrock.mcpbase.McpDashboardSnapshot;
+import io.github.hafefrock.mcpbase.server.ServerStatus;
+import io.github.hafefrock.mcpbase.tunnel.TunnelState;
 
 /**
  * Controller for the Dashboard tab inside {@link TermuxActivity}.
@@ -102,6 +108,12 @@ public class TermuxDashboardController {
     private boolean mDesktopStarting = false;
     private boolean mAutoScanTriggeredThisSession = false;
 
+    private TextView mMcpStatusBadge;
+    private TextView mMcpSummary;
+    private TextView mMcpTunnelStatus;
+    private MaterialButton mMcpToggleButton;
+    private MaterialButton mMcpOpenTabButton;
+
     private TextView mSessionsEmptyText;
     private LinearLayout mSessionsListContainer;
     private LinearLayout mQuickCommandsContainer;
@@ -130,6 +142,12 @@ public class TermuxDashboardController {
         mDesktopPrimaryButton = mActivity.findViewById(R.id.dashboard_desktop_primary_button);
         mDesktopStopButton = mActivity.findViewById(R.id.dashboard_desktop_stop_button);
         mDesktopScanButton = mActivity.findViewById(R.id.dashboard_desktop_scan_button);
+
+        mMcpStatusBadge = mActivity.findViewById(R.id.dashboard_mcp_status_badge);
+        mMcpSummary = mActivity.findViewById(R.id.dashboard_mcp_summary);
+        mMcpTunnelStatus = mActivity.findViewById(R.id.dashboard_mcp_tunnel_status);
+        mMcpToggleButton = mActivity.findViewById(R.id.dashboard_mcp_toggle_button);
+        mMcpOpenTabButton = mActivity.findViewById(R.id.dashboard_mcp_open_tab_button);
 
         mSessionsEmptyText = mActivity.findViewById(R.id.dashboard_sessions_empty_text);
         mSessionsListContainer = mActivity.findViewById(R.id.dashboard_sessions_list_container);
@@ -166,6 +184,14 @@ public class TermuxDashboardController {
         if (mDesktopScanButton != null) {
             mDesktopScanButton.setOnClickListener(v -> handleDesktopScanClick());
         }
+
+        if (mMcpToggleButton != null) {
+            mMcpToggleButton.setOnClickListener(v -> McpBaseRuntime.toggleServer(mActivity));
+        }
+        if (mMcpOpenTabButton != null) {
+            mMcpOpenTabButton.setOnClickListener(v -> mActivity.switchToMcpTab());
+        }
+        McpBaseRuntime.observeDashboardState(mActivity, mActivity, this::applyMcpUiState);
 
         View newSessionBtn = mActivity.findViewById(R.id.dashboard_new_session_button);
         if (newSessionBtn != null) {
@@ -225,10 +251,10 @@ public class TermuxDashboardController {
 
         if (serviceConnected) {
             mServiceBadge.setText(R.string.dashboard_service_active);
-            mServiceBadge.setTextColor(ContextCompat.getColor(mActivity, R.color.console_accent));
+            mServiceBadge.setTextColor(TermuxAppThemeUtils.getThemeColor(mActivity, R.attr.consoleAccent, R.color.console_accent));
         } else {
             mServiceBadge.setText(R.string.dashboard_service_connecting);
-            mServiceBadge.setTextColor(ContextCompat.getColor(mActivity, R.color.console_warning));
+            mServiceBadge.setTextColor(TermuxAppThemeUtils.getThemeColor(mActivity, R.attr.consoleWarning, R.color.console_warning));
         }
 
         updateWakeLockButton(service != null && service.isWakeLockHeld());
@@ -238,10 +264,75 @@ public class TermuxDashboardController {
         }
         updateStorageMetrics();
         refreshDesktopCard();
+        applyMcpUiState(McpBaseRuntime.getDashboardSnapshot(mActivity));
         updateSessionsSection(service);
         updateQuickCommandsSection();
         updateWidgetScriptsSection();
         runInitialHardwareScanIfNeeded();
+    }
+
+    private void applyMcpUiState(@NonNull McpDashboardSnapshot snapshot) {
+        if (mMcpStatusBadge == null || mActivity.isFinishing()) return;
+
+        ServerStatus status = snapshot.getStatus();
+        int accentColor = TermuxAppThemeUtils.getThemeColor(mActivity, R.attr.consoleAccent, R.color.console_accent);
+        int warningColor = TermuxAppThemeUtils.getThemeColor(mActivity, R.attr.consoleWarning, R.color.console_warning);
+        int errorColor = TermuxAppThemeUtils.getThemeColor(mActivity, R.attr.consoleError, R.color.console_error);
+        int secondaryColor = TermuxAppThemeUtils.getThemeColor(mActivity, R.attr.consoleTextSecondary, R.color.console_text_secondary);
+        int onAccentColor = TermuxAppThemeUtils.getThemeColor(mActivity, R.attr.consoleOnAccent, R.color.console_on_accent);
+
+        if (status == ServerStatus.RUNNING) {
+            mMcpStatusBadge.setText(R.string.dashboard_mcp_status_running);
+            mMcpStatusBadge.setTextColor(accentColor);
+        } else if (status == ServerStatus.STARTING) {
+            mMcpStatusBadge.setText(R.string.dashboard_mcp_status_starting);
+            mMcpStatusBadge.setTextColor(warningColor);
+        } else if (status == ServerStatus.ERROR) {
+            mMcpStatusBadge.setText(R.string.dashboard_mcp_status_error);
+            mMcpStatusBadge.setTextColor(errorColor);
+        } else {
+            mMcpStatusBadge.setText(R.string.dashboard_mcp_status_stopped);
+            mMcpStatusBadge.setTextColor(secondaryColor);
+        }
+
+        if (mMcpSummary != null) {
+            mMcpSummary.setText(mActivity.getString(
+                R.string.dashboard_mcp_summary_fmt,
+                snapshot.getHost(),
+                snapshot.getPort(),
+                snapshot.getActiveAppsCount(),
+                snapshot.getActiveToolsCount()
+            ));
+        }
+
+        if (mMcpTunnelStatus != null) {
+            TunnelState tunnel = snapshot.getTunnelState();
+            String tunnelName = snapshot.getTunnelDisplayName();
+            if (tunnel instanceof TunnelState.Running) {
+                String url = ((TunnelState.Running) tunnel).getPublicUrl();
+                mMcpTunnelStatus.setText(mActivity.getString(R.string.dashboard_mcp_tunnel_connected_fmt, tunnelName, url));
+                mMcpTunnelStatus.setTextColor(accentColor);
+            } else if (tunnel instanceof TunnelState.Starting) {
+                mMcpTunnelStatus.setText(mActivity.getString(R.string.dashboard_mcp_tunnel_starting_fmt, tunnelName));
+                mMcpTunnelStatus.setTextColor(warningColor);
+            } else if (tunnel instanceof TunnelState.Error) {
+                String msg = ((TunnelState.Error) tunnel).getMessage();
+                mMcpTunnelStatus.setText(mActivity.getString(R.string.dashboard_mcp_tunnel_error_fmt, tunnelName, msg));
+                mMcpTunnelStatus.setTextColor(errorColor);
+            } else {
+                mMcpTunnelStatus.setText(mActivity.getString(R.string.dashboard_mcp_tunnel_local_fmt, tunnelName));
+                mMcpTunnelStatus.setTextColor(secondaryColor);
+            }
+        }
+
+        if (mMcpToggleButton != null) {
+            boolean isActive = status == ServerStatus.RUNNING || status == ServerStatus.STARTING;
+            mMcpToggleButton.setText(isActive ? R.string.dashboard_mcp_action_stop : R.string.dashboard_mcp_action_start);
+            int btnBg = isActive ? errorColor : accentColor;
+            mMcpToggleButton.setBackgroundTintList(ColorStateList.valueOf(btnBg));
+            mMcpToggleButton.setTextColor(onAccentColor);
+            mMcpToggleButton.setIconTint(ColorStateList.valueOf(onAccentColor));
+        }
     }
 
     public void runInitialHardwareScanIfNeeded() {
@@ -317,7 +408,7 @@ public class TermuxDashboardController {
 
         if (mDesktopStarting) {
             mDesktopStatusBadge.setText(R.string.desktop_status_starting);
-            mDesktopStatusBadge.setTextColor(ContextCompat.getColor(mActivity, R.color.console_warning));
+            mDesktopStatusBadge.setTextColor(TermuxAppThemeUtils.getThemeColor(mActivity, R.attr.consoleWarning, R.color.console_warning));
             mDesktopPrimaryButton.setEnabled(false);
             mDesktopPrimaryButton.setText(R.string.desktop_status_starting);
             mDesktopStopButton.setVisibility(View.GONE);
@@ -328,27 +419,27 @@ public class TermuxDashboardController {
 
         if (!installed) {
             mDesktopStatusBadge.setText(R.string.desktop_status_not_installed);
-            mDesktopStatusBadge.setTextColor(ContextCompat.getColor(mActivity, R.color.console_text_secondary));
+            mDesktopStatusBadge.setTextColor(TermuxAppThemeUtils.getThemeColor(mActivity, R.attr.consoleTextSecondary, R.color.console_text_secondary));
             mDesktopPrimaryButton.setText(mActivity.getString(
                 R.string.desktop_action_install_fmt,
                 DesktopDialogs.getProfileDisplayName(mActivity, profile)
             ));
             mDesktopPrimaryButton.setBackgroundTintList(ColorStateList.valueOf(
-                ContextCompat.getColor(mActivity, R.color.console_blue)));
+                TermuxAppThemeUtils.getThemeColor(mActivity, R.attr.consoleBlue, R.color.console_blue)));
             mDesktopStopButton.setVisibility(View.GONE);
         } else if (status.running) {
             mDesktopStatusBadge.setText(R.string.desktop_status_running);
-            mDesktopStatusBadge.setTextColor(ContextCompat.getColor(mActivity, R.color.console_accent));
+            mDesktopStatusBadge.setTextColor(TermuxAppThemeUtils.getThemeColor(mActivity, R.attr.consoleAccent, R.color.console_accent));
             mDesktopPrimaryButton.setText(R.string.desktop_action_open);
             mDesktopPrimaryButton.setBackgroundTintList(ColorStateList.valueOf(
-                ContextCompat.getColor(mActivity, R.color.console_accent)));
+                TermuxAppThemeUtils.getThemeColor(mActivity, R.attr.consoleAccent, R.color.console_accent)));
             mDesktopStopButton.setVisibility(View.VISIBLE);
         } else {
             mDesktopStatusBadge.setText(R.string.desktop_status_ready);
-            mDesktopStatusBadge.setTextColor(ContextCompat.getColor(mActivity, R.color.console_blue));
+            mDesktopStatusBadge.setTextColor(TermuxAppThemeUtils.getThemeColor(mActivity, R.attr.consoleBlue, R.color.console_blue));
             mDesktopPrimaryButton.setText(R.string.desktop_action_start_open);
             mDesktopPrimaryButton.setBackgroundTintList(ColorStateList.valueOf(
-                ContextCompat.getColor(mActivity, R.color.console_blue)));
+                TermuxAppThemeUtils.getThemeColor(mActivity, R.attr.consoleBlue, R.color.console_blue)));
             mDesktopStopButton.setVisibility(View.GONE);
         }
     }
@@ -429,10 +520,12 @@ public class TermuxDashboardController {
     private void updateWakeLockButton(boolean held) {
         if (mWakeLockButton == null) return;
         mWakeLockButton.setText(held ? R.string.dashboard_wakelock_on : R.string.dashboard_wakelock_off);
-        int tintColor = ContextCompat.getColor(mActivity,
+        int tintColor = TermuxAppThemeUtils.getThemeColor(mActivity,
+            held ? R.attr.consoleAccent : R.attr.consoleTextSecondary,
             held ? R.color.console_accent : R.color.console_text_secondary);
         mWakeLockButton.setIconTint(ColorStateList.valueOf(tintColor));
-        mWakeLockButton.setStrokeColor(ColorStateList.valueOf(ContextCompat.getColor(mActivity,
+        mWakeLockButton.setStrokeColor(ColorStateList.valueOf(TermuxAppThemeUtils.getThemeColor(mActivity,
+            held ? R.attr.consoleAccent : R.attr.consoleBorder,
             held ? R.color.console_accent : R.color.console_border)));
     }
 
@@ -466,10 +559,10 @@ public class TermuxDashboardController {
         File storageSymlinkDir = new File(TermuxConstants.TERMUX_HOME_DIR_PATH, "storage");
         if (storageSymlinkDir.exists()) {
             mStorageStatus.setText(R.string.dashboard_storage_ready);
-            mStorageStatus.setTextColor(ContextCompat.getColor(mActivity, R.color.console_accent));
+            mStorageStatus.setTextColor(TermuxAppThemeUtils.getThemeColor(mActivity, R.attr.consoleAccent, R.color.console_accent));
         } else {
             mStorageStatus.setText(R.string.dashboard_storage_setup_needed);
-            mStorageStatus.setTextColor(ContextCompat.getColor(mActivity, R.color.console_text_secondary));
+            mStorageStatus.setTextColor(TermuxAppThemeUtils.getThemeColor(mActivity, R.attr.consoleTextSecondary, R.color.console_text_secondary));
         }
     }
 
@@ -525,14 +618,16 @@ public class TermuxDashboardController {
 
             if (running) {
                 badgeView.setText(R.string.dashboard_session_running);
-                badgeView.setTextColor(ContextCompat.getColor(mActivity, R.color.console_accent));
+                badgeView.setTextColor(TermuxAppThemeUtils.getThemeColor(mActivity, R.attr.consoleAccent, R.color.console_accent));
                 dotView.setBackgroundTintList(ColorStateList.valueOf(
-                    ContextCompat.getColor(mActivity, isCurrent ? R.color.console_accent : R.color.console_blue)));
+                    TermuxAppThemeUtils.getThemeColor(mActivity,
+                        isCurrent ? R.attr.consoleAccent : R.attr.consoleBlue,
+                        isCurrent ? R.color.console_accent : R.color.console_blue)));
             } else {
                 badgeView.setText(mActivity.getString(R.string.dashboard_session_exited, terminalSession.getExitStatus()));
-                badgeView.setTextColor(ContextCompat.getColor(mActivity, R.color.console_error));
+                badgeView.setTextColor(TermuxAppThemeUtils.getThemeColor(mActivity, R.attr.consoleError, R.color.console_error));
                 dotView.setBackgroundTintList(ColorStateList.valueOf(
-                    ContextCompat.getColor(mActivity, R.color.console_error)));
+                    TermuxAppThemeUtils.getThemeColor(mActivity, R.attr.consoleError, R.color.console_error)));
             }
 
             itemView.setOnClickListener(v -> {
@@ -637,7 +732,8 @@ public class TermuxDashboardController {
                     modeView.setText(script.isBackgroundTask
                         ? R.string.widget_badge_background
                         : R.string.widget_badge_foreground);
-                    modeView.setTextColor(ContextCompat.getColor(mActivity,
+                    modeView.setTextColor(TermuxAppThemeUtils.getThemeColor(mActivity,
+                        script.isBackgroundTask ? R.attr.consoleBlue : R.attr.consoleAccent,
                         script.isBackgroundTask ? R.color.console_blue : R.color.console_accent));
 
                     row.setOnClickListener(v -> WidgetScriptRepository.launchScript(mActivity, script, null));
@@ -784,7 +880,7 @@ public class TermuxDashboardController {
 
     private void openSystemDiagnosticsReport() {
         new Thread(() -> {
-            String title = "About";
+            String title = mActivity.getString(R.string.about_preference_title);
             StringBuilder aboutString = new StringBuilder();
             aboutString.append(TermuxUtils.getAppInfoMarkdownString(mActivity, TermuxUtils.AppInfoMode.TERMUX_AND_PLUGIN_PACKAGES));
             aboutString.append("\n\n").append(AndroidUtils.getDeviceInfoMarkdownString(mActivity, true));

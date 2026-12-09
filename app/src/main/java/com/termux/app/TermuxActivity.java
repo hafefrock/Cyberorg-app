@@ -22,6 +22,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.ListView;
 import android.widget.RelativeLayout;
@@ -43,6 +44,7 @@ import com.termux.app.widget.WidgetScript;
 import com.termux.app.widget.WidgetScriptRepository;
 import com.termux.app.terminal.io.TerminalToolbarViewPager;
 import com.termux.app.terminal.io.TermuxTerminalExtraKeys;
+import com.termux.app.theme.TermuxAppThemeUtils;
 import com.termux.shared.activities.ReportActivity;
 import com.termux.shared.activity.ActivityUtils;
 import com.termux.shared.activity.media.AppCompatActivityUtils;
@@ -52,6 +54,7 @@ import com.termux.shared.data.IntentUtils;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.termux.TermuxConstants;
 import com.termux.shared.termux.TermuxConstants.TERMUX_APP.TERMUX_ACTIVITY;
+import com.termux.shared.termux.TermuxLocaleUtils;
 import com.termux.shared.termux.TermuxUtils;
 import com.termux.shared.termux.crash.TermuxCrashUtils;
 import com.termux.shared.termux.extrakeys.ExtraKeysView;
@@ -81,6 +84,8 @@ import androidx.preference.PreferenceFragmentCompat;
 import androidx.viewpager.widget.ViewPager;
 
 import java.util.Arrays;
+
+import io.github.hafefrock.mcpbase.McpBaseRuntime;
 
 /**
  * A terminal emulator activity.
@@ -209,11 +214,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private static final String ARG_CURRENT_TAB = "current_tab";
 
     public static final String EXTRA_OPEN_WORKSPACE_TAB = "com.termux.app.OPEN_WORKSPACE_TAB";
+    public static final String EXTRA_OPEN_MCP_TAB = "com.termux.app.OPEN_MCP_TAB";
     public static final String EXTRA_WIDGET_SCRIPT_PATH = "com.termux.app.WIDGET_SCRIPT_PATH";
 
     public static final int TAB_DASHBOARD = 0;
     public static final int TAB_WORKSPACE = 1;
     public static final int TAB_SETTINGS = 2;
+    public static final int TAB_MCP = 3;
 
     private int mCurrentTab = TAB_DASHBOARD;
     private boolean mIsSoftKeyboardVisible = false;
@@ -221,6 +228,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     private View mDashboardView;
     private View mWorkspaceContainer;
+    private FrameLayout mMcpContainer;
+    private boolean mMcpViewMounted = false;
     private View mSettingsContainer;
     private View mWorkspaceTopBar;
     private View mWorkspaceFloatButton;
@@ -230,8 +239,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private ImageButton mSettingsTabBackButton;
     private TextView mSettingsTabTitle;
     private TermuxDashboardController mDashboardController;
+    private String mAppliedAppTheme;
 
     private static final String LOG_TAG = "TermuxActivity";
+
+    @Override
+    protected void attachBaseContext(Context newBase) {
+        super.attachBaseContext(TermuxLocaleUtils.wrapContext(newBase));
+    }
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -345,6 +360,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Override
     public void onResume() {
         super.onResume();
+
+        if (!TextUtils.equals(mAppliedAppTheme, TermuxAppThemeUtils.getSavedAppTheme(this))) {
+            recreate();
+            return;
+        }
 
         Logger.logVerbose(LOG_TAG, "onResume");
 
@@ -532,6 +552,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
 
     private void setActivityTheme() {
+        mAppliedAppTheme = TermuxAppThemeUtils.getSavedAppTheme(this);
+        TermuxAppThemeUtils.applyTermuxActivityTheme(this);
+
         // Update NightMode.APP_NIGHT_MODE
         TermuxThemeUtils.setAppNightMode(mProperties.getNightMode());
 
@@ -678,6 +701,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void setupThreeTabUi(Bundle savedInstanceState) {
         mDashboardView = findViewById(R.id.tab_dashboard_container);
         mWorkspaceContainer = findViewById(R.id.tab_workspace_container);
+        mMcpContainer = findViewById(R.id.tab_mcp_container);
         mSettingsContainer = findViewById(R.id.tab_settings_container);
         mWorkspaceTopBar = findViewById(R.id.workspace_top_bar);
         mWorkspaceFloatButton = findViewById(R.id.workspace_float_button);
@@ -702,6 +726,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             } else if (itemId == R.id.nav_workspace) {
                 switchTab(TAB_WORKSPACE, false);
                 return true;
+            } else if (itemId == R.id.nav_mcp) {
+                switchTab(TAB_MCP, false);
+                return true;
             } else if (itemId == R.id.nav_settings) {
                 switchTab(TAB_SETTINGS, false);
                 return true;
@@ -716,7 +743,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             Intent launchIntent = getIntent();
             boolean launchedFromShortcut = launchIntent != null && Intent.ACTION_RUN.equals(launchIntent.getAction());
             boolean openWorkspaceExtra = launchIntent != null && launchIntent.getBooleanExtra(EXTRA_OPEN_WORKSPACE_TAB, false);
-            if (launchedFromShortcut || openWorkspaceExtra || TERMUX_APP.VALUE_START_SCREEN_WORKSPACE.equals(mPreferences.getStartScreen())) {
+            boolean openMcpExtra = launchIntent != null && launchIntent.getBooleanExtra(EXTRA_OPEN_MCP_TAB, false);
+            if (openMcpExtra) {
+                initialTab = TAB_MCP;
+            } else if (launchedFromShortcut || openWorkspaceExtra || TERMUX_APP.VALUE_START_SCREEN_WORKSPACE.equals(mPreferences.getStartScreen())) {
                 initialTab = TAB_WORKSPACE;
             } else {
                 initialTab = TAB_DASHBOARD;
@@ -847,6 +877,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
         } else if (intent != null && intent.getBooleanExtra(EXTRA_OPEN_WORKSPACE_TAB, false)) {
             switchTab(TAB_WORKSPACE);
+        } else if (intent != null && intent.getBooleanExtra(EXTRA_OPEN_MCP_TAB, false)) {
+            switchTab(TAB_MCP);
         }
     }
 
@@ -876,6 +908,20 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         switchTab(TAB_WORKSPACE);
     }
 
+    public void switchToMcpTab() {
+        switchTab(TAB_MCP);
+    }
+
+    private void ensureMcpViewMounted() {
+        if (mMcpViewMounted || mMcpContainer == null) return;
+        mMcpViewMounted = true;
+        View mcpComposeView = McpBaseRuntime.createMcpTabComposeView(this, true);
+        mMcpContainer.addView(mcpComposeView, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT
+        ));
+    }
+
     public void switchTab(int tab) {
         switchTab(tab, true);
     }
@@ -883,11 +929,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void switchTab(int tab, boolean updateBottomNav) {
         mCurrentTab = tab;
 
+        if (tab == TAB_MCP) {
+            ensureMcpViewMounted();
+        }
+
         if (mDashboardView != null) {
             mDashboardView.setVisibility(tab == TAB_DASHBOARD ? View.VISIBLE : View.GONE);
         }
         if (mWorkspaceContainer != null) {
             mWorkspaceContainer.setVisibility(tab == TAB_WORKSPACE ? View.VISIBLE : View.GONE);
+        }
+        if (mMcpContainer != null) {
+            mMcpContainer.setVisibility(tab == TAB_MCP ? View.VISIBLE : View.GONE);
         }
         if (mSettingsContainer != null) {
             mSettingsContainer.setVisibility(tab == TAB_SETTINGS ? View.VISIBLE : View.GONE);
@@ -895,7 +948,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         if (updateBottomNav && mBottomNavigation != null) {
             int expectedMenuId = tab == TAB_WORKSPACE ? R.id.nav_workspace
-                : (tab == TAB_SETTINGS ? R.id.nav_settings : R.id.nav_dashboard);
+                : (tab == TAB_MCP ? R.id.nav_mcp
+                : (tab == TAB_SETTINGS ? R.id.nav_settings : R.id.nav_dashboard));
             if (mBottomNavigation.getSelectedItemId() != expectedMenuId) {
                 mIsUpdatingBottomNavSelection = true;
                 try {
@@ -1421,7 +1475,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
 
 
-    public static void applyAppLanguage(@Nullable String language) {
+    public static boolean applyAppLanguage(@Nullable String language) {
         LocaleListCompat localeList;
         if (TERMUX_APP.VALUE_APP_LANGUAGE_ENGLISH.equals(language)) {
             localeList = LocaleListCompat.forLanguageTags("en");
@@ -1432,7 +1486,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         if (!localeList.equals(AppCompatDelegate.getApplicationLocales())) {
             AppCompatDelegate.setApplicationLocales(localeList);
+            return true;
         }
+        return false;
     }
 
     public static void startTermuxActivity(@NonNull final Context context) {

@@ -1,6 +1,7 @@
 package com.termux.app.widget;
 
 import android.appwidget.AppWidgetManager;
+import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
@@ -13,6 +14,8 @@ import androidx.appcompat.app.AppCompatActivity;
 
 import com.google.android.material.appbar.MaterialToolbar;
 import com.termux.R;
+import com.termux.app.theme.TermuxAppThemeUtils;
+import com.termux.shared.termux.TermuxLocaleUtils;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -28,7 +31,13 @@ public class WidgetConfigureActivity extends AppCompatActivity {
     private List<WidgetScript> mScripts = new ArrayList<>();
 
     @Override
+    protected void attachBaseContext(Context newBase) {
+        super.attachBaseContext(TermuxLocaleUtils.wrapContext(newBase));
+    }
+
+    @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
+        TermuxAppThemeUtils.applyNoActionBarTheme(this);
         super.onCreate(savedInstanceState);
         setResult(RESULT_CANCELED);
         setContentView(R.layout.activity_widget_configure);

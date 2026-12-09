@@ -1,15 +1,30 @@
 <PreferenceScreen xmlns:app="http://schemas.android.com/apk/res-auto">
 
+    <Preference
+        app:fragment="com.termux.app.mcp.McpSettingsFragment"
+        app:key="mcp_settings"
+        app:layout="@layout/preference_mcp_entry"
+        app:summary="@string/pref_mcp_entry_summary"
+        app:title="@string/pref_mcp_entry_title" />
+
     <PreferenceCategory
         app:key="ui_navigation"
         app:title="@string/termux_ui_navigation_header">
 
         <ListPreference
-            app:defaultValue="id"
+            app:defaultValue="system"
             app:entries="@array/pref_app_language_entries"
             app:entryValues="@array/pref_app_language_values"
             app:key="app_language"
             app:title="@string/pref_app_language_title"
+            app:useSimpleSummaryProvider="true" />
+
+        <ListPreference
+            app:defaultValue="default"
+            app:entries="@array/pref_app_theme_entries"
+            app:entryValues="@array/pref_app_theme_values"
+            app:key="app_theme"
+            app:title="@string/pref_app_theme_title"
             app:useSimpleSummaryProvider="true" />
 
         <ListPreference

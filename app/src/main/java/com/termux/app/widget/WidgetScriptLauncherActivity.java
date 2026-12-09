@@ -1,6 +1,7 @@
 package com.termux.app.widget;
 
 import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
 import android.widget.Toast;
@@ -8,6 +9,7 @@ import android.widget.Toast;
 import androidx.annotation.Nullable;
 
 import com.termux.R;
+import com.termux.shared.termux.TermuxLocaleUtils;
 
 /**
  * Lightweight trampoline activity triggered by Home Screen widgets and pinned shortcuts so that
@@ -17,6 +19,11 @@ public class WidgetScriptLauncherActivity extends Activity {
 
     public static final String EXTRA_SCRIPT_PATH = "com.termux.app.widget.EXTRA_SCRIPT_PATH";
     public static final String EXTRA_TARGET_OVERRIDE = "com.termux.app.widget.EXTRA_TARGET_OVERRIDE";
+
+    @Override
+    protected void attachBaseContext(Context newBase) {
+        super.attachBaseContext(TermuxLocaleUtils.wrapContext(newBase));
+    }
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {

@@ -1,6 +1,7 @@
 package com.termux.app.activities;
 
 import android.content.ActivityNotFoundException;
+import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
@@ -13,7 +14,9 @@ import android.widget.RelativeLayout;
 
 import androidx.appcompat.app.AppCompatActivity;
 
+import com.termux.app.theme.TermuxAppThemeUtils;
 import com.termux.shared.termux.TermuxConstants;
+import com.termux.shared.termux.TermuxLocaleUtils;
 
 /** Basic embedded browser for viewing help pages. */
 public final class HelpActivity extends AppCompatActivity {
@@ -21,7 +24,13 @@ public final class HelpActivity extends AppCompatActivity {
     WebView mWebView;
 
     @Override
+    protected void attachBaseContext(Context newBase) {
+        super.attachBaseContext(TermuxLocaleUtils.wrapContext(newBase));
+    }
+
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
+        TermuxAppThemeUtils.applyDarkActionBarTheme(this);
         super.onCreate(savedInstanceState);
 
         final RelativeLayout progressLayout = new RelativeLayout(this);

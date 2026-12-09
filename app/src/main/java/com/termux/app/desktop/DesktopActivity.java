@@ -23,6 +23,8 @@ import androidx.core.view.WindowInsetsControllerCompat;
 
 import com.google.android.material.button.MaterialButton;
 import com.termux.R;
+import com.termux.app.theme.TermuxAppThemeUtils;
+import com.termux.shared.termux.TermuxLocaleUtils;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 /**
@@ -55,7 +57,13 @@ public class DesktopActivity extends AppCompatActivity implements VncClient.List
     private boolean mForcePortrait = false;
 
     @Override
+    protected void attachBaseContext(Context newBase) {
+        super.attachBaseContext(TermuxLocaleUtils.wrapContext(newBase));
+    }
+
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
+        TermuxAppThemeUtils.applyNoActionBarTheme(this);
         super.onCreate(savedInstanceState);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
@@ -134,11 +142,11 @@ public class DesktopActivity extends AppCompatActivity implements VncClient.List
 
     private void styleToggleButton(MaterialButton button, boolean active) {
         if (button == null) return;
-        int accent = ContextCompat.getColor(this, R.color.console_accent);
-        int normalText = ContextCompat.getColor(this, R.color.console_workspace_bar_text);
-        int onAccent = ContextCompat.getColor(this, R.color.console_on_accent);
+        int accent = TermuxAppThemeUtils.getThemeColor(this, R.attr.consoleAccent, R.color.console_accent);
+        int normalText = TermuxAppThemeUtils.getThemeColor(this, R.attr.consoleWorkspaceBarText, R.color.console_workspace_bar_text);
+        int onAccent = TermuxAppThemeUtils.getThemeColor(this, R.attr.consoleOnAccent, R.color.console_on_accent);
         button.setBackgroundTintList(ColorStateList.valueOf(
-            active ? accent : ContextCompat.getColor(this, R.color.console_surface_alt)));
+            active ? accent : TermuxAppThemeUtils.getThemeColor(this, R.attr.consoleSurfaceAlt, R.color.console_surface_alt)));
         button.setTextColor(active ? onAccent : normalText);
     }
 

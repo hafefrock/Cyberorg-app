@@ -212,7 +212,16 @@ public final class TermuxPreferenceConstants {
         public static final String VALUE_APP_LANGUAGE_INDONESIAN = "id";
         public static final String VALUE_APP_LANGUAGE_ENGLISH = "en";
         public static final String VALUE_APP_LANGUAGE_SYSTEM = "system";
-        public static final String DEFAULT_VALUE_APP_LANGUAGE = VALUE_APP_LANGUAGE_INDONESIAN;
+        public static final String DEFAULT_VALUE_APP_LANGUAGE = VALUE_APP_LANGUAGE_SYSTEM;
+
+        /**
+         * Defines the key for application UI theme ("default", "cyberpunk", or "hacker").
+         */
+        public static final String KEY_APP_THEME = "app_theme";
+        public static final String VALUE_APP_THEME_DEFAULT = "default";
+        public static final String VALUE_APP_THEME_CYBERPUNK = "cyberpunk";
+        public static final String VALUE_APP_THEME_HACKER = "hacker";
+        public static final String DEFAULT_VALUE_APP_THEME = VALUE_APP_THEME_DEFAULT;
 
         /**
          * Defines the key for whether initial device hardware scan has completed.

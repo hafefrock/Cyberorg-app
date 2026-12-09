@@ -54,7 +54,7 @@
         android:background="@drawable/bg_widget_badge"
         android:paddingHorizontal="6dp"
         android:paddingVertical="2dp"
-        android:text="BG"
+        android:text="@string/widget_badge_bg_short"
         android:textColor="#FF58A6FF"
         android:textSize="10sp"
         android:textStyle="bold"

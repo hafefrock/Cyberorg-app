@@ -275,7 +275,7 @@
                 android:text="@string/bootstrap_error_try_again"
                 android:textAllCaps="false"
                 android:visibility="gone"
-                app:backgroundTint="@color/console_accent"
+                app:backgroundTint="?attr/consoleAccent"
                 app:cornerRadius="12dp" />
 
             <com.google.android.material.button.MaterialButton

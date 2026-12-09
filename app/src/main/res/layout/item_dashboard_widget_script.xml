@@ -7,11 +7,11 @@
     android:clickable="true"
     android:focusable="true"
     android:minHeight="54dp"
-    app:cardBackgroundColor="@color/console_surface_alt"
+    app:cardBackgroundColor="?attr/consoleSurfaceAlt"
     app:cardCornerRadius="12dp"
     app:cardElevation="0dp"
-    app:rippleColor="@color/console_accent_soft"
-    app:strokeColor="@color/console_border"
+    app:rippleColor="?attr/consoleAccentSoft"
+    app:strokeColor="?attr/consoleBorder"
     app:strokeWidth="1dp">
 
     <LinearLayout
@@ -29,7 +29,7 @@
             android:layout_marginEnd="10dp"
             android:contentDescription="@null"
             android:src="@drawable/ic_code_script"
-            app:tint="@color/console_accent" />
+            app:tint="?attr/consoleAccent" />
 
         <LinearLayout
             android:layout_width="0dp"
@@ -50,7 +50,7 @@
                     android:layout_weight="1"
                     android:ellipsize="end"
                     android:maxLines="1"
-                    android:textColor="@color/console_text_primary"
+                    android:textColor="?attr/consoleTextPrimary"
                     android:textSize="14sp"
                     android:textStyle="bold" />
 
@@ -62,7 +62,7 @@
                     android:background="@drawable/bg_status_pill"
                     android:paddingHorizontal="7dp"
                     android:paddingVertical="2dp"
-                    android:textColor="@color/console_blue"
+                    android:textColor="?attr/consoleBlue"
                     android:textSize="10sp"
                     android:textStyle="bold" />
             </LinearLayout>
@@ -75,7 +75,7 @@
                 android:ellipsize="end"
                 android:fontFamily="monospace"
                 android:maxLines="1"
-                android:textColor="@color/console_text_secondary"
+                android:textColor="?attr/consoleTextSecondary"
                 android:textSize="11sp" />
         </LinearLayout>
 
@@ -89,7 +89,7 @@
             android:padding="8dp"
             android:scaleType="fitCenter"
             android:src="@drawable/ic_pin"
-            app:tint="@color/console_blue" />
+            app:tint="?attr/consoleBlue" />
 
         <ImageButton
             android:id="@+id/widget_script_more_button"
@@ -100,6 +100,6 @@
             android:padding="8dp"
             android:scaleType="fitCenter"
             android:src="@drawable/ic_more_vert"
-            app:tint="@color/console_text_secondary" />
+            app:tint="?attr/consoleTextSecondary" />
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>
