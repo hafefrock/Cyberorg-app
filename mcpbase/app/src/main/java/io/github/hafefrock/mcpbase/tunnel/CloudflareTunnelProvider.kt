@@ -39,6 +39,7 @@ class CloudflareTunnelProvider(
   private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
   private val initialBackoffMs: Long = 2_000L,
   private val maxBackoffMs: Long = 30_000L,
+  private val messages: TunnelMessages = DefaultTunnelMessages,
 ) : TunnelProvider {
   override val id: String = ID
   override val displayName: String = "Cloudflare Tunnel"
@@ -85,7 +86,7 @@ class CloudflareTunnelProvider(
     while (isActive && isRunningRequested) {
       val path = pathProvider()
       if (path == null || !File(path).exists()) {
-        _state.value = TunnelState.Error(MISSING_BINARY_MESSAGE)
+        _state.value = TunnelState.Error(messages.cloudflareMissingBinary())
         break
       }
 
@@ -123,11 +124,8 @@ class CloudflareTunnelProvider(
         watchdog = launch {
           delay(START_WAIT_MS)
           if (isRunningRequested && _state.value !is TunnelState.Running) {
-            val seen = lastLine.takeLast(160).ifBlank { "(kosong)" }
-            _state.value =
-              TunnelState.Error(
-                "cloudflared berjalan, tetapi tunnel belum siap setelah 60 detik. Keluaran terakhir: $seen"
-              )
+            val seen = lastLine.takeLast(160).ifBlank { messages.outputEmpty() }
+            _state.value = TunnelState.Error(messages.cloudflareTimeout(seen))
           }
         }
 
@@ -162,14 +160,16 @@ class CloudflareTunnelProvider(
           }
 
         if (isActive && isRunningRequested) {
-          _state.value = TunnelState.Error("cloudflared berhenti (kode $exitCode), mencoba ulang…")
+          _state.value = TunnelState.Error(messages.cloudflareExited(exitCode))
         }
       } catch (ce: CancellationException) {
         throw ce
       } catch (t: Throwable) {
         if (isActive && isRunningRequested) {
           _state.value =
-            TunnelState.Error("Gagal menjalankan cloudflared: ${t.message ?: t.javaClass.simpleName}")
+            TunnelState.Error(
+              messages.cloudflareRunFailed(t.message ?: t.javaClass.simpleName),
+            )
         }
       } finally {
         watchdog?.cancel()

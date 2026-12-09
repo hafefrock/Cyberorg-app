@@ -187,7 +187,7 @@ public class TermuxDashboardController {
         }
 
         if (mMcpToggleButton != null) {
-            mMcpToggleButton.setOnClickListener(v -> McpBaseRuntime.toggleServer(mActivity));
+            mMcpToggleButton.setOnClickListener(v -> mActivity.toggleMcpServerFromDashboard());
         }
         if (mMcpOpenTabButton != null) {
             mMcpOpenTabButton.setOnClickListener(v -> mActivity.switchToMcpTab());

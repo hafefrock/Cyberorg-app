@@ -2,6 +2,8 @@ package io.github.hafefrock.mcpbase.connector
 
 import android.content.Context
 import android.content.pm.PackageManager
+import io.github.hafefrock.mcpbase.McpBaseRuntime
+import io.github.hafefrock.mcpbase.R
 import io.github.hafefrock.mcpbase.apps.AppRegistry
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -26,13 +28,19 @@ class ExternalConnectorManager(
   private val appRegistry: AppRegistry,
   private val approvalStore: ExternalConnectorApprovalStore,
   private val connectorSource: ExternalConnectorSource =
-    ExternalConnectorDiscovery(context.applicationContext.packageManager),
+    ExternalConnectorDiscovery(
+      packageManager = context.applicationContext.packageManager,
+      context = context.applicationContext,
+    ),
   private val discoverySnapshotStore: ExternalConnectorDiscoverySnapshotStore =
     DataStoreExternalConnectorDiscoverySnapshotStore(context.applicationContext),
   private val toolCacheStore: ExternalConnectorToolCacheStore =
     DataStoreExternalConnectorToolCacheStore(context.applicationContext),
 ) {
   private val appContext = context.applicationContext
+
+  private fun str(resId: Int): String =
+    McpBaseRuntime.wrapLocaleContext(appContext).getString(resId)
   private val packageManager = appContext.packageManager
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
   private val mutex = Mutex()
@@ -81,7 +89,7 @@ class ExternalConnectorManager(
               appRegistry.setAppActive(candidate.connectorId, true)
               app.markEnabled()
             } else {
-              app.disconnect(reason = "Pilihan enable berubah selama connector sedang dipulihkan.")
+              app.disconnect(reason = str(R.string.connector_reason_enable_changed_restore))
             }
           }
         }
@@ -96,7 +104,7 @@ class ExternalConnectorManager(
           appRegistry.setAppActive(connectorId, false)
           app.disconnect(
             status = ExternalConnectorStatus.ERROR,
-            reason = "Discovery gagal; tool eksternal dinonaktifkan sampai identitas tervalidasi ulang.",
+            reason = str(R.string.connector_reason_discovery_failed_retrying),
             clearDescriptors = true,
           )
         }
@@ -104,7 +112,9 @@ class ExternalConnectorManager(
       val failureResult =
         ExternalConnectorDiscoveryResult(
           candidates = emptyList(),
-          issues = listOf(ExternalConnectorIssue("", null, "Discovery connector gagal; coba pindai ulang.")),
+          issues = listOf(
+            ExternalConnectorIssue("", null, str(R.string.connector_issue_discovery_failed)),
+          ),
         )
       _discoveryState.value =
         ExternalConnectorDiscoveryUiState(
@@ -125,7 +135,7 @@ class ExternalConnectorManager(
     if (freshCandidate == null || currentResult.issues.any { it.connectorId == shownCandidate.connectorId }) {
       publishDiscoveryResult(currentResult)
       externalApps[shownCandidate.connectorId]?.setFailure(
-        "Identitas connector berubah sejak dialog persetujuan dibuka; pindai ulang dan tinjau kembali.",
+        str(R.string.connector_reason_identity_changed_dialog),
       )
       return@withLock false
     }
@@ -137,7 +147,7 @@ class ExternalConnectorManager(
             ExternalConnectorIssue(
               freshCandidate.packageName,
               freshCandidate.connectorId,
-              "ID connector bentrok dengan aplikasi bawaan McpBase.",
+              str(R.string.connector_issue_builtin_conflict),
             ),
         ),
       )
@@ -154,7 +164,10 @@ class ExternalConnectorManager(
       freshCandidate.signerSha256,
       enabled = false,
     )
-    app.disconnect(status = ExternalConnectorStatus.CONNECTING, reason = "Persetujuan tersimpan; menghubungkan service…")
+    app.disconnect(
+      status = ExternalConnectorStatus.CONNECTING,
+      reason = str(R.string.connector_reason_approved_connecting),
+    )
     val connected = app.connect()
     if (!connected || app.status != ExternalConnectorStatus.CONNECTED) return@withLock false
     val enabledPersisted = approvalStore.setEnabled(
@@ -166,7 +179,7 @@ class ExternalConnectorManager(
     if (!enabledPersisted) {
       app.disconnect(
         status = ExternalConnectorStatus.ERROR,
-        reason = "Status aktif tidak dapat disimpan; connector tetap dinonaktifkan.",
+        reason = str(R.string.connector_reason_enable_persist_failed),
         clearDescriptors = true,
       )
       return@withLock false
@@ -185,7 +198,7 @@ class ExternalConnectorManager(
       return mutex.withLock {
         val app = externalApps[connectorId] ?: return@withLock false
         appRegistry.setAppActive(connectorId, false)
-        app.disconnect(reason = "Dinonaktifkan oleh pengguna.")
+        app.disconnect(reason = str(R.string.connector_reason_disabled_by_user))
         val candidate = candidates[connectorId] ?: app.candidate
         val persisted = approvalStore.setEnabled(
           candidate.packageName,
@@ -221,7 +234,7 @@ class ExternalConnectorManager(
           app.setTrusted(false)
           app.disconnect(
             status = ExternalConnectorStatus.ERROR,
-            reason = "Package atau service connector tidak ditemukan; tool dinonaktifkan sampai discovery berhasil.",
+            reason = str(R.string.connector_reason_package_missing),
             clearDescriptors = true,
           )
         }
@@ -231,7 +244,7 @@ class ExternalConnectorManager(
       if (fresh != candidate) {
         app.disconnect(
           status = ExternalConnectorStatus.CONNECTING,
-          reason = "Versi aplikasi berubah; memvalidasi ulang daftar tool…",
+          reason = str(R.string.connector_reason_version_changed_validating),
           clearDescriptors = true,
         )
         app.updateCandidate(fresh)
@@ -248,7 +261,7 @@ class ExternalConnectorManager(
       if (!enabledPersisted) {
         app.disconnect(
           status = ExternalConnectorStatus.ERROR,
-          reason = "Status aktif tidak dapat disimpan; connector tetap dinonaktifkan.",
+          reason = str(R.string.connector_reason_enable_persist_failed),
           clearDescriptors = true,
         )
         return@withLock false
@@ -267,7 +280,7 @@ class ExternalConnectorManager(
         app.setTrusted(false)
         app.disconnect(
           status = ExternalConnectorStatus.APPROVAL_REQUIRED,
-          reason = "Pengguna belum memberikan persetujuan; connector tetap nonaktif.",
+          reason = str(R.string.connector_reason_not_approved_disabled),
           clearDescriptors = true,
         )
       }
@@ -282,7 +295,7 @@ class ExternalConnectorManager(
             issues = result.issues + ExternalConnectorIssue(
               packageName = candidate.packageName,
               connectorId = connectorId,
-              reason = "Connector ditolak oleh pengguna dan tetap nonaktif.",
+              reason = str(R.string.connector_reason_rejected_by_user),
             ),
           ),
         )
@@ -297,7 +310,7 @@ class ExternalConnectorManager(
       app.setTrusted(false)
       app.disconnect(
         status = ExternalConnectorStatus.APPROVAL_REQUIRED,
-        reason = "Persetujuan connector dicabut oleh pengguna.",
+        reason = str(R.string.connector_reason_revoked_by_user),
         clearDescriptors = true,
       )
     }
@@ -310,7 +323,7 @@ class ExternalConnectorManager(
     reconnectJobs.clear()
     externalApps.values.forEach { app ->
       appRegistry.setAppActive(app.id, false)
-      app.disconnect(reason = "McpBase ditutup.")
+      app.disconnect(reason = str(R.string.connector_reason_app_closed))
     }
     scope.cancel()
   }
@@ -327,7 +340,7 @@ class ExternalConnectorManager(
       val app = externalApps.remove(connectorId) ?: continue
       app.disconnect(
         status = ExternalConnectorStatus.ERROR,
-        reason = "Service tidak lagi ditemukan; tool dihapus dari registry.",
+        reason = str(R.string.connector_reason_service_disappeared),
         clearDescriptors = true,
       )
       appRegistry.unregister(connectorId)
@@ -347,7 +360,7 @@ class ExternalConnectorManager(
       if (identityChanged) {
         existing!!.disconnect(
           status = ExternalConnectorStatus.TRUST_CHANGED,
-          reason = "Package atau signer berubah; approval lama tidak berlaku.",
+          reason = str(R.string.connector_reason_identity_changed_reapprove),
           clearDescriptors = true,
         )
         appRegistry.setAppActive(candidate.connectorId, false)
@@ -368,7 +381,7 @@ class ExternalConnectorManager(
       if (previous != null && previous != candidate) {
         app.disconnect(
           status = ExternalConnectorStatus.CONNECTING,
-          reason = "Versi atau service berubah; daftar tool akan divalidasi ulang.",
+          reason = str(R.string.connector_reason_version_service_changed),
           clearDescriptors = true,
         )
       }
@@ -384,13 +397,13 @@ class ExternalConnectorManager(
           } else {
             app.disconnect(
               status = ExternalConnectorStatus.CONNECTING,
-              reason = "Memulihkan connector yang sebelumnya disetujui…",
+              reason = str(R.string.connector_reason_restoring),
             )
             pendingRestores += app to candidate
           }
         } else if (app.isActive) {
           appRegistry.setAppActive(candidate.connectorId, false)
-          app.disconnect(reason = "Disetujui, tetapi sedang nonaktif.")
+          app.disconnect(reason = str(R.string.connector_reason_approved_disabled))
         }
       } else {
         appRegistry.setAppActive(candidate.connectorId, false)
@@ -400,7 +413,7 @@ class ExternalConnectorManager(
           app.setTrusted(false)
           app.disconnect(
             status = ExternalConnectorStatus.APPROVAL_REQUIRED,
-            reason = "Belum disetujui; aplikasi eksternal dapat menjalankan kode sesuai tool yang dipilih.",
+            reason = str(R.string.connector_reason_unapproved_code_warning),
           )
         }
       }
@@ -435,7 +448,7 @@ class ExternalConnectorManager(
         ExternalConnectorIssue(
           candidate.packageName,
           candidate.connectorId,
-          "ID connector bentrok dengan aplikasi bawaan McpBase; connector ditolak.",
+          str(R.string.connector_issue_builtin_conflict_rejected),
         )
       },
     )
@@ -576,7 +589,7 @@ class ExternalConnectorManager(
               app.markEnabled()
               true
             } else {
-              app.disconnect(reason = "Pilihan enable berubah selama reconnect.")
+              app.disconnect(reason = str(R.string.connector_reason_enable_changed_reconnect))
               false
             }
           }
@@ -585,7 +598,7 @@ class ExternalConnectorManager(
         }
       }
       mutex.withLock {
-        externalApps[connectorId]?.setFailure("Reconnect berhenti setelah beberapa percobaan terbatas.")
+        externalApps[connectorId]?.setFailure(str(R.string.connector_reason_reconnect_exhausted))
       }
       }
       reconnectJobs[connectorId] = job

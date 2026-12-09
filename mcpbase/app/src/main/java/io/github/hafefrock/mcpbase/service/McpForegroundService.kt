@@ -47,6 +47,12 @@ class McpForegroundService : Service() {
   private var wifiLock: WifiManager.WifiLock? = null
   @Volatile private var currentWakeLockEnabled: Boolean = false
 
+  override fun attachBaseContext(newBase: Context) {
+    super.attachBaseContext(McpBaseRuntime.wrapLocaleContext(newBase))
+  }
+
+  private fun localizedContext(): Context = McpBaseRuntime.wrapLocaleContext(this)
+
   override fun onCreate() {
     super.onCreate()
     createNotificationChannel()
@@ -83,12 +89,24 @@ class McpForegroundService : Service() {
 
     val container = McpBaseRuntime.getOrCreateContainer(this)
     val currentProvider = container.tunnelRegistry.selectedProvider.value
+    val initialTunnelState = currentProvider.state.value
+    ActiveServiceNotificationCoordinator.setMcpRefreshCallback(::refreshNotificationForGroupChange)
+    val grouped =
+      ActiveServiceNotificationCoordinator.updateMcpState(
+        this,
+        ActiveServiceNotificationCoordinator.McpSummary(
+          port = container.mcpHttpServer.port,
+          tunnelSummary = formatTunnelSummary(currentProvider.displayName, initialTunnelState),
+          wakeLockEnabled = currentWakeLockEnabled,
+        ),
+      )
     val initialNotification =
       buildNotification(
         providerName = currentProvider.displayName,
-        tunnelState = currentProvider.state.value,
+        tunnelState = initialTunnelState,
         wakeLockEnabled = currentWakeLockEnabled,
         port = container.mcpHttpServer.port,
+        grouped = grouped,
       )
     val fgsType =
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -112,14 +130,18 @@ class McpForegroundService : Service() {
           val providerName = container.tunnelRegistry.selectedProvider.value.displayName
           updateNotification(
             providerName = providerName,
-            tunnelState = TunnelState.Error(notImpl.message ?: "Belum diimplementasikan"),
+            tunnelState = TunnelState.Error(
+              notImpl.message ?: localizedContext().getString(R.string.error_not_implemented),
+            ),
             wakeLockEnabled = currentWakeLockEnabled,
           )
         } catch (t: Throwable) {
           val providerName = container.tunnelRegistry.selectedProvider.value.displayName
           updateNotification(
             providerName = providerName,
-            tunnelState = TunnelState.Error(t.message ?: "Gagal memulai tunnel"),
+            tunnelState = TunnelState.Error(
+              t.message ?: localizedContext().getString(R.string.error_tunnel_start_failed),
+            ),
             wakeLockEnabled = currentWakeLockEnabled,
           )
         }
@@ -134,6 +156,8 @@ class McpForegroundService : Service() {
     lifecycleJob?.cancel()
     networkJob?.cancel()
     applyWakeLock(false)
+    ActiveServiceNotificationCoordinator.setMcpRefreshCallback(null)
+    ActiveServiceNotificationCoordinator.updateMcpState(this, null)
 
     val container = McpBaseRuntime.getOrCreateContainer(this)
     runBlocking(Dispatchers.IO) {
@@ -156,6 +180,8 @@ class McpForegroundService : Service() {
     lifecycleJob?.cancel()
     networkJob?.cancel()
     applyWakeLock(false)
+    ActiveServiceNotificationCoordinator.setMcpRefreshCallback(null)
+    ActiveServiceNotificationCoordinator.updateMcpState(this, null)
     val container = McpBaseRuntime.getOrCreateContainer(this)
     runBlocking(Dispatchers.IO) {
       withTimeoutOrNull(1_000L) {
@@ -264,6 +290,8 @@ class McpForegroundService : Service() {
     lifecycleJob?.cancel()
     networkJob?.cancel()
     applyWakeLock(false)
+    ActiveServiceNotificationCoordinator.setMcpRefreshCallback(null)
+    ActiveServiceNotificationCoordinator.updateMcpState(this, null)
     val container = McpBaseRuntime.getOrCreateContainer(this)
     serviceScope.launch {
       withTimeoutOrNull(1_500L) {
@@ -275,17 +303,45 @@ class McpForegroundService : Service() {
     }
   }
 
+  private fun refreshNotificationForGroupChange() {
+    createNotificationChannel()
+    val container = McpBaseRuntime.getOrCreateContainer(this)
+    val provider = container.tunnelRegistry.selectedProvider.value
+    val manager = ContextCompat.getSystemService(this, NotificationManager::class.java) ?: return
+    val currentPort = container.mcpHttpServer.port
+    val currentTunnelState = provider.state.value
+    ActiveServiceNotificationCoordinator.updateMcpState(
+      this,
+      ActiveServiceNotificationCoordinator.McpSummary(
+        port = currentPort,
+        tunnelSummary = formatTunnelSummary(provider.displayName, currentTunnelState),
+        wakeLockEnabled = currentWakeLockEnabled,
+      ),
+    )
+    manager.notify(
+      NOTIFICATION_ID,
+      buildNotification(
+        providerName = provider.displayName,
+        tunnelState = currentTunnelState,
+        wakeLockEnabled = currentWakeLockEnabled,
+        port = currentPort,
+        grouped = ActiveServiceNotificationCoordinator.isGrouped(),
+      ),
+    )
+  }
+
   private fun createNotificationChannel() {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-    val manager = ContextCompat.getSystemService(this, NotificationManager::class.java) ?: return
-    val port = McpBaseRuntime.getOrCreateContainer(this).mcpHttpServer.port
+    val ctx = localizedContext()
+    val manager = ContextCompat.getSystemService(ctx, NotificationManager::class.java) ?: return
+    val port = McpBaseRuntime.getOrCreateContainer(ctx).mcpHttpServer.port
     val channel =
       NotificationChannel(
         CHANNEL_ID,
-        getString(R.string.notification_channel_name),
+        ctx.getString(R.string.notification_channel_name),
         NotificationManager.IMPORTANCE_LOW,
       ).apply {
-        description = getString(R.string.notification_channel_desc, port)
+        description = ctx.getString(R.string.notification_channel_desc, port)
         setShowBadge(false)
       }
     manager.createNotificationChannel(channel)
@@ -296,6 +352,16 @@ class McpForegroundService : Service() {
     tunnelState: TunnelState,
     wakeLockEnabled: Boolean,
   ) {
+    val port = McpBaseRuntime.getOrCreateContainer(this).mcpHttpServer.port
+    val grouped =
+      ActiveServiceNotificationCoordinator.updateMcpState(
+        this,
+        ActiveServiceNotificationCoordinator.McpSummary(
+          port = port,
+          tunnelSummary = formatTunnelSummary(providerName, tunnelState),
+          wakeLockEnabled = wakeLockEnabled,
+        ),
+      )
     val manager = ContextCompat.getSystemService(this, NotificationManager::class.java) ?: return
     manager.notify(
       NOTIFICATION_ID,
@@ -303,29 +369,31 @@ class McpForegroundService : Service() {
         providerName = providerName,
         tunnelState = tunnelState,
         wakeLockEnabled = wakeLockEnabled,
-        port = McpBaseRuntime.getOrCreateContainer(this).mcpHttpServer.port,
+        port = port,
+        grouped = grouped,
       ),
     )
   }
 
   private fun postSystemTimeoutNotification() {
+    val ctx = localizedContext()
     val openIntent =
-      McpBaseRuntime.createLaunchIntent(this).apply {
+      McpBaseRuntime.createLaunchIntent(ctx).apply {
         flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
       }
     val openPendingIntent =
       PendingIntent.getActivity(
-        this,
+        ctx,
         2,
         openIntent,
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
       )
 
-    val message = getString(R.string.notification_timeout_text)
+    val message = ctx.getString(R.string.notification_timeout_text)
     val notification =
-      NotificationCompat.Builder(this, CHANNEL_ID)
+      NotificationCompat.Builder(ctx, CHANNEL_ID)
         .setSmallIcon(R.drawable.ic_mcp_notification)
-        .setContentTitle(getString(R.string.app_name))
+        .setContentTitle(ctx.getString(R.string.app_name))
         .setContentText(message)
         .setStyle(NotificationCompat.BigTextStyle().bigText(message))
         .setOngoing(false)
@@ -333,8 +401,23 @@ class McpForegroundService : Service() {
         .setContentIntent(openPendingIntent)
         .build()
 
-    val manager = ContextCompat.getSystemService(this, NotificationManager::class.java) ?: return
+    val manager = ContextCompat.getSystemService(ctx, NotificationManager::class.java) ?: return
     manager.notify(TIMEOUT_NOTIFICATION_ID, notification)
+  }
+
+  private fun formatTunnelSummary(
+    providerName: String,
+    tunnelState: TunnelState,
+  ): String {
+    val ctx = localizedContext()
+    return when (tunnelState) {
+      TunnelState.Idle -> ctx.getString(R.string.notification_tunnel_idle, providerName)
+      TunnelState.Starting -> ctx.getString(R.string.notification_tunnel_starting, providerName)
+      is TunnelState.Running ->
+        ctx.getString(R.string.notification_tunnel_running, tunnelState.publicUrl)
+      is TunnelState.Error ->
+        ctx.getString(R.string.notification_tunnel_error, tunnelState.message)
+    }
   }
 
   private fun buildNotification(
@@ -342,41 +425,43 @@ class McpForegroundService : Service() {
     tunnelState: TunnelState,
     wakeLockEnabled: Boolean,
     port: Int,
+    grouped: Boolean,
   ): Notification {
+    val ctx = localizedContext()
     val openIntent =
-      McpBaseRuntime.createLaunchIntent(this).apply {
+      McpBaseRuntime.createLaunchIntent(ctx).apply {
         flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
       }
     val openPendingIntent =
       PendingIntent.getActivity(
-        this,
+        ctx,
         0,
         openIntent,
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
       )
 
-    val stopIntent = Intent(this, McpForegroundService::class.java).apply { action = ACTION_STOP }
+    val stopIntent = Intent(ctx, McpForegroundService::class.java).apply { action = ACTION_STOP }
     val stopPendingIntent =
       PendingIntent.getService(
-        this,
+        ctx,
         1,
         stopIntent,
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
       )
 
     val wakeLockIntent =
-      Intent(this, McpForegroundService::class.java).apply {
+      Intent(ctx, McpForegroundService::class.java).apply {
         action = if (wakeLockEnabled) ACTION_RELEASE_WAKELOCK else ACTION_ACQUIRE_WAKELOCK
       }
     val wakeLockPendingIntent =
       PendingIntent.getService(
-        this,
+        ctx,
         3,
         wakeLockIntent,
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
       )
     val wakeLockActionLabel =
-      getString(
+      ctx.getString(
         if (wakeLockEnabled) {
           R.string.notification_action_release_wakelock
         } else {
@@ -385,42 +470,43 @@ class McpForegroundService : Service() {
       )
 
     val baseLine =
-      getString(
+      ctx.getString(
         if (wakeLockEnabled) R.string.notification_text_wakelock else R.string.notification_text,
         port,
       )
 
-    val tunnelSummary =
-      when (tunnelState) {
-        TunnelState.Idle -> getString(R.string.notification_tunnel_idle, providerName)
-        TunnelState.Starting -> getString(R.string.notification_tunnel_starting, providerName)
-        is TunnelState.Running ->
-          getString(R.string.notification_tunnel_running, tunnelState.publicUrl)
-        is TunnelState.Error ->
-          getString(R.string.notification_tunnel_error, tunnelState.message)
-      }
+    val tunnelSummary = formatTunnelSummary(providerName, tunnelState)
 
-    return NotificationCompat.Builder(this, CHANNEL_ID)
-      .setSmallIcon(R.drawable.ic_mcp_notification)
-      .setContentTitle(getString(R.string.notification_title))
-      .setContentText(tunnelSummary)
-      .setStyle(
-        NotificationCompat.BigTextStyle().bigText("$baseLine\n$tunnelSummary"),
-      )
-      .setOngoing(true)
-      .setCategory(NotificationCompat.CATEGORY_SERVICE)
-      .setContentIntent(openPendingIntent)
-      .addAction(
-        0,
-        getString(R.string.notification_action_stop),
-        stopPendingIntent,
-      )
-      .addAction(
-        0,
-        wakeLockActionLabel,
-        wakeLockPendingIntent,
-      )
-      .build()
+    val builder =
+      NotificationCompat.Builder(ctx, CHANNEL_ID)
+        .setSmallIcon(R.drawable.ic_mcp_notification)
+        .setContentTitle(ctx.getString(R.string.notification_title))
+        .setContentText(tunnelSummary)
+        .setStyle(
+          NotificationCompat.BigTextStyle().bigText("$baseLine\n$tunnelSummary"),
+        )
+        .setOngoing(true)
+        .setOnlyAlertOnce(true)
+        .setCategory(NotificationCompat.CATEGORY_SERVICE)
+        .setContentIntent(openPendingIntent)
+        .addAction(
+          0,
+          ctx.getString(R.string.notification_action_stop),
+          stopPendingIntent,
+        )
+        .addAction(
+          0,
+          wakeLockActionLabel,
+          wakeLockPendingIntent,
+        )
+
+    if (grouped) {
+      builder
+        .setGroup(ActiveServiceNotificationCoordinator.GROUP_KEY)
+        .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_SUMMARY)
+    }
+
+    return builder.build()
   }
 
   companion object {

@@ -11,11 +11,6 @@
             app:summaryOn="@string/api_pref_enabled_on"
             app:title="@string/api_pref_enabled_title" />
 
-        <Preference
-            app:key="api_notification_permission"
-            app:persistent="false"
-            app:title="@string/api_pref_notif_perm_title" />
-
     </PreferenceCategory>
 
     <PreferenceCategory

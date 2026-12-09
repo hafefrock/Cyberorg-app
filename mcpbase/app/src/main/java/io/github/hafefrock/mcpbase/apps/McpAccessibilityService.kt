@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.Bundle
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import io.github.hafefrock.mcpbase.McpBaseRuntime
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.coroutines.resume
 import kotlinx.coroutines.Dispatchers
@@ -70,6 +71,10 @@ interface ScreenControlBridge {
 }
 
 class McpAccessibilityService : AccessibilityService() {
+  override fun attachBaseContext(newBase: Context) {
+    super.attachBaseContext(McpBaseRuntime.wrapLocaleContext(newBase))
+  }
+
   override fun onServiceConnected() {
     super.onServiceConnected()
     activeServiceRef.set(this)

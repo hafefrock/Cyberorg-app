@@ -1,5 +1,6 @@
 package com.termux.app;
 
+import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
@@ -9,7 +10,9 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.ServiceConnection;
+import android.content.pm.PackageManager;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.IBinder;
 import android.text.TextUtils;
@@ -72,13 +75,17 @@ import com.termux.terminal.TerminalSessionClient;
 import com.termux.view.TerminalView;
 import com.termux.view.TerminalViewClient;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.app.AppCompatDelegate;
+import androidx.core.content.ContextCompat;
 import androidx.core.os.LocaleListCompat;
 import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.fragment.app.Fragment;
+import androidx.fragment.app.FragmentManager;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceFragmentCompat;
 import androidx.viewpager.widget.ViewPager;
@@ -86,6 +93,8 @@ import androidx.viewpager.widget.ViewPager;
 import java.util.Arrays;
 
 import io.github.hafefrock.mcpbase.McpBaseRuntime;
+import io.github.hafefrock.mcpbase.McpDashboardSnapshot;
+import io.github.hafefrock.mcpbase.server.ServerStatus;
 
 /**
  * A terminal emulator activity.
@@ -223,6 +232,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     public static final int TAB_MCP = 3;
 
     private int mCurrentTab = TAB_DASHBOARD;
+    private boolean mTabsInitialized = false;
     private boolean mIsSoftKeyboardVisible = false;
     private boolean mIsUpdatingBottomNavSelection = false;
 
@@ -240,6 +250,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private TextView mSettingsTabTitle;
     private TermuxDashboardController mDashboardController;
     private String mAppliedAppTheme;
+    private String mAppliedAppLanguage;
+
+    private final ActivityResultLauncher<String> mMcpNotificationPermissionLauncher =
+        registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
+            McpBaseRuntime.onNotificationPermissionResult(this, granted);
+            McpBaseRuntime.startServer(this);
+        });
 
     private static final String LOG_TAG = "TermuxActivity";
 
@@ -263,6 +280,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mProperties = TermuxAppSharedProperties.getProperties();
         reloadProperties();
 
+        mAppliedAppLanguage = TermuxLocaleUtils.getSavedLanguage(this);
         setActivityTheme();
 
         super.onCreate(savedInstanceState);
@@ -361,7 +379,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     public void onResume() {
         super.onResume();
 
-        if (!TextUtils.equals(mAppliedAppTheme, TermuxAppThemeUtils.getSavedAppTheme(this))) {
+        if (!TextUtils.equals(mAppliedAppTheme, TermuxAppThemeUtils.getSavedAppTheme(this)) ||
+                !TextUtils.equals(mAppliedAppLanguage, TermuxLocaleUtils.getSavedLanguage(this))) {
             recreate();
             return;
         }
@@ -737,6 +756,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return false;
         });
 
+        mBottomNavigation.setOnItemReselectedListener(item -> {
+            if (mIsUpdatingBottomNavSelection) return;
+            if (item.getItemId() == R.id.nav_settings) {
+                resetSettingsTabToRoot();
+            }
+        });
+
         int initialTab;
         if (savedInstanceState != null) {
             initialTab = savedInstanceState.getInt(ARG_CURRENT_TAB, TAB_DASHBOARD);
@@ -756,6 +782,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         applyUiNavigationPreferences();
         switchTab(initialTab);
+        mTabsInitialized = true;
     }
 
     @SuppressLint("RtlHardcoded")
@@ -826,6 +853,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         getSupportFragmentManager().addOnBackStackChangedListener(this::updateSettingsTabHeader);
         updateSettingsTabHeader();
+    }
+
+    private void resetSettingsTabToRoot() {
+        FragmentManager fm = getSupportFragmentManager();
+        if (!fm.isStateSaved() && fm.getBackStackEntryCount() > 0) {
+            fm.popBackStack(null, FragmentManager.POP_BACK_STACK_INCLUSIVE);
+        }
     }
 
     private void updateSettingsTabHeader() {
@@ -928,7 +962,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     private void switchTab(int tab, boolean updateBottomNav) {
+        int previousTab = mCurrentTab;
         mCurrentTab = tab;
+
+        if (mTabsInitialized && ((previousTab == TAB_SETTINGS && tab != TAB_SETTINGS)
+            || (previousTab != TAB_SETTINGS && tab == TAB_SETTINGS))) {
+            resetSettingsTabToRoot();
+        }
 
         if (tab == TAB_MCP) {
             ensureMcpViewMounted();
@@ -1268,6 +1308,27 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         Logger.logVerbose(LOG_TAG, "onActivityResult: requestCode: " + requestCode + ", resultCode: "  + resultCode + ", data: "  + IntentUtils.getIntentString(data));
         if (requestCode == PermissionUtils.REQUEST_GRANT_STORAGE_PERMISSION) {
             requestStoragePermission(true);
+        }
+    }
+
+    public void toggleMcpServerFromDashboard() {
+        McpDashboardSnapshot snapshot = McpBaseRuntime.getDashboardSnapshot(this);
+        ServerStatus status = snapshot.getStatus();
+        if (status == ServerStatus.RUNNING || status == ServerStatus.STARTING) {
+            McpBaseRuntime.stopServer(this);
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            boolean granted = ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                == PackageManager.PERMISSION_GRANTED;
+            if (granted) {
+                McpBaseRuntime.onNotificationPermissionResult(this, true);
+                McpBaseRuntime.startServer(this);
+            } else {
+                mMcpNotificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS);
+            }
+        } else {
+            McpBaseRuntime.startServer(this);
         }
     }
 

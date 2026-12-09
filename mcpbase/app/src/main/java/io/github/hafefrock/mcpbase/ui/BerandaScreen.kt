@@ -559,7 +559,7 @@ fun BerandaScreen(
               ConnectionTestResult.Testing ->
                 stringResource(R.string.beranda_testing_connection) to colorScheme.onSurfaceVariant
               is ConnectionTestResult.Success ->
-                "OK · ${testResult.toolCount} tools aktif" to colorScheme.primary
+                stringResource(R.string.beranda_test_ok_format, testResult.toolCount) to colorScheme.primary
               is ConnectionTestResult.Failure -> testResult.message to colorScheme.error
               null -> "" to colorScheme.onSurfaceVariant
             }

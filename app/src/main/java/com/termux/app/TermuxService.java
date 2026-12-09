@@ -128,6 +128,21 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
         });
     }
 
+    public static int getActiveSessionsCount() {
+        TermuxService instance = sActiveInstance;
+        return instance != null ? instance.getTermuxSessionsSize() : 0;
+    }
+
+    public static void refreshNotificationForGroupChange() {
+        TermuxService instance = sActiveInstance;
+        if (instance == null) return;
+        instance.mHandler.post(() -> {
+            if (!instance.mWantsToStop) {
+                instance.updateNotification();
+            }
+        });
+    }
+
     @Override
     protected void attachBaseContext(Context newBase) {
         super.attachBaseContext(TermuxLocaleUtils.wrapContext(newBase));
@@ -211,6 +226,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
 
         SystemEventReceiver.unregisterPackageUpdateEvents(this);
 
+        McpBaseRuntime.clearTerminalNotificationState(this);
         runStopForeground();
     }
 
@@ -246,6 +262,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
     /** Request to stop service. */
     private void requestStopService() {
         Logger.logDebug(LOG_TAG, "Requesting to stop service");
+        McpBaseRuntime.clearTerminalNotificationState(this);
         runStopForeground();
         stopSelf();
     }
@@ -840,13 +857,16 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
         // Set notification text
         int sessionCount = getTermuxSessionsSize();
         int taskCount = mShellManager.mTermuxTasks.size();
-        String notificationText = sessionCount + " session" + (sessionCount == 1 ? "" : "s");
+        String baseStatusText = sessionCount + " session" + (sessionCount == 1 ? "" : "s");
         if (taskCount > 0) {
-            notificationText += ", " + taskCount + " task" + (taskCount == 1 ? "" : "s");
+            baseStatusText += ", " + taskCount + " task" + (taskCount == 1 ? "" : "s");
         }
 
         final boolean wakeLockHeld = mWakeLock != null;
+        String notificationText = baseStatusText;
         if (wakeLockHeld) notificationText += " (wake lock held)";
+
+        boolean grouped = McpBaseRuntime.updateTerminalNotificationState(this, baseStatusText, wakeLockHeld);
 
 
         // Set notification priority
@@ -864,6 +884,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
 
         // No need to show a timestamp:
         builder.setShowWhen(false);
+        builder.setOnlyAlertOnce(true);
 
         // Set notification icon
         builder.setSmallIcon(R.drawable.ic_service_notification);
@@ -873,6 +894,13 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
 
         // TermuxSessions are always ongoing
         builder.setOngoing(true);
+
+        if (grouped) {
+            builder.setGroup(McpBaseRuntime.getActiveServicesNotificationGroupKey());
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                builder.setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY);
+            }
+        }
 
 
         // Set Exit button action

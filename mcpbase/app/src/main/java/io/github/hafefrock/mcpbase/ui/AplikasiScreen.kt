@@ -40,8 +40,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.hafefrock.mcpbase.R
+import io.github.hafefrock.mcpbase.apps.DeviceMcpApp
 import io.github.hafefrock.mcpbase.apps.FilesMcpApp
+import io.github.hafefrock.mcpbase.apps.InstalledAppsMcpApp
 import io.github.hafefrock.mcpbase.apps.McpAppSummary
+import io.github.hafefrock.mcpbase.apps.NotesMcpApp
+import io.github.hafefrock.mcpbase.apps.ScreenMcpApp
+import io.github.hafefrock.mcpbase.apps.TermuxMcpApp
 import io.github.hafefrock.mcpbase.connector.ExternalConnectorCandidate
 import io.github.hafefrock.mcpbase.connector.ExternalConnectorDiscoveryUiState
 import io.github.hafefrock.mcpbase.ui.theme.AppTheme
@@ -193,7 +198,7 @@ fun AplikasiScreen(
         }
 
         item(key = "add_button") {
-          val addLabel = "Pindai connector eksternal"
+          val addLabel = stringResource(R.string.aplikasi_scan_external_button)
           OutlinedButton(
             onClick = onAddAppClick,
             shape = CyberShapes.button(theme),
@@ -238,19 +243,26 @@ fun AplikasiScreen(
   }
 
   candidateForConsent?.let { candidate ->
+    val noneLabel = stringResource(R.string.external_connector_capabilities_none)
+    val capsText = candidate.capabilities.sorted().joinToString().ifBlank { noneLabel }
     AlertDialog(
       onDismissRequest = { candidateForConsent = null },
-      title = { Text("Setujui connector eksternal?") },
+      title = { Text(stringResource(R.string.dialog_external_consent_title)) },
       text = {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-          Text("Nama: ${candidate.displayName}")
-          Text("Package: ${candidate.packageName}")
-          Text("Versi: ${candidate.versionName} (${candidate.versionCode})")
-          Text("Signer SHA-256: ${candidate.signerSha256}")
-          Text("Capabilities: ${candidate.capabilities.sorted().joinToString().ifBlank { "Tidak dicantumkan" }}")
+          Text(stringResource(R.string.external_connector_name_format, candidate.displayName))
+          Text(stringResource(R.string.external_connector_package_format, candidate.packageName))
           Text(
-            text =
-              "Peringatan: connector eksternal dapat menjalankan kode dan melakukan aksi sesuai tool yang disediakannya. Setujui hanya jika Anda mempercayai aplikasi dan signer ini.",
+            stringResource(
+              R.string.external_connector_version_format,
+              candidate.versionName,
+              candidate.versionCode,
+            ),
+          )
+          Text(stringResource(R.string.external_connector_signer_format, candidate.signerSha256))
+          Text(stringResource(R.string.external_connector_capabilities_format, capsText))
+          Text(
+            text = stringResource(R.string.dialog_external_consent_warning),
             color = colorScheme.error,
           )
         }
@@ -262,11 +274,13 @@ fun AplikasiScreen(
             onApproveExternalConnector(candidate)
           },
         ) {
-          Text("Saya setuju dan aktifkan")
+          Text(stringResource(R.string.dialog_external_consent_confirm))
         }
       },
       dismissButton = {
-        TextButton(onClick = { candidateForConsent = null }) { Text("Batal") }
+        TextButton(onClick = { candidateForConsent = null }) {
+          Text(stringResource(R.string.dialog_cancel))
+        }
       },
     )
   }
@@ -280,19 +294,24 @@ private fun ExternalConnectorDiscoverySection(
   onReject: (ExternalConnectorCandidate) -> Unit,
 ) {
   val colorScheme = MaterialTheme.colorScheme
+  val noneCapabilitiesLabel = stringResource(R.string.external_connector_capabilities_none)
+  val unknownPackageLabel = stringResource(R.string.external_connector_unknown_package)
   Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
     Text(
-      text = "Connector eksternal yang ditemukan",
+      text = stringResource(R.string.aplikasi_external_discovered_title),
       style = MaterialTheme.typography.titleMedium,
       color = colorScheme.onSurface,
     )
     if (state.isScanning) {
-      Text("Sedang memindai aplikasi dan memvalidasi identitas…", color = colorScheme.primary)
+      Text(
+        text = stringResource(R.string.aplikasi_external_scanning),
+        color = colorScheme.primary,
+      )
     }
     val result = state.result
     if (result == null && !state.isScanning) {
       Text(
-        "Belum ada hasil pemindaian. Ketuk tombol pindai untuk mencari connector.",
+        text = stringResource(R.string.aplikasi_external_no_scan_yet),
         style = MaterialTheme.typography.bodySmall,
         color = colorScheme.onSurfaceVariant,
       )
@@ -301,6 +320,7 @@ private fun ExternalConnectorDiscoverySection(
       val issueReason = result.issues.firstOrNull {
         it.packageName == candidate.packageName || it.connectorId == candidate.connectorId
       }?.reason
+      val capsText = candidate.capabilities.sorted().joinToString().ifBlank { noneCapabilitiesLabel }
       Surface(
         color = colorScheme.surface,
         shape = CyberShapes.card(theme),
@@ -312,17 +332,40 @@ private fun ExternalConnectorDiscoverySection(
           verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
           Text(candidate.displayName, style = MaterialTheme.typography.titleSmall)
-          Text("Package: ${candidate.packageName}", style = MaterialTheme.typography.bodySmall)
-          Text("Versi: ${candidate.versionName} (${candidate.versionCode})", style = MaterialTheme.typography.bodySmall)
-          Text("Signer SHA-256: ${candidate.signerSha256}", style = MaterialTheme.typography.bodySmall)
           Text(
-            "Capabilities: ${candidate.capabilities.sorted().joinToString().ifBlank { "Tidak dicantumkan" }}",
+            stringResource(R.string.external_connector_package_format, candidate.packageName),
             style = MaterialTheme.typography.bodySmall,
           )
-          issueReason?.let { Text("Issue: $it", color = colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+          Text(
+            stringResource(
+              R.string.external_connector_version_format,
+              candidate.versionName,
+              candidate.versionCode,
+            ),
+            style = MaterialTheme.typography.bodySmall,
+          )
+          Text(
+            stringResource(R.string.external_connector_signer_format, candidate.signerSha256),
+            style = MaterialTheme.typography.bodySmall,
+          )
+          Text(
+            stringResource(R.string.external_connector_capabilities_format, capsText),
+            style = MaterialTheme.typography.bodySmall,
+          )
+          issueReason?.let {
+            Text(
+              stringResource(R.string.external_connector_issue_format, it),
+              color = colorScheme.error,
+              style = MaterialTheme.typography.bodySmall,
+            )
+          }
           Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TextButton(onClick = { onApprove(candidate) }) { Text("Tinjau persetujuan") }
-            TextButton(onClick = { onReject(candidate) }) { Text("Tolak") }
+            TextButton(onClick = { onApprove(candidate) }) {
+              Text(stringResource(R.string.aplikasi_external_review_button))
+            }
+            TextButton(onClick = { onReject(candidate) }) {
+              Text(stringResource(R.string.aplikasi_external_reject_button))
+            }
           }
         }
       }
@@ -334,8 +377,18 @@ private fun ExternalConnectorDiscoverySection(
         modifier = Modifier.fillMaxWidth(),
       ) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-          Text("Tidak dapat digunakan: ${issue.packageName.ifBlank { "Package tidak diketahui" }}")
-          issue.connectorId?.let { Text("Connector: $it", style = MaterialTheme.typography.bodySmall) }
+          Text(
+            stringResource(
+              R.string.external_connector_unusable_format,
+              issue.packageName.ifBlank { unknownPackageLabel },
+            ),
+          )
+          issue.connectorId?.let {
+            Text(
+              stringResource(R.string.external_connector_id_format, it),
+              style = MaterialTheme.typography.bodySmall,
+            )
+          }
           Text(issue.reason, color = colorScheme.onErrorContainer, style = MaterialTheme.typography.bodySmall)
         }
       }
@@ -348,9 +401,12 @@ private fun ExternalConnectorDiscoverySection(
         modifier = Modifier.fillMaxWidth(),
       ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-          Text("Snapshot daftar tool tersimpan", style = MaterialTheme.typography.titleSmall)
           Text(
-            "Ini hanya catatan terakhir. McpBase tidak memakai snapshot cache untuk mengekspos atau menjalankan tool.",
+            stringResource(R.string.aplikasi_external_cached_tools_title),
+            style = MaterialTheme.typography.titleSmall,
+          )
+          Text(
+            stringResource(R.string.aplikasi_external_cached_tools_desc),
             style = MaterialTheme.typography.bodySmall,
             color = colorScheme.onSurfaceVariant,
           )
@@ -358,12 +414,20 @@ private fun ExternalConnectorDiscoverySection(
             Spacer(modifier = Modifier.height(4.dp))
             Text("${cached.connectorId} · ${cached.packageName}", style = MaterialTheme.typography.bodyMedium)
             Text(
-              "Versi saat dicatat: ${cached.versionName} (${cached.versionCode}) · ${cached.toolCount} tool",
+              stringResource(
+                R.string.aplikasi_external_cached_tools_version_format,
+                cached.versionName,
+                cached.versionCode,
+                cached.toolCount,
+              ),
               style = MaterialTheme.typography.bodySmall,
               color = colorScheme.onSurfaceVariant,
             )
             Text(
-              "Terakhir diperbarui: ${DateFormat.format("dd MMM yyyy, HH:mm", Date(cached.fetchedAtEpochMillis))}",
+              stringResource(
+                R.string.aplikasi_external_last_updated_format,
+                DateFormat.format("dd MMM yyyy, HH:mm", Date(cached.fetchedAtEpochMillis)).toString(),
+              ),
               style = MaterialTheme.typography.bodySmall,
               color = colorScheme.onSurfaceVariant,
             )
@@ -379,9 +443,12 @@ private fun ExternalConnectorDiscoverySection(
         modifier = Modifier.fillMaxWidth(),
       ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-          Text("Riwayat connector yang pernah ditemukan", style = MaterialTheme.typography.titleSmall)
           Text(
-            "Catatan lokal ini hanya riwayat. Connector tetap harus ditemukan dan identitasnya divalidasi ulang sebelum dapat disetujui atau diaktifkan.",
+            stringResource(R.string.aplikasi_external_history_title),
+            style = MaterialTheme.typography.titleSmall,
+          )
+          Text(
+            stringResource(R.string.aplikasi_external_history_desc),
             style = MaterialTheme.typography.bodySmall,
             color = colorScheme.onSurfaceVariant,
           )
@@ -390,12 +457,20 @@ private fun ExternalConnectorDiscoverySection(
             Text(snapshot.displayName, style = MaterialTheme.typography.bodyMedium)
             Text("${snapshot.connectorId} · ${snapshot.packageName}", style = MaterialTheme.typography.bodySmall)
             Text(
-              "Versi terakhir terlihat: ${snapshot.versionName} (${snapshot.versionCode}) · kontrak ${snapshot.contractVersion}",
+              stringResource(
+                R.string.aplikasi_external_history_version_format,
+                snapshot.versionName,
+                snapshot.versionCode,
+                snapshot.contractVersion,
+              ),
               style = MaterialTheme.typography.bodySmall,
               color = colorScheme.onSurfaceVariant,
             )
             Text(
-              "Terakhir ditemukan: ${DateFormat.format("dd MMM yyyy, HH:mm", Date(snapshot.lastSeenEpochMillis))}",
+              stringResource(
+                R.string.aplikasi_external_last_seen_format,
+                DateFormat.format("dd MMM yyyy, HH:mm", Date(snapshot.lastSeenEpochMillis)).toString(),
+              ),
               style = MaterialTheme.typography.bodySmall,
               color = colorScheme.onSurfaceVariant,
             )
@@ -404,7 +479,10 @@ private fun ExternalConnectorDiscoverySection(
       }
     }
     if (result != null && result.candidates.isEmpty() && result.issues.isEmpty() && !state.isScanning) {
-      Text("Tidak ada connector eksternal yang ditemukan.", color = colorScheme.onSurfaceVariant)
+      Text(
+        stringResource(R.string.aplikasi_external_none_found),
+        color = colorScheme.onSurfaceVariant,
+      )
     }
   }
 }
@@ -441,6 +519,11 @@ private fun AppRow(
       else -> stringResource(R.string.aplikasi_inactive_format, app.id)
     }
 
+  val displayName = localizedAppName(app)
+  val noneCapabilitiesLabel = stringResource(R.string.external_connector_capabilities_none)
+  val unavailableLabel = stringResource(R.string.external_connector_unavailable)
+  val unknownStatusLabel = stringResource(R.string.external_connector_status_unknown)
+
   val rowModifier =
     Modifier.fillMaxWidth()
       .let { base -> if (onRowClick != null) base.clickable(onClick = onRowClick) else base }
@@ -471,9 +554,9 @@ private fun AppRow(
         Text(
           text =
             when (theme) {
-              AppTheme.DEFAULT -> app.name
-              AppTheme.CYBERPUNK -> app.name.uppercase()
-              AppTheme.HACKER -> "> ${app.name.lowercase()}"
+              AppTheme.DEFAULT -> displayName
+              AppTheme.CYBERPUNK -> displayName.uppercase()
+              AppTheme.HACKER -> "> ${displayName.lowercase()}"
             },
           style =
             if (isStylized) {
@@ -514,34 +597,54 @@ private fun AppRow(
       if (app.isExternal) {
         Spacer(modifier = Modifier.height(6.dp))
         Text(
-          text = "Package: ${app.packageName.orEmpty()} · Versi: ${app.versionName ?: "?"}",
+          text =
+            stringResource(
+              R.string.external_connector_row_package_version_format,
+              app.packageName.orEmpty(),
+              app.versionName ?: "?",
+            ),
           style = MaterialTheme.typography.bodySmall,
           color = colorScheme.onSurfaceVariant,
         )
         Text(
-          text = "Fingerprint SHA-256: ${app.signerSha256 ?: "Tidak tersedia"}",
+          text =
+            stringResource(
+              R.string.external_connector_row_fingerprint_format,
+              app.signerSha256 ?: unavailableLabel,
+            ),
           style = MaterialTheme.typography.bodySmall,
           color = colorScheme.onSurfaceVariant,
         )
         Text(
-          text = "Capabilities: ${app.capabilities.sorted().joinToString().ifBlank { "Tidak dicantumkan" }}",
+          text =
+            stringResource(
+              R.string.external_connector_capabilities_format,
+              app.capabilities.sorted().joinToString().ifBlank { noneCapabilitiesLabel },
+            ),
           style = MaterialTheme.typography.bodySmall,
           color = colorScheme.onSurfaceVariant,
         )
         Text(
-          text = "Status: ${app.connectionStatus ?: "tidak diketahui"} · ${app.tools.size} tools",
+          text =
+            stringResource(
+              R.string.external_connector_row_status_format,
+              app.connectionStatus ?: unknownStatusLabel,
+              app.tools.size,
+            ),
           style = MaterialTheme.typography.bodySmall,
           color = if (app.isActive) colorScheme.primary else colorScheme.onSurfaceVariant,
         )
         app.connectionReason?.let { reason ->
           Text(
-            text = "Alasan: $reason",
+            text = stringResource(R.string.external_connector_row_reason_format, reason),
             style = MaterialTheme.typography.bodySmall,
             color = colorScheme.error,
           )
         }
         if (onRevokeApproval != null) {
-          TextButton(onClick = onRevokeApproval) { Text("Cabut persetujuan") }
+          TextButton(onClick = onRevokeApproval) {
+            Text(stringResource(R.string.aplikasi_external_revoke_button))
+          }
         }
       }
     }
@@ -561,5 +664,20 @@ private fun AppRow(
         ),
       modifier = Modifier.minimumInteractiveComponentSize().testTag("app_toggle_${app.id}"),
     )
+  }
+}
+
+@Composable
+private fun localizedAppName(app: McpAppSummary): String {
+  if (app.isExternal) return app.name
+  return when (app.id) {
+    "demo" -> stringResource(R.string.app_display_demo)
+    NotesMcpApp.ID -> stringResource(R.string.app_display_notes)
+    DeviceMcpApp.ID -> stringResource(R.string.app_display_device)
+    FilesMcpApp.ID -> stringResource(R.string.app_display_files)
+    ScreenMcpApp.ID -> stringResource(R.string.app_display_screen)
+    TermuxMcpApp.ID -> stringResource(R.string.app_display_termux)
+    InstalledAppsMcpApp.ID -> stringResource(R.string.app_display_installed_apps)
+    else -> app.name
   }
 }

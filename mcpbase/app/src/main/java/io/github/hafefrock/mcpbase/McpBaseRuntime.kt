@@ -5,22 +5,30 @@ import android.content.Context
 import android.content.Intent
 import android.view.View
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import io.github.hafefrock.mcpbase.apps.FilesMcpApp
 import io.github.hafefrock.mcpbase.apps.TermuxHostBridge
 import io.github.hafefrock.mcpbase.apps.TermuxMcpApp
 import io.github.hafefrock.mcpbase.server.ServerStatus
+import io.github.hafefrock.mcpbase.service.ActiveServiceNotificationCoordinator
 import io.github.hafefrock.mcpbase.service.McpForegroundService
+import io.github.hafefrock.mcpbase.service.McpQuickSettingsTileService
 import io.github.hafefrock.mcpbase.tunnel.AndroidSecurityProviders
 import io.github.hafefrock.mcpbase.tunnel.TunnelState
 import io.github.hafefrock.mcpbase.ui.McpBaseApp
 import io.github.hafefrock.mcpbase.ui.McpSettingsScreen
+import io.github.hafefrock.mcpbase.ui.TerminalSettingsCallbacks
+import io.github.hafefrock.mcpbase.ui.TerminalSettingsScreen
+import io.github.hafefrock.mcpbase.ui.TerminalSettingsStateHolder
 import io.github.hafefrock.mcpbase.ui.theme.AppTheme
+import io.github.hafefrock.mcpbase.ui.theme.McpBaseTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -57,15 +65,36 @@ fun interface WakeLockSyncListener {
   fun onWakeLockChanged(enabled: Boolean)
 }
 
+fun interface McpLocaleContextProvider {
+  fun wrap(context: Context): Context
+}
+
 object McpBaseRuntime {
   @Volatile private var containerInstance: McpBaseContainer? = null
   @Volatile private var launchActivityClass: Class<out Activity> = MainActivity::class.java
   @Volatile private var launchIntentCustomizer: McpLaunchIntentCustomizer? = null
   @Volatile private var termuxHostBridge: TermuxHostBridge? = null
+  @Volatile private var localeContextProvider: McpLocaleContextProvider? = null
   @Volatile private var cachedWakeLockEnabled: Boolean? = null
   @Volatile private var wakeLockSyncListener: WakeLockSyncListener? = null
   @Volatile private var wakeLockObserverJob: Job? = null
   private val runtimeScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+  @JvmStatic
+  fun setLocaleContextProvider(provider: McpLocaleContextProvider?) {
+    localeContextProvider = provider
+  }
+
+  @JvmStatic
+  fun wrapLocaleContext(context: Context): Context = localeContextProvider?.wrap(context) ?: context
+
+  @JvmStatic
+  fun refreshLocale(context: Context) {
+    val appContext = context.applicationContext
+    ActiveServiceNotificationCoordinator.refreshAll(appContext)
+    McpQuickSettingsTileService.requestRefresh(appContext)
+    containerInstance?.externalConnectorManager?.refreshInBackground()
+  }
 
   @JvmStatic
   @JvmOverloads
@@ -119,6 +148,11 @@ object McpBaseRuntime {
   }
 
   @JvmStatic
+  fun onNotificationPermissionResult(context: Context, granted: Boolean) {
+    getOrCreateContainer(context).notificationPermissionDenied.value = !granted
+  }
+
+  @JvmStatic
   fun isWakeLockEnabled(context: Context): Boolean {
     cachedWakeLockEnabled?.let { return it }
     val value = runBlocking(Dispatchers.IO) {
@@ -159,6 +193,43 @@ object McpBaseRuntime {
   }
 
   @JvmStatic
+  fun setTerminalNotificationRefreshListener(listener: Runnable?) {
+    ActiveServiceNotificationCoordinator.setTerminalRefreshCallback(
+      if (listener != null) {
+        { listener.run() }
+      } else {
+        null
+      },
+    )
+  }
+
+  @JvmStatic
+  fun updateTerminalNotificationState(
+    context: Context,
+    statusText: String,
+    wakeLockHeld: Boolean,
+  ): Boolean {
+    return ActiveServiceNotificationCoordinator.updateTerminalState(
+      context = context,
+      summary = ActiveServiceNotificationCoordinator.TerminalSummary(
+        statusText = statusText,
+        wakeLockHeld = wakeLockHeld,
+      ),
+    )
+  }
+
+  @JvmStatic
+  fun clearTerminalNotificationState(context: Context) {
+    ActiveServiceNotificationCoordinator.updateTerminalState(context, null)
+  }
+
+  @JvmStatic
+  fun getActiveServicesNotificationGroupKey(): String = ActiveServiceNotificationCoordinator.GROUP_KEY
+
+  @JvmStatic
+  fun isActiveServicesNotificationGrouped(): Boolean = ActiveServiceNotificationCoordinator.isGrouped()
+
+  @JvmStatic
   fun createLaunchIntent(context: Context): Intent {
     return Intent(context, launchActivityClass).apply {
       launchIntentCustomizer?.customize(this)
@@ -194,6 +265,31 @@ object McpBaseRuntime {
           contentWindowInsets = WindowInsets(0, 0, 0, 0),
           showHeader = false,
         )
+      }
+    }
+  }
+
+  @JvmStatic
+  fun createTerminalSettingsComposeView(
+    context: Context,
+    stateHolder: TerminalSettingsStateHolder,
+    callbacks: TerminalSettingsCallbacks,
+  ): View {
+    val container = getOrCreateContainer(context)
+    return ComposeView(context).apply {
+      setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
+      setContent {
+        val selectedTheme by
+          container.themePreferencesStore.selectedThemeFlow.collectAsStateWithLifecycle(
+            initialValue = container.themePreferencesStore.currentTheme,
+          )
+        val uiState by stateHolder.state.collectAsStateWithLifecycle()
+        McpBaseTheme(appTheme = selectedTheme) {
+          TerminalSettingsScreen(
+            uiState = uiState,
+            callbacks = callbacks,
+          )
+        }
       }
     }
   }

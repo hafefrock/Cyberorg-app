@@ -235,7 +235,7 @@
     <string name="pref_allow_external_apps_on">Aktif. AI/MCP dapat menjalankan perintah terminal langsung, dan aplikasi luar berizin RUN_COMMAND diizinkan (allow-external-apps = true).</string>
     <string name="pref_allow_external_apps_off">Nonaktif. Eksekusi terminal AI/MCP maupun permintaan RUN_COMMAND dari aplikasi luar diblokir.</string>
     <string name="pref_unified_wakelock_title">WakeLock (Cegah Tidur)</string>
-    <string name="pref_unified_wakelock_on">Aktif. Otomatis menjaga CPU &amp; Wi-Fi tetap hidup selama sesi Terminal atau server MCP berjalan.</string>
+    <string name="pref_unified_wakelock_on">Aktif. Otomatis menjaga CPU &amp; Wi-Fi tetap hidup selama sesi Terminal atau MCP Base berjalan.</string>
     <string name="pref_unified_wakelock_off">Nonaktif. Perangkat dapat tidur normal kecuali dinyalakan lewat pengaturan, Dasbor, atau notifikasi.</string>
     <string name="pref_all_files_access_title">Akses Semua File</string>
     <string name="pref_all_files_access_on">Aktif · Terminal (~/storage) &amp; MCP Files siap</string>
@@ -243,6 +243,9 @@
     <string name="pref_battery_unrestricted_title">Baterai Tidak Dibatasi</string>
     <string name="pref_battery_unrestricted_on">Tidak dibatasi · Berjalan stabil di latar belakang</string>
     <string name="pref_battery_unrestricted_off">Dioptimalkan · Ketuk untuk mengecualikan dari penghemat baterai</string>
+    <string name="pref_notifications_permission_title">Izin Notifikasi</string>
+    <string name="pref_notifications_permission_on">Diizinkan · Notifikasi layanan Terminal, Termux:API &amp; MCP aktif</string>
+    <string name="pref_notifications_permission_off">Diblokir · Ketuk untuk mengaktifkan notifikasi Termux &amp; MCP</string>
     <string name="termux_ui_navigation_header">Navigasi &amp; Tampilan</string>
     <string name="pref_app_language_title">Bahasa</string>
     <string name="pref_app_language_indonesian">Bahasa Indonesia</string>
@@ -514,7 +517,7 @@
 
     <!-- Tab MCP & Kartu MCP Dashboard -->
     <string name="tab_mcp">MCP</string>
-    <string name="dashboard_mcp_card_title">Server MCP</string>
+    <string name="dashboard_mcp_card_title">MCP Base</string>
     <string name="dashboard_mcp_status_running">Berjalan</string>
     <string name="dashboard_mcp_status_starting">Memulai…</string>
     <string name="dashboard_mcp_status_stopped">Mati</string>
@@ -529,5 +532,22 @@
     <string name="dashboard_mcp_action_open_tab">Buka MCP</string>
     <string name="pref_mcp_entry_title">MCP</string>
     <string name="pref_mcp_entry_summary">Pengaturan server, tunnel, keamanan token &amp; akses sistem</string>
+    <string name="pref_terminal_entry_title">TERMINAL</string>
+    <string name="pref_terminal_entry_summary">Pengaturan workspace, shell &amp; sesi Termux</string>
+    <string name="terminal_settings_overview_active_fmt">Terminal Aktif (%1$d sesi)</string>
+    <string name="terminal_settings_overview_idle">Terminal Siaga</string>
+    <string name="terminal_settings_overview_subtitle_fmt">Mengambang: %1$s · Otomatisasi: %2$d aturan</string>
+    <string name="terminal_settings_badge_sessions_fmt">%1$d Sesi</string>
+    <string name="terminal_settings_badge_ready">Siap</string>
+    <string name="terminal_settings_status_active">Aktif</string>
+    <string name="terminal_settings_status_inactive">Nonaktif</string>
+    <string name="terminal_settings_status_needs_permission">Perlu izin</string>
+    <string name="terminal_settings_section_display">Ruang Kerja &amp; Tampilan</string>
+    <string name="terminal_settings_section_automation_api">Otomatisasi &amp; API</string>
+    <string name="terminal_settings_section_core">Inti Terminal &amp; Lanjutan</string>
+    <string name="terminal_settings_section_plugins">Plugin Terpasang</string>
+    <string name="terminal_settings_overlay_perm_title">Izin Tampil di Atas Aplikasi</string>
+    <string name="terminal_settings_overlay_perm_granted">Izin overlay aktif untuk terminal mengambang</string>
+    <string name="terminal_settings_overlay_perm_missing">Diperlukan agar jendela mengambang dapat tampil</string>
 
 </resources>

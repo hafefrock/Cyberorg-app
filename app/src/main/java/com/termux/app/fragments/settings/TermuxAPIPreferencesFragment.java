@@ -84,14 +84,6 @@ public class TermuxAPIPreferencesFragment extends PreferenceFragmentCompat {
             enabledSwitch.setChecked(prefs == null || prefs.isBuiltinApiEnabled());
         }
 
-        Preference permPref = findPreference("api_notification_permission");
-        if (permPref != null) {
-            permPref.setOnPreferenceClickListener(p -> {
-                openAppNotificationSettings(context);
-                return true;
-            });
-        }
-
         Preference testToast = findPreference("api_test_toast");
         if (testToast != null) {
             testToast.setOnPreferenceClickListener(p -> {
@@ -154,14 +146,6 @@ public class TermuxAPIPreferencesFragment extends PreferenceFragmentCompat {
     }
 
     private void refreshStatuses(@NonNull Context context) {
-        Preference permPref = findPreference("api_notification_permission");
-        if (permPref != null) {
-            boolean enabled = NotificationManagerCompat.from(context).areNotificationsEnabled();
-            permPref.setSummary(enabled
-                ? R.string.api_pref_notif_perm_granted
-                : R.string.api_pref_notif_perm_denied);
-        }
-
         Preference installCli = findPreference("api_install_cli");
         if (installCli != null) {
             if (!BuiltinApiCliInstaller.isBootstrapBinReady()) {

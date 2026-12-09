@@ -1,0 +1,33 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24"
+    android:tint="#FFFFFF">
+    <!-- Terminal prompt chevron (>) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M2,5H4.9L10.2,12L4.9,19H2L7.3,12L2,5Z" />
+
+    <!-- Terminal prompt underscore (_) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M9.6,16.8H17.6V19.2H9.6V16.8Z" />
+
+    <!-- Compact MCP 3-node network cluster in upper-right -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M17.2,2.4A2.1,2.1 0,1 1,17.2 6.6A2.1,2.1 0,1 1,17.2 2.4Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M13.7,9.3A1.9,1.9 0,1 1,13.7 13.1A1.9,1.9 0,1 1,13.7 9.3Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M20.7,9.3A1.9,1.9 0,1 1,20.7 13.1A1.9,1.9 0,1 1,20.7 9.3Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M16.5,5.3L17.9,6L14.5,11.6L13.1,10.9Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M16.5,6L17.9,5.3L21.3,10.9L19.9,11.6Z" />
+</vector>

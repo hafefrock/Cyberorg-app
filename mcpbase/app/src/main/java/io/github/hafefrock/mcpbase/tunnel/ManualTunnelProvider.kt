@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.asStateFlow
 
 class ManualTunnelProvider(
   private val prefsStore: TunnelPreferencesStore,
+  private val messages: TunnelMessages = DefaultTunnelMessages,
 ) : TunnelProvider {
   override val id: String = ID
   override val displayName: String = "Manual URL"
@@ -39,10 +40,10 @@ class ManualTunnelProvider(
   }
 
   private fun stateForUrl(url: String): TunnelState {
-    if (url.isEmpty()) return TunnelState.Error("URL publik manual belum diisi")
+    if (url.isEmpty()) return TunnelState.Error(messages.manualEmptyUrl())
     val parsed = runCatching { URI(url) }.getOrNull()
     if (parsed?.scheme != "https" || parsed.host.isNullOrBlank()) {
-      return TunnelState.Error("URL tunnel manual harus memakai HTTPS")
+      return TunnelState.Error(messages.manualHttpsRequired())
     }
     return TunnelState.Running(url)
   }

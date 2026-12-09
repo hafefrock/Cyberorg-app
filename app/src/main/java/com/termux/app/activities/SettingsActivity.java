@@ -1,18 +1,24 @@
 package com.termux.app.activities;
 
+import android.Manifest;
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
+import android.os.SystemClock;
 import android.provider.Settings;
 import android.text.TextUtils;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.app.NotificationManagerCompat;
+import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceDataStore;
@@ -23,8 +29,6 @@ import androidx.preference.SwitchPreferenceCompat;
 import com.termux.R;
 import com.termux.app.TermuxActivity;
 import com.termux.app.TermuxInstaller;
-import com.termux.app.automation.AutomationRepository;
-import com.termux.app.floating.FloatingTerminalService;
 import com.termux.app.theme.TermuxAppThemeUtils;
 import com.termux.shared.activities.ReportActivity;
 import com.termux.shared.activity.ActivityUtils;
@@ -35,12 +39,8 @@ import com.termux.app.models.UserAction;
 import com.termux.shared.interact.ShareUtils;
 import com.termux.shared.android.PackageUtils;
 import com.termux.shared.termux.file.TermuxFileUtils;
-import com.termux.shared.termux.settings.preferences.TermuxAPIAppSharedPreferences;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
-import com.termux.shared.termux.settings.preferences.TermuxFloatAppSharedPreferences;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
-import com.termux.shared.termux.settings.preferences.TermuxTaskerAppSharedPreferences;
-import com.termux.shared.termux.settings.preferences.TermuxWidgetAppSharedPreferences;
 import com.termux.shared.termux.settings.properties.TermuxAppSharedProperties;
 import com.termux.shared.android.AndroidUtils;
 import com.termux.shared.termux.TermuxConstants;
@@ -114,8 +114,25 @@ public class SettingsActivity extends AppCompatActivity implements PreferenceFra
 
     public static class RootPreferencesFragment extends PreferenceFragmentCompat {
 
-        private boolean mPendingFloatingPermission = false;
         private boolean mPendingAllFilesPermission = false;
+        private long mNotificationPermissionRequestStartMs = 0L;
+        private ActivityResultLauncher<String> mNotificationPermissionLauncher;
+
+        @Override
+        public void onCreate(Bundle savedInstanceState) {
+            super.onCreate(savedInstanceState);
+            mNotificationPermissionLauncher = registerForActivityResult(
+                new ActivityResultContracts.RequestPermission(),
+                granted -> {
+                    Context context = getContext();
+                    if (context == null) return;
+                    McpBaseRuntime.onNotificationPermissionResult(context, granted);
+                    syncSystemAccessPreferences(context);
+                    if (!granted && (SystemClock.elapsedRealtime() - mNotificationPermissionRequestStartMs) < 350L) {
+                        openAppNotificationSettings(context);
+                    }
+                });
+        }
 
         @Override
         public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
@@ -131,15 +148,10 @@ public class SettingsActivity extends AppCompatActivity implements PreferenceFra
 
             setPreferencesFromResource(R.xml.root_preferences, rootKey);
             configureSystemAccessPreferences(context);
-            configureFloatingTerminalPreference(context);
 
             new Thread() {
                 @Override
                 public void run() {
-                    configureTermuxAPIPreference(context);
-                    configureTermuxFloatPreference(context);
-                    configureTermuxTaskerPreference(context);
-                    configureTermuxWidgetPreference(context);
                     configureAboutPreference(context);
                     configureDonatePreference(context);
                 }
@@ -151,18 +163,6 @@ public class SettingsActivity extends AppCompatActivity implements PreferenceFra
             super.onResume();
             Context context = getContext();
             if (context == null) return;
-            if (mPendingFloatingPermission && FloatingTerminalService.canDrawOverlays(context)) {
-                mPendingFloatingPermission = false;
-                SwitchPreferenceCompat floatingSwitch = findPreference(TERMUX_APP.KEY_FLOATING_TERMINAL_ENABLED);
-                if (floatingSwitch != null) {
-                    floatingSwitch.setChecked(true);
-                }
-                applyFloatingActivation(context);
-            } else {
-                mPendingFloatingPermission = false;
-            }
-            updateAutomationEntrySummary(context);
-            updateTermuxApiEntrySummary(context);
             syncSystemAccessPreferences(context);
         }
 
@@ -221,6 +221,36 @@ public class SettingsActivity extends AppCompatActivity implements PreferenceFra
                     return true;
                 });
             }
+
+            Preference notificationsPref = findPreference("notifications_permission");
+            if (notificationsPref != null) {
+                notificationsPref.setOnPreferenceClickListener(preference -> {
+                    boolean notificationsEnabled = NotificationManagerCompat.from(context).areNotificationsEnabled();
+                    if (!notificationsEnabled
+                        && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                        && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                        && mNotificationPermissionLauncher != null) {
+                        mNotificationPermissionRequestStartMs = SystemClock.elapsedRealtime();
+                        mNotificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS);
+                    } else {
+                        openAppNotificationSettings(context);
+                    }
+                    return true;
+                });
+            }
+        }
+
+        private void openAppNotificationSettings(@NonNull Context context) {
+            Intent intent = new Intent();
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                intent.setAction(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+                intent.putExtra(Settings.EXTRA_APP_PACKAGE, context.getPackageName());
+            } else {
+                intent.setAction(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                intent.setData(Uri.fromParts("package", context.getPackageName(), null));
+            }
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            ActivityUtils.startActivity(context, intent);
         }
 
         private void openSystemSettingsWithFallback(@NonNull Context context,
@@ -276,103 +306,14 @@ public class SettingsActivity extends AppCompatActivity implements PreferenceFra
             if (batteryPref != null) {
                 batteryPref.setSummary(batteryUnrestricted ? R.string.pref_battery_unrestricted_on : R.string.pref_battery_unrestricted_off);
             }
-        }
 
-        private void updateTermuxApiEntrySummary(@NonNull Context context) {
-            Preference apiPref = findPreference("termux_api");
-            if (apiPref == null) return;
-            TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(context, false);
-            if (prefs != null && !prefs.isBuiltinApiEnabled()) {
-                apiPref.setSummary(R.string.pref_builtin_api_entry_off);
-            } else {
-                apiPref.setSummary(R.string.pref_builtin_api_entry_on);
-            }
-        }
-
-        private void updateAutomationEntrySummary(@NonNull Context context) {
-            Preference autoPref = findPreference("automation_preferences");
-            if (autoPref == null) return;
-            TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(context, false);
-            if (prefs == null || !prefs.isAutomationEnabled()) {
-                autoPref.setSummary(R.string.pref_automation_entry_off);
-                return;
-            }
-            int ruleCount = AutomationRepository.loadRules(context).size();
-            autoPref.setSummary(context.getString(R.string.pref_automation_entry_on_fmt, ruleCount));
-        }
-
-        private void configureFloatingTerminalPreference(@NonNull Context context) {
-            SwitchPreferenceCompat floatingSwitch = findPreference(TERMUX_APP.KEY_FLOATING_TERMINAL_ENABLED);
-            if (floatingSwitch == null) return;
-
-            floatingSwitch.setOnPreferenceChangeListener((preference, newValue) -> {
-                boolean enabled = Boolean.TRUE.equals(newValue);
-                if (!enabled) {
-                    FloatingTerminalService.hideOverlay(context);
-                    return true;
-                }
-
-                if (!FloatingTerminalService.canDrawOverlays(context)) {
-                    new AlertDialog.Builder(context)
-                        .setTitle(R.string.floating_permission_title)
-                        .setMessage(R.string.floating_permission_message)
-                        .setPositiveButton(R.string.floating_permission_open_settings, (d, w) -> {
-                            mPendingFloatingPermission = true;
-                            FloatingTerminalService.openOverlayPermissionSettings(context);
-                        })
-                        .setNegativeButton(android.R.string.cancel, null)
-                        .show();
-                    return false;
-                }
-
-                applyFloatingActivation(context);
-                return true;
-            });
-        }
-
-        private void applyFloatingActivation(@NonNull Context context) {
-            TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(context, false);
-            if (prefs == null) return;
-            prefs.setFloatingTerminalEnabled(true);
-            if (getActivity() instanceof TermuxActivity) {
-                ((TermuxActivity) getActivity()).onUiNavigationPreferencesChanged();
-            }
-            if (TERMUX_APP.VALUE_FLOATING_MODE_BUBBLE.equals(prefs.getFloatingTerminalMode())) {
-                FloatingTerminalService.showBubble(context);
-            }
-        }
-
-        private void configureTermuxAPIPreference(@NonNull Context context) {
-            Preference termuxAPIPreference = findPreference("termux_api");
-            if (termuxAPIPreference != null) {
-                termuxAPIPreference.setVisible(true);
-            }
-        }
-
-        private void configureTermuxFloatPreference(@NonNull Context context) {
-            Preference termuxFloatPreference = findPreference("termux_float");
-            if (termuxFloatPreference != null) {
-                TermuxFloatAppSharedPreferences preferences = TermuxFloatAppSharedPreferences.build(context, false);
-                // If failed to get app preferences, then likely app is not installed, so do not show its preference
-                termuxFloatPreference.setVisible(preferences != null);
-            }
-        }
-
-        private void configureTermuxTaskerPreference(@NonNull Context context) {
-            Preference termuxTaskerPreference = findPreference("termux_tasker");
-            if (termuxTaskerPreference != null) {
-                TermuxTaskerAppSharedPreferences preferences = TermuxTaskerAppSharedPreferences.build(context, false);
-                // If failed to get app preferences, then likely app is not installed, so do not show its preference
-                termuxTaskerPreference.setVisible(preferences != null);
-            }
-        }
-
-        private void configureTermuxWidgetPreference(@NonNull Context context) {
-            Preference termuxWidgetPreference = findPreference("termux_widget");
-            if (termuxWidgetPreference != null) {
-                TermuxWidgetAppSharedPreferences preferences = TermuxWidgetAppSharedPreferences.build(context, false);
-                // If failed to get app preferences, then likely app is not installed, so do not show its preference
-                termuxWidgetPreference.setVisible(preferences != null);
+            boolean notificationsEnabled = NotificationManagerCompat.from(context).areNotificationsEnabled();
+            McpBaseRuntime.onNotificationPermissionResult(context, notificationsEnabled);
+            Preference notificationsPref = findPreference("notifications_permission");
+            if (notificationsPref != null) {
+                notificationsPref.setSummary(notificationsEnabled
+                    ? R.string.pref_notifications_permission_on
+                    : R.string.pref_notifications_permission_off);
             }
         }
 
@@ -457,6 +398,7 @@ public class SettingsActivity extends AppCompatActivity implements PreferenceFra
                 String previous = mPreferences.getAppLanguage();
                 mPreferences.setAppLanguage(value);
                 TermuxLocaleUtils.applyLocaleToResources(mContext);
+                McpBaseRuntime.refreshLocale(mContext);
                 boolean recreatedByAppCompat = TermuxActivity.applyAppLanguage(value);
                 if (!TextUtils.equals(previous, value) && !recreatedByAppCompat && mActivity != null) {
                     mActivity.recreate();
@@ -468,21 +410,6 @@ public class SettingsActivity extends AppCompatActivity implements PreferenceFra
                 if (!TextUtils.equals(previous, value) && mActivity != null) {
                     mActivity.recreate();
                 }
-            } else if (TERMUX_APP.KEY_FLOATING_TERMINAL_MODE.equals(key)) {
-                mPreferences.setFloatingTerminalMode(value);
-                if (mPreferences.isFloatingTerminalEnabled() && FloatingTerminalService.canDrawOverlays(mContext)) {
-                    if (TERMUX_APP.VALUE_FLOATING_MODE_BUBBLE.equals(value)) {
-                        FloatingTerminalService.showBubble(mContext);
-                    } else if (TERMUX_APP.VALUE_FLOATING_MODE_MANUAL.equals(value)) {
-                        FloatingTerminalService.hideOverlay(mContext);
-                    }
-                }
-                if (mOnPreferenceChanged != null) mOnPreferenceChanged.run();
-            } else if (TERMUX_APP.KEY_FLOATING_TERMINAL_OPACITY.equals(key)) {
-                mPreferences.setFloatingTerminalOpacity(value);
-                FloatingTerminalService.refreshOverlayConfig(mContext);
-            } else if (TERMUX_APP.KEY_WIDGET_RUN_TARGET.equals(key)) {
-                mPreferences.setWidgetRunTarget(value);
             }
         }
 
@@ -495,12 +422,6 @@ public class SettingsActivity extends AppCompatActivity implements PreferenceFra
                 return mPreferences.getAppLanguage();
             } else if (TERMUX_APP.KEY_APP_THEME.equals(key)) {
                 return mPreferences.getAppTheme();
-            } else if (TERMUX_APP.KEY_FLOATING_TERMINAL_MODE.equals(key)) {
-                return mPreferences.getFloatingTerminalMode();
-            } else if (TERMUX_APP.KEY_FLOATING_TERMINAL_OPACITY.equals(key)) {
-                return mPreferences.getFloatingTerminalOpacity();
-            } else if (TERMUX_APP.KEY_WIDGET_RUN_TARGET.equals(key)) {
-                return mPreferences.getWidgetRunTarget();
             }
             return defValue;
         }
@@ -511,14 +432,6 @@ public class SettingsActivity extends AppCompatActivity implements PreferenceFra
             switch (key) {
                 case TERMUX_APP.KEY_AUTO_HIDE_BOTTOM_BAR:
                     mPreferences.setAutoHideBottomBarEnabled(value);
-                    if (mOnPreferenceChanged != null) mOnPreferenceChanged.run();
-                    break;
-                case TERMUX_APP.KEY_SHOW_WORKSPACE_HEADER:
-                    mPreferences.setShowWorkspaceHeader(value);
-                    if (mOnPreferenceChanged != null) mOnPreferenceChanged.run();
-                    break;
-                case TERMUX_APP.KEY_FLOATING_TERMINAL_ENABLED:
-                    mPreferences.setFloatingTerminalEnabled(value);
                     if (mOnPreferenceChanged != null) mOnPreferenceChanged.run();
                     break;
                 case TERMUX_APP.KEY_ALLOW_EXTERNAL_APPS:
@@ -541,16 +454,10 @@ public class SettingsActivity extends AppCompatActivity implements PreferenceFra
                 return McpBaseRuntime.isWakeLockEnabled(mContext);
             }
             if (mPreferences == null) return defValue;
-            switch (key) {
-                case TERMUX_APP.KEY_AUTO_HIDE_BOTTOM_BAR:
-                    return mPreferences.isAutoHideBottomBarEnabled();
-                case TERMUX_APP.KEY_SHOW_WORKSPACE_HEADER:
-                    return mPreferences.shouldShowWorkspaceHeader();
-                case TERMUX_APP.KEY_FLOATING_TERMINAL_ENABLED:
-                    return mPreferences.isFloatingTerminalEnabled();
-                default:
-                    return defValue;
+            if (TERMUX_APP.KEY_AUTO_HIDE_BOTTOM_BAR.equals(key)) {
+                return mPreferences.isAutoHideBottomBarEnabled();
             }
+            return defValue;
         }
     }
 

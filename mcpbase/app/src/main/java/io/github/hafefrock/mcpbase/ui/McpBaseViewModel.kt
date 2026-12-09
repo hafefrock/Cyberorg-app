@@ -1,10 +1,12 @@
 package io.github.hafefrock.mcpbase.ui
 
 import android.app.Application
+import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.hafefrock.mcpbase.McpBaseRuntime
+import io.github.hafefrock.mcpbase.R
 import io.github.hafefrock.mcpbase.apps.FilesMcpApp
 import io.github.hafefrock.mcpbase.apps.McpAppSummary
 import io.github.hafefrock.mcpbase.apps.ScreenMcpApp
@@ -82,7 +84,7 @@ data class McpBaseUiState(
 @OptIn(ExperimentalCoroutinesApi::class)
 class McpBaseViewModel(application: Application) : AndroidViewModel(application) {
   private val container = McpBaseRuntime.getOrCreateContainer(application)
-  private val notificationDenied = MutableStateFlow(false)
+  private val notificationDenied = container.notificationPermissionDenied
   private val connectionTestState = MutableStateFlow<ConnectionTestResult?>(null)
   private val specialPermissionsState = MutableStateFlow(readSpecialPermissions())
   private var prevAccessibility = specialPermissionsState.value.accessibilityEnabled
@@ -221,10 +223,13 @@ class McpBaseViewModel(application: Application) : AndroidViewModel(application)
     )
   }
 
+  private fun localizedContext(): Context = McpBaseRuntime.wrapLocaleContext(getApplication())
+
   fun testSelfConnection() {
     val serverState = uiState.value.serverState
     if (serverState.status != ServerStatus.RUNNING) {
-      connectionTestState.value = ConnectionTestResult.Failure("Server belum berjalan")
+      connectionTestState.value =
+        ConnectionTestResult.Failure(localizedContext().getString(R.string.error_server_not_running))
       return
     }
     connectionTestState.value = ConnectionTestResult.Testing
@@ -265,7 +270,11 @@ class McpBaseViewModel(application: Application) : AndroidViewModel(application)
       connectionTestState.value =
         result.fold(
           onSuccess = { it },
-          onFailure = { ConnectionTestResult.Failure(it.message ?: "Gagal menghubungi server") },
+          onFailure = {
+            ConnectionTestResult.Failure(
+              it.message ?: localizedContext().getString(R.string.error_server_unreachable),
+            )
+          },
         )
     }
   }
@@ -281,7 +290,11 @@ class McpBaseViewModel(application: Application) : AndroidViewModel(application)
   fun scanExternalConnectors() {
     viewModelScope.launch {
       runCatching { container.externalConnectorManager.refresh() }
-        .onFailure { _events.tryEmit(it.message ?: "Gagal memindai connector eksternal.") }
+        .onFailure {
+          _events.tryEmit(
+            it.message ?: localizedContext().getString(R.string.error_external_scan_failed),
+          )
+        }
     }
   }
 
@@ -290,24 +303,36 @@ class McpBaseViewModel(application: Application) : AndroidViewModel(application)
       val approved =
         runCatching { container.externalConnectorManager.approveAndEnable(candidate) }
           .getOrElse {
-            _events.tryEmit(it.message ?: "Gagal menyetujui connector eksternal.")
+            _events.tryEmit(
+              it.message ?: localizedContext().getString(R.string.error_external_approve_failed),
+            )
             return@launch
           }
-      if (!approved) _events.tryEmit("Connector tidak dapat diaktifkan. Pindai ulang dan periksa identitasnya.")
+      if (!approved) {
+        _events.tryEmit(localizedContext().getString(R.string.error_external_cannot_enable))
+      }
     }
   }
 
   fun rejectExternalConnector(connectorId: String) {
     viewModelScope.launch {
       runCatching { container.externalConnectorManager.reject(connectorId) }
-        .onFailure { _events.tryEmit(it.message ?: "Gagal menolak connector eksternal.") }
+        .onFailure {
+          _events.tryEmit(
+            it.message ?: localizedContext().getString(R.string.error_external_reject_failed),
+          )
+        }
     }
   }
 
   fun revokeExternalConnector(connectorId: String) {
     viewModelScope.launch {
       runCatching { container.externalConnectorManager.revoke(connectorId) }
-        .onFailure { _events.tryEmit(it.message ?: "Gagal mencabut persetujuan connector.") }
+        .onFailure {
+          _events.tryEmit(
+            it.message ?: localizedContext().getString(R.string.error_external_revoke_failed),
+          )
+        }
     }
   }
 
@@ -316,15 +341,21 @@ class McpBaseViewModel(application: Application) : AndroidViewModel(application)
       val updated =
         runCatching { container.externalConnectorManager.setEnabled(connectorId, enabled) }
           .getOrElse {
-            _events.tryEmit(it.message ?: "Gagal mengubah status connector eksternal.")
+            _events.tryEmit(
+              it.message ?: localizedContext().getString(R.string.error_external_toggle_failed),
+            )
             return@launch
           }
-      if (!updated) _events.tryEmit("Connector tidak dapat diubah; persetujuan dan identitas perlu diperiksa.")
+      if (!updated) {
+        _events.tryEmit(localizedContext().getString(R.string.error_external_cannot_toggle))
+      }
     }
   }
 
   fun onSafFolderSelected(uri: Uri, successMessage: (String) -> String) {
-    val folderName = container.safFolderStorage.setSelectedTreeUri(uri) ?: "Folder"
+    val folderName =
+      container.safFolderStorage.setSelectedTreeUri(uri)
+        ?: localizedContext().getString(R.string.default_folder_name)
     container.appRegistry.setAppActive(FilesMcpApp.ID, true)
     _events.tryEmit(successMessage(folderName))
   }
@@ -340,7 +371,9 @@ class McpBaseViewModel(application: Application) : AndroidViewModel(application)
       try {
         container.tunnelRegistry.selectProvider(id, activeLocalPort = activePort)
       } catch (e: NotImplementedError) {
-        _events.tryEmit(e.message ?: "Provider tunnel belum diimplementasikan")
+        _events.tryEmit(
+          e.message ?: localizedContext().getString(R.string.error_tunnel_not_implemented),
+        )
       }
     }
   }
@@ -372,7 +405,10 @@ class McpBaseViewModel(application: Application) : AndroidViewModel(application)
           runCatching { container.zrokCredentialStore.save(token, cleanName) }
         }
       if (saved.isFailure) {
-        _events.tryEmit(saved.exceptionOrNull()?.message ?: "Gagal menyimpan akun zrok")
+        _events.tryEmit(
+          saved.exceptionOrNull()?.message
+            ?: localizedContext().getString(R.string.error_zrok_save_failed),
+        )
         return@launch
       }
       _events.tryEmit(savedMessage)
@@ -395,7 +431,7 @@ class McpBaseViewModel(application: Application) : AndroidViewModel(application)
   fun consumeTokenRecoveryNotice(): Boolean = container.tokenStore.consumeRecoveryNotice()
 
   fun onNotificationPermissionResult(granted: Boolean) {
-    notificationDenied.value = !granted
+    container.notificationPermissionDenied.value = !granted
   }
 
   fun refreshSpecialPermissions() {

@@ -57,6 +57,7 @@ public class TermuxApplication extends Application {
 
         // Apply saved app language (Indonesian / English / System)
         TermuxLocaleUtils.applyLocaleToResources(context);
+        McpBaseRuntime.setLocaleContextProvider(TermuxLocaleUtils::wrapContext);
 
         // Initialize embedded McpBase runtime so server, tile, and dashboard share one container
         McpBaseRuntime.initialize(
@@ -71,6 +72,7 @@ public class TermuxApplication extends Application {
             PermissionUtils.checkStoragePermission(context, PermissionUtils.isLegacyExternalStoragePossible(context))
         );
         McpBaseRuntime.setWakeLockSyncListener(context, TermuxService::syncWakeLockFromUnifiedSetting);
+        McpBaseRuntime.setTerminalNotificationRefreshListener(TermuxService::refreshNotificationForGroupChange);
 
         // Check and create termux files directory. If failed to access it like in case of secondary
         // user or external sd card installation, then don't run files directory related code

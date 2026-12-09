@@ -401,7 +401,7 @@ fun McpSettingsScreen(
   }
 
   McpBaseTheme(appTheme = uiState.selectedTheme) {
-    if (showRequestLogs) {
+    if (showRequestLogs && showHeader) {
       RequestLogScreen(
         logs = uiState.requestLogs,
         onBack = { showRequestLogs = false },
@@ -421,6 +421,12 @@ fun McpSettingsScreen(
             onOpenRequestLogs = { showRequestLogs = true },
           )
         }
+      }
+      if (showRequestLogs) {
+        RequestLogModalSheet(
+          logs = uiState.requestLogs,
+          onDismiss = { showRequestLogs = false },
+        )
       }
     }
   }

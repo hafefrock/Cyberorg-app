@@ -30,12 +30,14 @@ import io.github.hafefrock.mcpbase.server.McpProtocol
 import io.github.hafefrock.mcpbase.server.RequestLogBuffer
 import io.github.hafefrock.mcpbase.service.DataStoreServicePreferencesStore
 import io.github.hafefrock.mcpbase.service.ServicePreferencesStore
+import io.github.hafefrock.mcpbase.tunnel.AndroidTunnelMessages
 import io.github.hafefrock.mcpbase.tunnel.CloudflareTunnelProvider
 import io.github.hafefrock.mcpbase.tunnel.DataStoreTunnelPreferencesStore
 import io.github.hafefrock.mcpbase.tunnel.EncryptedZrokCredentialStore
 import io.github.hafefrock.mcpbase.tunnel.ManualTunnelProvider
 import io.github.hafefrock.mcpbase.tunnel.SshTunnelProvider
 import io.github.hafefrock.mcpbase.tunnel.SshjLocalhostRunConnector
+import io.github.hafefrock.mcpbase.tunnel.TunnelMessages
 import io.github.hafefrock.mcpbase.tunnel.TunnelPreferencesStore
 import io.github.hafefrock.mcpbase.tunnel.TunnelRegistry
 import io.github.hafefrock.mcpbase.tunnel.ZrokCredentialStore
@@ -43,6 +45,7 @@ import io.github.hafefrock.mcpbase.tunnel.ZrokTunnelProvider
 import io.github.hafefrock.mcpbase.ui.theme.DataStoreThemePreferencesStore
 import io.github.hafefrock.mcpbase.ui.theme.ThemePreferencesStore
 import java.io.File
+import kotlinx.coroutines.flow.MutableStateFlow
 
 class McpBaseContainer(
   context: Context,
@@ -99,6 +102,7 @@ class McpBaseContainer(
       toolCacheStore = externalConnectorToolCacheStore,
     )
   val logBuffer: RequestLogBuffer = RequestLogBuffer()
+  val notificationPermissionDenied = MutableStateFlow(false)
   val mcpHttpServer: McpHttpServer =
     McpHttpServer(
       authGate = authGate,
@@ -107,10 +111,14 @@ class McpBaseContainer(
       port = serverPort,
     )
 
+  private val tunnelMessages: TunnelMessages = AndroidTunnelMessages(appContext)
   val tunnelPreferencesStore: TunnelPreferencesStore = DataStoreTunnelPreferencesStore(appContext)
-  val manualTunnelProvider = ManualTunnelProvider(tunnelPreferencesStore)
+  val manualTunnelProvider = ManualTunnelProvider(tunnelPreferencesStore, tunnelMessages)
   val sshTunnelProvider =
-    SshTunnelProvider(connector = SshjLocalhostRunConnector(prefsStore = tunnelPreferencesStore))
+    SshTunnelProvider(
+      connector = SshjLocalhostRunConnector(prefsStore = tunnelPreferencesStore, messages = tunnelMessages),
+      messages = tunnelMessages,
+    )
   val cloudflareTunnelProvider =
     CloudflareTunnelProvider(
       binaryPath = {
@@ -118,6 +126,7 @@ class McpBaseContainer(
           .absolutePath
       },
       workDir = { File(appContext.filesDir, "cloudflared") },
+      messages = tunnelMessages,
     )
   val zrokCredentialStore: ZrokCredentialStore = EncryptedZrokCredentialStore(appContext)
   val zrokTunnelProvider =
@@ -128,6 +137,7 @@ class McpBaseContainer(
           .absolutePath
       },
       workDir = { File(appContext.filesDir, "zrok2") },
+      messages = tunnelMessages,
     )
   val tunnelRegistry =
     TunnelRegistry(

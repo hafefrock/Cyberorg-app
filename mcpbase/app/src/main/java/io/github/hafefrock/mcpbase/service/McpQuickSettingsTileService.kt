@@ -37,6 +37,10 @@ class McpQuickSettingsTileService : TileService() {
   private val tileScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
   private var stateJob: Job? = null
 
+  override fun attachBaseContext(newBase: Context) {
+    super.attachBaseContext(McpBaseRuntime.wrapLocaleContext(newBase))
+  }
+
   override fun onTileAdded() {
     super.onTileAdded()
     refreshTileNow()
@@ -121,18 +125,19 @@ class McpQuickSettingsTileService : TileService() {
 
   private fun applyTileState(visual: TileVisualState) {
     val tile = qsTile ?: return
-    val labelText = getString(R.string.qs_tile_label)
+    val ctx = McpBaseRuntime.wrapLocaleContext(this)
+    val labelText = ctx.getString(R.string.qs_tile_label)
     val subtitleText =
       when (visual) {
-        TileVisualState.ACTIVE_CONNECTED -> getString(R.string.qs_tile_sub_connected)
-        TileVisualState.ACTIVE_CONNECTING -> getString(R.string.qs_tile_sub_connecting)
-        TileVisualState.ACTIVE_LOCAL -> getString(R.string.qs_tile_sub_local)
-        TileVisualState.STARTING -> getString(R.string.qs_tile_sub_starting)
-        TileVisualState.INACTIVE -> getString(R.string.qs_tile_sub_stopped)
+        TileVisualState.ACTIVE_CONNECTED -> ctx.getString(R.string.qs_tile_sub_connected)
+        TileVisualState.ACTIVE_CONNECTING -> ctx.getString(R.string.qs_tile_sub_connecting)
+        TileVisualState.ACTIVE_LOCAL -> ctx.getString(R.string.qs_tile_sub_local)
+        TileVisualState.STARTING -> ctx.getString(R.string.qs_tile_sub_starting)
+        TileVisualState.INACTIVE -> ctx.getString(R.string.qs_tile_sub_stopped)
       }
 
     tile.label = labelText
-    tile.icon = Icon.createWithResource(this, R.drawable.ic_mcp_notification)
+    tile.icon = Icon.createWithResource(ctx, R.drawable.ic_mcp_notification)
     tile.state =
       if (visual == TileVisualState.INACTIVE) Tile.STATE_INACTIVE else Tile.STATE_ACTIVE
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {

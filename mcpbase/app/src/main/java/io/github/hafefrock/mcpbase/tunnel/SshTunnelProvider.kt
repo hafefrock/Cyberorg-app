@@ -141,6 +141,7 @@ class SshjLocalhostRunConnector(
   private val username: String = DEFAULT_USER,
   private val remotePort: Int = DEFAULT_REMOTE_PORT,
   private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+  private val messages: TunnelMessages = DefaultTunnelMessages,
 ) : SshTunnelConnector {
 
   override suspend fun connectAndForward(
@@ -158,36 +159,36 @@ class SshjLocalhostRunConnector(
       var session: Session? = null
 
       try {
-        step("terhubung ke server") { client.connect(host, sshPort) }
-        step("autentikasi") { authenticateNokey(client) }
+        step(messages.sshStepConnect()) { client.connect(host, sshPort) }
+        step(messages.sshStepAuth()) { authenticateNokey(client) }
 
         client.userAuth.banner?.takeIf { it.isNotBlank() }?.let(onBannerText)
 
         client.connection.keepAlive.keepAliveInterval = 15
 
-        val openedSession = step("membuka sesi") { client.startSession() }
+        val openedSession = step(messages.sshStepSession()) { client.startSession() }
         session = openedSession
 
         // Seperti OpenSSH: port forward diminta bersamaan dengan sesi terminal (PTY) dan shell.
         // localhost.run tidak membalas permintaan sesi dengan cara yang ditunggu sshj (galat
         // "Timeout expired" pada tahap terminal dan shell), padahal port forward berhasil. Jadi
         // permintaan sesi dikirim tanpa menunggu balasan, dan keluaran sesi langsung dibaca.
-        val bindStatus = AtomicReference("belum dikirim")
+        val bindStatus = AtomicReference("not sent")
         val bindJob =
           readerScope.async {
-            bindStatus.set("menunggu balasan server")
+            bindStatus.set("waiting for server")
             try {
               val forward =
-                step("meminta port forward") {
+                step(messages.sshStepForward()) {
                   client.remotePortForwarder.bind(
                     RemotePortForwarder.Forward("localhost", remotePort),
                     SocketForwardingConnectListener(InetSocketAddress("127.0.0.1", localPort)),
                   )
                 }
-              bindStatus.set("berhasil")
+              bindStatus.set("ok")
               forward
             } catch (t: Throwable) {
-              bindStatus.set("gagal: ${t.message}")
+              bindStatus.set("failed: ${t.message}")
               throw t
             }
           }
@@ -243,7 +244,10 @@ class SshjLocalhostRunConnector(
     } catch (e: SshHostKeyMismatchException) {
       throw e
     } catch (t: Throwable) {
-      throw java.io.IOException("Gagal pada tahap $name: ${t.message ?: t.javaClass.simpleName}", t)
+      throw java.io.IOException(
+        messages.sshStepFailed(name, t.message ?: t.javaClass.simpleName),
+        t,
+      )
     }
 
   private fun authenticateNokey(client: SSHClient) {
@@ -291,6 +295,7 @@ class SshTunnelProvider(
   private val initialBackoffMs: Long = 1_000L,
   private val maxBackoffMs: Long = 30_000L,
   private val delayFn: suspend (Long) -> Unit = { delay(it) },
+  private val messages: TunnelMessages = DefaultTunnelMessages,
 ) : TunnelProvider {
   override val id: String = ID
   override val displayName: String = "SSH (localhost.run)"
@@ -366,26 +371,25 @@ class SshTunnelProvider(
             val seen = LhrLifeUrlParser.stripAnsi(lastOutputTail).trim().takeLast(120)
             _state.value =
               TunnelState.Error(
-                "Terhubung, tetapi URL belum muncul setelah 40 detik. Keluaran server: " +
-                  seen.ifBlank { "(kosong)" }
+                messages.sshUrlTimeout(seen.ifBlank { messages.outputEmpty() })
               )
           }
         }
         sessionHandle.awaitDisconnect()
 
         if (isActive && isRunningRequested) {
-          _state.value = TunnelState.Error("Koneksi SSH terputus, mencoba ulang…")
+          _state.value = TunnelState.Error(messages.sshDisconnectedRetry())
         }
       } catch (ce: CancellationException) {
         throw ce
       } catch (t: Throwable) {
         if (hasHostKeyMismatch(t)) {
           isRunningRequested = false
-          _state.value = TunnelState.Error(SshHostKeyMismatchException.HOST_KEY_MISMATCH_MESSAGE)
+          _state.value = TunnelState.Error(messages.sshHostKeyMismatch())
           break
         }
         if (isActive && isRunningRequested) {
-          val reason = t.message?.takeIf { it.isNotBlank() } ?: "Gagal terhubung ke localhost.run"
+          val reason = t.message?.takeIf { it.isNotBlank() } ?: messages.sshConnectFailed()
           _state.value = TunnelState.Error(reason)
         }
       } finally {

@@ -1,6 +1,8 @@
 package io.github.hafefrock.mcpbase.connector
 
 import android.content.Context
+import io.github.hafefrock.mcpbase.McpBaseRuntime
+import io.github.hafefrock.mcpbase.R
 import io.github.hafefrock.mcpbase.apps.InvalidToolArgumentsException
 import io.github.hafefrock.mcpbase.apps.McpApp
 import io.github.hafefrock.mcpbase.apps.McpAppUnavailableException
@@ -25,8 +27,11 @@ class ExternalMcpApp(
   @Volatile private var client: ExternalConnectorServiceClient? = null
   @Volatile private var toolSnapshot: List<McpToolDefinition> = emptyList()
   @Volatile private var _connectionStatus: ExternalConnectorStatus = ExternalConnectorStatus.DISCOVERED
-  @Volatile private var _connectionReason: String? = "Belum disetujui pengguna."
+  @Volatile private var _connectionReason: String? = str(R.string.connector_status_not_approved)
   @Volatile private var _isTrusted: Boolean = false
+
+  private fun str(resId: Int): String =
+    McpBaseRuntime.wrapLocaleContext(appContext).getString(resId)
 
   override val id: String get() = descriptor.connectorId
   override val name: String get() = descriptor.displayName
@@ -59,7 +64,7 @@ class ExternalMcpApp(
     if (signerChanged) {
       _isTrusted = false
       _connectionStatus = ExternalConnectorStatus.TRUST_CHANGED
-      _connectionReason = "Sertifikat penanda tangan berubah; persetujuan ulang diperlukan."
+      _connectionReason = str(R.string.connector_reason_signer_changed_reapprove)
     }
     onChanged(id)
   }
@@ -68,10 +73,10 @@ class ExternalMcpApp(
     _isTrusted = trusted
     if (!trusted && _connectionStatus != ExternalConnectorStatus.TRUST_CHANGED) {
       _connectionStatus = ExternalConnectorStatus.APPROVAL_REQUIRED
-      _connectionReason = "Connector harus disetujui sebelum dapat digunakan."
+      _connectionReason = str(R.string.connector_reason_must_approve)
     } else if (trusted && _connectionStatus == ExternalConnectorStatus.APPROVAL_REQUIRED) {
       _connectionStatus = ExternalConnectorStatus.DISABLED
-      _connectionReason = "Disetujui, tetapi sedang nonaktif."
+      _connectionReason = str(R.string.connector_reason_approved_disabled)
     }
     onChanged(id)
   }
@@ -92,7 +97,7 @@ class ExternalMcpApp(
     clearTools()
     _isTrusted = false
     _connectionStatus = ExternalConnectorStatus.TRUST_CHANGED
-    _connectionReason = "Signer berubah dari identitas yang disetujui; tinjau fingerprint dan setujui ulang."
+    _connectionReason = str(R.string.connector_reason_trust_changed_review)
     onChanged(id)
   }
 
@@ -124,12 +129,12 @@ class ExternalMcpApp(
 
   suspend fun connect(): Boolean {
     if (!_isTrusted) {
-      setFailure("Persetujuan pengguna dan verifikasi signer diperlukan sebelum binding.")
+      setFailure(str(R.string.connector_reason_approval_signer_required))
       return false
     }
     disconnect(
       status = ExternalConnectorStatus.CONNECTING,
-      reason = "Menghubungkan service connector…",
+      reason = str(R.string.connector_reason_connecting),
       clearDescriptors = true,
     )
     val generation = connectionGeneration.incrementAndGet()
@@ -156,7 +161,7 @@ class ExternalMcpApp(
             isActive = false
             toolSnapshot = emptyList()
             _connectionStatus = ExternalConnectorStatus.ERROR
-            _connectionReason = "Daftar tool connector berubah tetapi tidak valid atau tidak dapat dibaca."
+            _connectionReason = str(R.string.connector_reason_descriptor_invalid)
             onChanged(id)
           }
         },
@@ -173,7 +178,7 @@ class ExternalMcpApp(
     } catch (_: TimeoutCancellationException) {
       connectingClient.disconnect()
       if (client === connectingClient) client = null
-      setFailure("Service connector tidak merespons dalam batas waktu binding.")
+      setFailure(str(R.string.connector_reason_bind_timeout))
       false
     } catch (cancelled: CancellationException) {
       connectingClient.disconnect()
@@ -183,12 +188,12 @@ class ExternalMcpApp(
       connectingClient.disconnect()
       if (client === connectingClient) client = null
       toolSnapshot = emptyList()
-      setFailure("Descriptor tool atau hasil handshake connector tidak valid.")
+      setFailure(str(R.string.connector_reason_handshake_invalid))
       false
     } catch (_: Exception) {
       connectingClient.disconnect()
       if (client === connectingClient) client = null
-      setFailure("Service connector tidak tersedia atau Binder terputus.")
+      setFailure(str(R.string.connector_reason_service_unavailable))
       false
     }
   }
@@ -210,7 +215,7 @@ class ExternalMcpApp(
     isActive = false
     toolSnapshot = emptyList()
     _connectionStatus = ExternalConnectorStatus.ERROR
-    _connectionReason = "Service connector terputus; McpBase akan mencoba menyambungkan kembali."
+    _connectionReason = str(R.string.connector_reason_binder_lost_reconnecting)
     onChanged(id)
     if (wasActive || _isTrusted) onConnectionLost(id)
   }

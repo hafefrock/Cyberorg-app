@@ -75,6 +75,7 @@ class ZrokTunnelProvider(
   private val maxBackoffMs: Long = 30_000L,
   private val setupTimeoutMs: Long = 60_000L,
   private val startWaitMs: Long = 60_000L,
+  private val messages: TunnelMessages = DefaultTunnelMessages,
 ) : TunnelProvider {
   override val id: String = ID
   override val displayName: String = "Zrok Tunnel"
@@ -119,18 +120,18 @@ class ZrokTunnelProvider(
     while (isActive && isRunningRequested) {
       val path = binaryPath()
       if (path == null || !File(path).exists()) {
-        _state.value = TunnelState.Error(MISSING_BINARY_MESSAGE)
+        _state.value = TunnelState.Error(messages.zrokMissingBinary())
         break
       }
 
       val token = credentials.getToken()
       val name = credentials.getName()
       if (token.isNullOrBlank() || name.isNullOrBlank()) {
-        _state.value = TunnelState.Error(MISSING_CREDENTIALS_MESSAGE)
+        _state.value = TunnelState.Error(messages.zrokMissingCredentials())
         break
       }
       if (!isValidName(name)) {
-        _state.value = TunnelState.Error(INVALID_NAME_MESSAGE)
+        _state.value = TunnelState.Error(messages.zrokInvalidName())
         break
       }
 
@@ -143,7 +144,7 @@ class ZrokTunnelProvider(
         } catch (ce: CancellationException) {
           throw ce
         } catch (t: Throwable) {
-          "Gagal menyiapkan zrok2: ${t.message ?: t.javaClass.simpleName}"
+          messages.zrokSetupFailed(t.message ?: t.javaClass.simpleName)
         }
       if (setupError != null) {
         // Kegagalan penyiapan (token salah, tidak ada internet) tidak diulang otomatis.
@@ -177,11 +178,8 @@ class ZrokTunnelProvider(
         watchdog = launch {
           delay(startWaitMs)
           if (isRunningRequested && _state.value !is TunnelState.Running) {
-            val seen = redact(lastLine, token).takeLast(160).ifBlank { "(kosong)" }
-            _state.value =
-              TunnelState.Error(
-                "zrok2 berjalan, tetapi tunnel belum siap setelah 60 detik. Keluaran terakhir: $seen"
-              )
+            val seen = redact(lastLine, token).takeLast(160).ifBlank { messages.outputEmpty() }
+            _state.value = TunnelState.Error(messages.zrokTimeout(seen))
           }
         }
 
@@ -207,14 +205,14 @@ class ZrokTunnelProvider(
           }
 
         if (isActive && isRunningRequested) {
-          _state.value = TunnelState.Error("zrok2 berhenti (kode $exitCode), mencoba ulang…")
+          _state.value = TunnelState.Error(messages.zrokExited(exitCode))
         }
       } catch (ce: CancellationException) {
         throw ce
       } catch (t: Throwable) {
         if (isActive && isRunningRequested) {
           _state.value =
-            TunnelState.Error("Gagal menjalankan zrok2: ${t.message ?: t.javaClass.simpleName}")
+            TunnelState.Error(messages.zrokRunFailed(t.message ?: t.javaClass.simpleName))
         }
       } finally {
         watchdog?.cancel()
@@ -284,15 +282,15 @@ class ZrokTunnelProvider(
 
   private fun failure(label: String, result: CommandResult, token: String): String {
     if (result.timedOut) {
-      return "$label tidak selesai dalam 60 detik. Periksa koneksi internet."
+      return messages.zrokCommandTimeout(label)
     }
     val last =
       redact(ZrokUrlParser.stripAnsi(result.output), token)
         .lines()
         .lastOrNull { it.isNotBlank() }
         ?.takeLast(160)
-        ?: "(kosong)"
-    return "$label gagal (kode ${result.exitCode}). Keluaran terakhir: $last"
+        ?: messages.outputEmpty()
+    return messages.zrokCommandFailed(label, result.exitCode, last)
   }
 
   private fun redact(text: String, token: String): String = text.replace(token, "***")

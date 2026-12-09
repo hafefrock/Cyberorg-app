@@ -8,18 +8,41 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.AccountCircle
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Hub
+import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.Lan
+import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.QueryStats
+import androidx.compose.material.icons.rounded.ReceiptLong
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Sensors
+import androidx.compose.material.icons.rounded.TouchApp
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.UnfoldMore
+import androidx.compose.material.icons.rounded.VpnKeyOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -33,15 +56,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.hafefrock.mcpbase.R
+import io.github.hafefrock.mcpbase.server.ServerStatus
 import io.github.hafefrock.mcpbase.tunnel.ManualTunnelProvider
+import io.github.hafefrock.mcpbase.tunnel.SshTunnelProvider
 import io.github.hafefrock.mcpbase.tunnel.TunnelState
 import io.github.hafefrock.mcpbase.tunnel.ZrokTunnelProvider
 import io.github.hafefrock.mcpbase.ui.theme.AppTheme
@@ -77,17 +104,41 @@ fun PengaturanScreen(
   var showResetSshKeyDialog by remember { mutableStateOf(false) }
   var showZrokDialog by remember { mutableStateOf(false) }
 
-  val (tunnelStatusText, tunnelStatusColor) =
+  val (tunnelStatusText, tunnelStatusColor, tunnelStatusBg) =
     when (uiState.tunnelState) {
       is TunnelState.Running ->
-        stringResource(R.string.pengaturan_status_connected) to colorScheme.primary
+        Triple(
+          stringResource(R.string.pengaturan_status_connected),
+          colorScheme.primary,
+          colorScheme.primaryContainer,
+        )
       TunnelState.Starting ->
-        stringResource(R.string.pengaturan_status_connecting) to colorScheme.onSurfaceVariant
+        Triple(
+          stringResource(R.string.pengaturan_status_connecting),
+          colorScheme.secondary,
+          colorScheme.surfaceVariant,
+        )
       TunnelState.Idle ->
-        stringResource(R.string.pengaturan_status_idle) to colorScheme.onSurfaceVariant
+        Triple(
+          stringResource(R.string.pengaturan_status_idle),
+          colorScheme.onSurfaceVariant,
+          colorScheme.surfaceVariant,
+        )
       is TunnelState.Error ->
-        stringResource(R.string.pengaturan_status_error) to colorScheme.error
+        Triple(
+          stringResource(R.string.pengaturan_status_error),
+          colorScheme.error,
+          colorScheme.errorContainer,
+        )
     }
+
+  val perms = uiState.specialPermissions
+  val grantedPermissionsCount =
+    listOf(
+      perms.accessibilityEnabled,
+      perms.usageStatsGranted,
+      perms.writeSettingsGranted,
+    ).count { it }
 
   Box(
     modifier = Modifier.fillMaxSize().themeAtmosphereBackground(theme = theme, colorScheme = colorScheme),
@@ -124,20 +175,32 @@ fun PengaturanScreen(
         modifier = Modifier.weight(1f).fillMaxWidth(),
         contentPadding =
           PaddingValues(
-            start = 20.dp,
-            end = 20.dp,
+            start = 16.dp,
+            end = 16.dp,
             top = if (showHeader) 8.dp else 16.dp,
-            bottom = 24.dp,
+            bottom = 28.dp,
           ),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
       ) {
+        item(key = "overview_card") {
+          McpStatusOverviewCard(
+            serverStatus = uiState.serverState.status,
+            port = uiState.serverState.port,
+            tunnelDisplayName = uiState.selectedTunnelDisplayName,
+            grantedPermissionsCount = grantedPermissionsCount,
+          )
+        }
 
         item(key = "section_tunnel") {
           SettingsSection(title = stringResource(R.string.pengaturan_section_tunnel)) {
             Box {
               SettingsRow(
+                icon = Icons.Rounded.Public,
                 title = stringResource(R.string.pengaturan_provider_label),
+                subtitle = stringResource(R.string.pengaturan_provider_subtitle),
                 trailingText = uiState.selectedTunnelDisplayName,
+                trailingColor = colorScheme.onSurface,
+                trailingIcon = Icons.Rounded.UnfoldMore,
                 tag = "settings_tunnel_provider_row",
                 onClick = { providerMenuExpanded = true },
               )
@@ -147,18 +210,28 @@ fun PengaturanScreen(
                 modifier = Modifier.background(colorScheme.surfaceContainerHigh),
               ) {
                 uiState.tunnelProviders.forEach { option ->
+                  val isSelected = option.id == uiState.selectedTunnelId
                   DropdownMenuItem(
                     text = {
                       Text(
                         text = option.displayName,
-                        color =
-                          if (option.id == uiState.selectedTunnelId) {
-                            colorScheme.primary
-                          } else {
-                            colorScheme.onSurface
-                          },
+                        color = if (isSelected) colorScheme.primary else colorScheme.onSurface,
+                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
                       )
                     },
+                    trailingIcon =
+                      if (isSelected) {
+                        {
+                          Icon(
+                            imageVector = Icons.Rounded.Check,
+                            contentDescription = null,
+                            tint = colorScheme.primary,
+                            modifier = Modifier.size(18.dp),
+                          )
+                        }
+                      } else {
+                        null
+                      },
                     onClick = {
                       providerMenuExpanded = false
                       onSelectTunnelProvider(option.id)
@@ -170,31 +243,29 @@ fun PengaturanScreen(
             }
 
             if (uiState.selectedTunnelId == ManualTunnelProvider.ID) {
-              HorizontalDivider(
-                color = colorScheme.outline,
-                modifier = Modifier.padding(horizontal = 16.dp),
-              )
+              SettingsDivider()
               SettingsRow(
+                icon = Icons.Rounded.Link,
                 title = stringResource(R.string.pengaturan_manual_url_label),
                 trailingText =
                   uiState.manualTunnelUrl.ifBlank {
                     stringResource(R.string.pengaturan_manual_url_unset)
                   },
+                trailingMonospace = uiState.manualTunnelUrl.isNotBlank(),
+                trailingIcon = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                 tag = "settings_manual_url_row",
                 onClick = { showManualUrlDialog = true },
               )
             }
 
             if (uiState.selectedTunnelId == ZrokTunnelProvider.ID) {
-              HorizontalDivider(
-                color = colorScheme.outline,
-                modifier = Modifier.padding(horizontal = 16.dp),
-              )
+              SettingsDivider()
               val zrokNameText =
                 uiState.zrokName.ifBlank { stringResource(R.string.pengaturan_zrok_unset) }
               SettingsRow(
+                icon = Icons.Rounded.AccountCircle,
                 title = stringResource(R.string.pengaturan_zrok_account_label),
-                trailingText =
+                trailingBadgeText =
                   stringResource(
                     if (uiState.zrokHasToken) {
                       R.string.pengaturan_zrok_summary_saved
@@ -203,51 +274,67 @@ fun PengaturanScreen(
                     },
                     zrokNameText,
                   ),
-                trailingColor =
+                trailingBadgeColor =
                   if (uiState.zrokHasToken) colorScheme.primary else colorScheme.onSurfaceVariant,
+                trailingBadgeBackground =
+                  if (uiState.zrokHasToken) colorScheme.primaryContainer else colorScheme.surfaceVariant,
+                trailingIcon = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                 tag = "settings_zrok_account_row",
                 onClick = { showZrokDialog = true },
               )
             }
 
-            HorizontalDivider(
-              color = colorScheme.outline,
-              modifier = Modifier.padding(horizontal = 16.dp),
-            )
+            SettingsDivider()
             SettingsRow(
+              icon = Icons.Rounded.Sensors,
               title = stringResource(R.string.pengaturan_status_label),
-              trailingText = tunnelStatusText,
-              trailingColor = tunnelStatusColor,
+              trailingBadgeText = tunnelStatusText,
+              trailingBadgeColor = tunnelStatusColor,
+              trailingBadgeBackground = tunnelStatusBg,
+              showStatusDot = true,
               tag = "settings_tunnel_status_row",
             )
-            HorizontalDivider(
-              color = colorScheme.outline,
-              modifier = Modifier.padding(horizontal = 16.dp),
-            )
-            SettingsRow(
-              title = stringResource(R.string.pengaturan_reset_ssh_key),
-              tag = "settings_reset_ssh_key_row",
-              onClick = { showResetSshKeyDialog = true },
-            )
+
+            if (uiState.selectedTunnelId == SshTunnelProvider.ID) {
+              SettingsDivider()
+              SettingsRow(
+                icon = Icons.Rounded.VpnKeyOff,
+                iconTint = colorScheme.error,
+                iconContainerColor = colorScheme.errorContainer.copy(alpha = 0.65f),
+                title = stringResource(R.string.pengaturan_reset_ssh_key),
+                subtitle = stringResource(R.string.pengaturan_reset_ssh_key_subtitle),
+                trailingIcon = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                trailingIconTint = colorScheme.error.copy(alpha = 0.8f),
+                tag = "settings_reset_ssh_key_row",
+                onClick = { showResetSshKeyDialog = true },
+              )
+            }
           }
         }
 
         item(key = "section_security") {
           SettingsSection(title = stringResource(R.string.pengaturan_section_security)) {
             SettingsRow(
+              icon = Icons.Rounded.Key,
               title = stringResource(R.string.pengaturan_token_label),
-              trailingText =
-                stringResource(R.string.pengaturan_token_copy_format, uiState.maskedToken),
-              trailingMonospace = true,
+              subtitle = uiState.maskedToken,
+              subtitleMonospace = true,
+              trailingText = stringResource(R.string.pengaturan_copy_action),
+              trailingColor = colorScheme.primary,
+              trailingIcon = Icons.Rounded.ContentCopy,
+              trailingIconTint = colorScheme.primary,
               tag = "settings_token_copy_row",
               onClick = onCopyToken,
             )
-            HorizontalDivider(
-              color = colorScheme.outline,
-              modifier = Modifier.padding(horizontal = 16.dp),
-            )
+            SettingsDivider()
             SettingsRow(
+              icon = Icons.Rounded.Refresh,
+              iconTint = colorScheme.error,
+              iconContainerColor = colorScheme.errorContainer.copy(alpha = 0.65f),
               title = stringResource(R.string.pengaturan_regenerate_token),
+              subtitle = stringResource(R.string.pengaturan_regenerate_token_subtitle),
+              trailingIcon = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+              trailingIconTint = colorScheme.error.copy(alpha = 0.8f),
               tag = "settings_regenerate_token_row",
               onClick = { showRegenerateDialog = true },
             )
@@ -255,39 +342,75 @@ fun PengaturanScreen(
         }
 
         item(key = "section_system_access") {
-          val perms = uiState.specialPermissions
           val activeLabel = stringResource(R.string.pengaturan_perm_granted)
           val missingLabel = stringResource(R.string.pengaturan_perm_missing)
-          SettingsSection(title = stringResource(R.string.pengaturan_section_system)) {
+          SettingsSection(
+            title = stringResource(R.string.pengaturan_section_system),
+            trailingHeaderText =
+              stringResource(R.string.pengaturan_section_system_count, grantedPermissionsCount),
+          ) {
             SettingsRow(
-              title = stringResource(R.string.pengaturan_perm_accessibility),
-              trailingText = if (perms.accessibilityEnabled) activeLabel else missingLabel,
-              trailingColor =
+              icon = Icons.Rounded.TouchApp,
+              iconTint =
                 if (perms.accessibilityEnabled) colorScheme.primary else colorScheme.onSurfaceVariant,
+              iconContainerColor =
+                if (perms.accessibilityEnabled) {
+                  colorScheme.primaryContainer.copy(alpha = 0.7f)
+                } else {
+                  colorScheme.surfaceVariant
+                },
+              title = stringResource(R.string.pengaturan_perm_accessibility),
+              subtitle = stringResource(R.string.pengaturan_perm_accessibility_subtitle),
+              trailingBadgeText = if (perms.accessibilityEnabled) activeLabel else missingLabel,
+              trailingBadgeColor =
+                if (perms.accessibilityEnabled) colorScheme.primary else colorScheme.onSurfaceVariant,
+              trailingBadgeBackground =
+                if (perms.accessibilityEnabled) colorScheme.primaryContainer else colorScheme.surfaceVariant,
+              trailingIcon = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
               tag = "settings_perm_accessibility_row",
               onClick = onOpenAccessibilitySettings,
             )
-            HorizontalDivider(
-              color = colorScheme.outline,
-              modifier = Modifier.padding(horizontal = 16.dp),
-            )
+            SettingsDivider()
             SettingsRow(
-              title = stringResource(R.string.pengaturan_perm_usage_stats),
-              trailingText = if (perms.usageStatsGranted) activeLabel else missingLabel,
-              trailingColor =
+              icon = Icons.Rounded.QueryStats,
+              iconTint =
                 if (perms.usageStatsGranted) colorScheme.primary else colorScheme.onSurfaceVariant,
+              iconContainerColor =
+                if (perms.usageStatsGranted) {
+                  colorScheme.primaryContainer.copy(alpha = 0.7f)
+                } else {
+                  colorScheme.surfaceVariant
+                },
+              title = stringResource(R.string.pengaturan_perm_usage_stats),
+              subtitle = stringResource(R.string.pengaturan_perm_usage_stats_subtitle),
+              trailingBadgeText = if (perms.usageStatsGranted) activeLabel else missingLabel,
+              trailingBadgeColor =
+                if (perms.usageStatsGranted) colorScheme.primary else colorScheme.onSurfaceVariant,
+              trailingBadgeBackground =
+                if (perms.usageStatsGranted) colorScheme.primaryContainer else colorScheme.surfaceVariant,
+              trailingIcon = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
               tag = "settings_perm_usage_stats_row",
               onClick = onOpenUsageStatsSettings,
             )
-            HorizontalDivider(
-              color = colorScheme.outline,
-              modifier = Modifier.padding(horizontal = 16.dp),
-            )
+            SettingsDivider()
             SettingsRow(
-              title = stringResource(R.string.pengaturan_perm_write_settings),
-              trailingText = if (perms.writeSettingsGranted) activeLabel else missingLabel,
-              trailingColor =
+              icon = Icons.Rounded.Tune,
+              iconTint =
                 if (perms.writeSettingsGranted) colorScheme.primary else colorScheme.onSurfaceVariant,
+              iconContainerColor =
+                if (perms.writeSettingsGranted) {
+                  colorScheme.primaryContainer.copy(alpha = 0.7f)
+                } else {
+                  colorScheme.surfaceVariant
+                },
+              title = stringResource(R.string.pengaturan_perm_write_settings),
+              subtitle = stringResource(R.string.pengaturan_perm_write_settings_subtitle),
+              trailingBadgeText = if (perms.writeSettingsGranted) activeLabel else missingLabel,
+              trailingBadgeColor =
+                if (perms.writeSettingsGranted) colorScheme.primary else colorScheme.onSurfaceVariant,
+              trailingBadgeBackground =
+                if (perms.writeSettingsGranted) colorScheme.primaryContainer else colorScheme.surfaceVariant,
+              trailingIcon = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
               tag = "settings_perm_write_settings_row",
               onClick = onOpenWriteSettings,
             )
@@ -295,20 +418,32 @@ fun PengaturanScreen(
         }
 
         item(key = "section_advanced") {
+          val logsCount = uiState.requestLogs.size
+          val logsSubtitle =
+            if (logsCount == 0) {
+              stringResource(R.string.pengaturan_request_log_empty_subtitle)
+            } else {
+              stringResource(R.string.pengaturan_request_log_count_subtitle, logsCount)
+            }
           SettingsSection(title = stringResource(R.string.pengaturan_section_advanced)) {
             SettingsRow(
+              icon = Icons.Rounded.ReceiptLong,
               title = stringResource(R.string.pengaturan_request_log),
+              subtitle = logsSubtitle,
               trailingText = stringResource(R.string.pengaturan_view_action),
+              trailingColor = colorScheme.primary,
+              trailingIcon = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
               tag = "settings_request_log_row",
               onClick = onOpenRequestLogs,
             )
-            HorizontalDivider(
-              color = colorScheme.outline,
-              modifier = Modifier.padding(horizontal = 16.dp),
-            )
+            SettingsDivider()
             SettingsRow(
+              icon = Icons.Rounded.Lan,
               title = stringResource(R.string.pengaturan_server_port),
-              trailingText = uiState.serverState.port.toString(),
+              subtitle = stringResource(R.string.pengaturan_server_port_subtitle),
+              trailingBadgeText = uiState.serverState.port.toString(),
+              trailingBadgeColor = colorScheme.onSurface,
+              trailingBadgeBackground = colorScheme.surfaceVariant,
               trailingMonospace = true,
               tag = "settings_server_port_row",
             )
@@ -495,8 +630,133 @@ fun PengaturanScreen(
 }
 
 @Composable
+private fun McpStatusOverviewCard(
+  serverStatus: ServerStatus,
+  port: Int,
+  tunnelDisplayName: String,
+  grantedPermissionsCount: Int,
+) {
+  val colorScheme = MaterialTheme.colorScheme
+  val theme = LocalAppTheme.current
+  val isHacker = theme == AppTheme.HACKER
+
+  val isActive = serverStatus == ServerStatus.RUNNING || serverStatus == ServerStatus.STARTING
+  val isError = serverStatus == ServerStatus.ERROR
+
+  val accentColor =
+    when {
+      isError -> colorScheme.error
+      isActive -> colorScheme.primary
+      else -> colorScheme.onSurfaceVariant
+    }
+  val containerBg =
+    when {
+      isError -> colorScheme.errorContainer
+      isActive -> colorScheme.primaryContainer
+      else -> colorScheme.surfaceVariant
+    }
+  val titleText =
+    when (serverStatus) {
+      ServerStatus.RUNNING -> stringResource(R.string.pengaturan_overview_running)
+      ServerStatus.STARTING -> stringResource(R.string.pengaturan_overview_starting)
+      ServerStatus.STOPPED -> stringResource(R.string.pengaturan_overview_stopped)
+      ServerStatus.ERROR -> stringResource(R.string.pengaturan_overview_error)
+    }
+
+  Surface(
+    color = colorScheme.surface,
+    shape = CyberShapes.card(theme),
+    border =
+      BorderStroke(
+        width = 1.dp,
+        color =
+          if (isActive || isError) {
+            accentColor.copy(alpha = 0.45f)
+          } else {
+            colorScheme.outline.copy(alpha = 0.7f)
+          },
+      ),
+    modifier =
+      Modifier.fillMaxWidth().themeCardAccents(
+        theme = theme,
+        primaryAccent = colorScheme.primary,
+        secondaryAccent = colorScheme.secondary,
+      ),
+  ) {
+    Row(
+      modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+      Box(
+        modifier =
+          Modifier.size(40.dp).background(
+            color = containerBg,
+            shape =
+              if (theme == AppTheme.DEFAULT) {
+                RoundedCornerShape(12.dp)
+              } else {
+                CyberShapes.pill(theme)
+              },
+          ),
+        contentAlignment = Alignment.Center,
+      ) {
+        Icon(
+          imageVector = Icons.Rounded.Hub,
+          contentDescription = null,
+          tint = accentColor,
+          modifier = Modifier.size(22.dp),
+        )
+      }
+
+      Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
+          text = titleText,
+          style =
+            if (isHacker) {
+              MaterialTheme.typography.titleSmall.copy(
+                fontFamily = JetBrainsMonoFontFamily,
+                fontWeight = FontWeight.SemiBold,
+              )
+            } else {
+              MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold)
+            },
+          color = colorScheme.onSurface,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+          text = stringResource(R.string.pengaturan_overview_subtitle, port, tunnelDisplayName),
+          style =
+            MaterialTheme.typography.bodySmall.copy(
+              fontFamily = JetBrainsMonoFontFamily,
+            ),
+          color = colorScheme.onSurfaceVariant,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+        )
+      }
+
+      StatusBadgePill(
+        text = stringResource(R.string.pengaturan_overview_perms_badge, grantedPermissionsCount),
+        textColor =
+          if (grantedPermissionsCount == 3) colorScheme.primary else colorScheme.onSurfaceVariant,
+        backgroundColor =
+          if (grantedPermissionsCount == 3) {
+            colorScheme.primaryContainer
+          } else {
+            colorScheme.surfaceVariant
+          },
+        monospace = isHacker,
+      )
+    }
+  }
+}
+
+@Composable
 private fun SettingsSection(
   title: String,
+  trailingHeaderText: String? = null,
   content: @Composable () -> Unit,
 ) {
   val colorScheme = MaterialTheme.colorScheme
@@ -505,34 +765,49 @@ private fun SettingsSection(
   val isHacker = theme == AppTheme.HACKER
   val isStylized = isCyberpunk || isHacker
   Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    Text(
-      text =
-        when (theme) {
-          AppTheme.DEFAULT -> title
-          AppTheme.CYBERPUNK -> "[ $title ]"
-          AppTheme.HACKER -> "# ./${title.lowercase().replace(' ', '_')}"
-        },
-      style =
-        if (isStylized) {
-          MaterialTheme.typography.labelMedium.copy(
-            fontFamily = JetBrainsMonoFontFamily,
-            letterSpacing = if (isCyberpunk) 1.2.sp else 0.6.sp,
-          )
-        } else {
-          MaterialTheme.typography.labelMedium
-        },
-      color =
-        when (theme) {
-          AppTheme.DEFAULT -> colorScheme.onSurfaceVariant
-          AppTheme.CYBERPUNK -> colorScheme.secondary
-          AppTheme.HACKER -> colorScheme.primary
-        },
-      modifier = Modifier.padding(horizontal = 4.dp),
-    )
+    Row(
+      modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+      Text(
+        text =
+          when (theme) {
+            AppTheme.DEFAULT -> title
+            AppTheme.CYBERPUNK -> "[ $title ]"
+            AppTheme.HACKER -> "# ./${title.lowercase().replace(' ', '_')}"
+          },
+        style =
+          if (isStylized) {
+            MaterialTheme.typography.labelMedium.copy(
+              fontFamily = JetBrainsMonoFontFamily,
+              letterSpacing = if (isCyberpunk) 1.2.sp else 0.6.sp,
+            )
+          } else {
+            MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
+          },
+        color =
+          when (theme) {
+            AppTheme.DEFAULT -> colorScheme.onSurfaceVariant
+            AppTheme.CYBERPUNK -> colorScheme.secondary
+            AppTheme.HACKER -> colorScheme.primary
+          },
+      )
+      if (trailingHeaderText != null) {
+        Text(
+          text = trailingHeaderText,
+          style =
+            MaterialTheme.typography.labelSmall.copy(
+              fontFamily = if (isStylized) JetBrainsMonoFontFamily else MaterialTheme.typography.labelSmall.fontFamily,
+            ),
+          color = colorScheme.onSurfaceVariant,
+        )
+      }
+    }
     Surface(
       color = colorScheme.surface,
       shape = CyberShapes.card(theme),
-      border = BorderStroke(1.dp, colorScheme.outline),
+      border = BorderStroke(1.dp, colorScheme.outline.copy(alpha = 0.72f)),
       modifier =
         Modifier.fillMaxWidth().themeCardAccents(
           theme = theme,
@@ -546,52 +821,185 @@ private fun SettingsSection(
 }
 
 @Composable
+private fun SettingsDivider() {
+  HorizontalDivider(
+    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.42f),
+    modifier = Modifier.padding(start = 62.dp, end = 16.dp),
+  )
+}
+
+@Composable
 private fun SettingsRow(
+  icon: ImageVector,
+  iconTint: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+  iconContainerColor: Color = MaterialTheme.colorScheme.surfaceVariant,
   title: String,
+  subtitle: String? = null,
+  subtitleMonospace: Boolean = false,
   trailingText: String? = null,
   trailingColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
   trailingMonospace: Boolean = false,
+  trailingBadgeText: String? = null,
+  trailingBadgeColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+  trailingBadgeBackground: Color = MaterialTheme.colorScheme.surfaceVariant,
+  showStatusDot: Boolean = false,
+  trailingIcon: ImageVector? = null,
+  trailingIconTint: Color = MaterialTheme.colorScheme.onSurfaceVariant,
   tag: String,
   onClick: (() -> Unit)? = null,
 ) {
   val colorScheme = MaterialTheme.colorScheme
-  val isHacker = LocalAppTheme.current == AppTheme.HACKER
+  val theme = LocalAppTheme.current
+  val isHacker = theme == AppTheme.HACKER
   val baseModifier =
     Modifier.fillMaxWidth()
-      .heightIn(min = 56.dp)
+      .heightIn(min = 58.dp)
       .let { mod -> if (onClick != null) mod.clickable(onClick = onClick) else mod }
-      .padding(horizontal = 16.dp, vertical = 14.dp)
+      .padding(horizontal = 16.dp, vertical = 12.dp)
       .testTag(tag)
 
   Row(
     modifier = baseModifier,
     verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.SpaceBetween,
+    horizontalArrangement = Arrangement.spacedBy(12.dp),
   ) {
-    Text(
-      text = title,
-      style =
-        if (isHacker) {
-          MaterialTheme.typography.bodyMedium.copy(fontFamily = JetBrainsMonoFontFamily)
-        } else {
-          MaterialTheme.typography.bodyLarge
-        },
-      color = colorScheme.onSurface,
-      modifier = Modifier.padding(end = 16.dp),
-    )
-    if (trailingText != null) {
+    Box(
+      modifier =
+        Modifier.size(34.dp).background(
+          color = iconContainerColor,
+          shape =
+            if (theme == AppTheme.DEFAULT) {
+              RoundedCornerShape(10.dp)
+            } else {
+              CyberShapes.pill(theme)
+            },
+        ),
+      contentAlignment = Alignment.Center,
+    ) {
+      Icon(
+        imageVector = icon,
+        contentDescription = null,
+        tint = iconTint,
+        modifier = Modifier.size(18.dp),
+      )
+    }
+
+    Column(
+      modifier = Modifier.weight(1f),
+      verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
       Text(
-        text = trailingText,
+        text = title,
         style =
-          MaterialTheme.typography.bodyMedium.copy(
+          if (isHacker) {
+            MaterialTheme.typography.bodyMedium.copy(
+              fontFamily = JetBrainsMonoFontFamily,
+              fontWeight = FontWeight.Medium,
+            )
+          } else {
+            MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium)
+          },
+        color = colorScheme.onSurface,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+      )
+      if (subtitle != null) {
+        Text(
+          text = subtitle,
+          style =
+            MaterialTheme.typography.bodySmall.copy(
+              fontFamily =
+                if (subtitleMonospace || isHacker) {
+                  JetBrainsMonoFontFamily
+                } else {
+                  MaterialTheme.typography.bodySmall.fontFamily
+                },
+            ),
+          color = colorScheme.onSurfaceVariant,
+          maxLines = 2,
+          overflow = TextOverflow.Ellipsis,
+        )
+      }
+    }
+
+    Row(
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+      if (trailingBadgeText != null) {
+        StatusBadgePill(
+          text = trailingBadgeText,
+          textColor = trailingBadgeColor,
+          backgroundColor = trailingBadgeBackground,
+          monospace = trailingMonospace || isHacker,
+          showDot = showStatusDot,
+        )
+      } else if (trailingText != null) {
+        Text(
+          text = trailingText,
+          style =
+            MaterialTheme.typography.bodyMedium.copy(
+              fontFamily =
+                if (trailingMonospace || isHacker) {
+                  JetBrainsMonoFontFamily
+                } else {
+                  MaterialTheme.typography.bodyMedium.fontFamily
+                },
+              fontWeight = if (onClick != null) FontWeight.Medium else FontWeight.Normal,
+            ),
+          color = trailingColor,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+          modifier = Modifier.widthIn(max = 152.dp),
+        )
+      }
+
+      if (trailingIcon != null) {
+        Icon(
+          imageVector = trailingIcon,
+          contentDescription = null,
+          tint = trailingIconTint,
+          modifier = Modifier.size(18.dp),
+        )
+      }
+    }
+  }
+}
+
+@Composable
+private fun StatusBadgePill(
+  text: String,
+  textColor: Color,
+  backgroundColor: Color,
+  monospace: Boolean = false,
+  showDot: Boolean = false,
+) {
+  val theme = LocalAppTheme.current
+  Surface(
+    color = backgroundColor,
+    shape = CyberShapes.pill(theme),
+  ) {
+    Row(
+      modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+      if (showDot) {
+        Box(modifier = Modifier.size(6.dp).background(color = textColor, shape = CircleShape))
+      }
+      Text(
+        text = text,
+        style =
+          MaterialTheme.typography.labelMedium.copy(
             fontFamily =
-              if (trailingMonospace || isHacker) {
+              if (monospace) {
                 JetBrainsMonoFontFamily
               } else {
-                MaterialTheme.typography.bodyMedium.fontFamily
+                MaterialTheme.typography.labelMedium.fontFamily
               },
+            fontWeight = FontWeight.SemiBold,
           ),
-        color = trailingColor,
+        color = textColor,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
       )
