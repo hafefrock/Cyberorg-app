@@ -1,0 +1,207 @@
+name: Bangun tunnel libs
+
+# Membangun libcloudflared.so dan libzrok2.so untuk Android (arm64-v8a dan
+# armeabi-v7a), lalu menerbitkannya sebagai aset GitHub Release repo ini.
+# Task downloadMcpTunnelLibs di app/build.gradle mengunduh aset tersebut.
+#
+# Release yang sudah terbit tidak pernah ditimpa: pakai release_tag baru setiap
+# kali libs dibangun ulang, lalu perbarui tag dan checksum yang dipin di
+# app/build.gradle.
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Tag Release tujuan, contoh: tunnel-libs-v1 (tidak boleh sudah ada)"
+        required: true
+        default: "tunnel-libs-v1"
+      cloudflared_ref:
+        description: "Tag cloudflare/cloudflared"
+        required: true
+        default: "2026.12.0"
+      zrok_ref:
+        description: "Tag openziti/zrok"
+        required: true
+        default: "v2.0.11"
+      android_api:
+        description: "Level API toolchain NDK (minSdk aplikasi adalah 21)"
+        required: true
+        default: "24"
+      publish:
+        description: "Terbitkan ke GitHub Release setelah build berhasil"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-tunnel-libs
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: ${{ matrix.tool }} (${{ matrix.abi }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { tool: cloudflared, repo: cloudflare/cloudflared, pkg: ./cmd/cloudflared, lib: libcloudflared.so, abi: arm64-v8a,   goarch: arm64, goarm: "",  cc: aarch64-linux-android }
+          - { tool: cloudflared, repo: cloudflare/cloudflared, pkg: ./cmd/cloudflared, lib: libcloudflared.so, abi: armeabi-v7a, goarch: arm,   goarm: "7", cc: armv7a-linux-androideabi }
+          - { tool: zrok2,       repo: openziti/zrok,          pkg: ./cmd/zrok2,       lib: libzrok2.so,       abi: arm64-v8a,   goarch: arm64, goarm: "",  cc: aarch64-linux-android }
+          - { tool: zrok2,       repo: openziti/zrok,          pkg: ./cmd/zrok2,       lib: libzrok2.so,       abi: armeabi-v7a, goarch: arm,   goarm: "7", cc: armv7a-linux-androideabi }
+
+    steps:
+      - name: Ambil source ${{ matrix.tool }}
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ matrix.repo }}
+          ref: ${{ matrix.tool == 'cloudflared' && inputs.cloudflared_ref || inputs.zrok_ref }}
+          path: src
+          persist-credentials: false
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: src/go.mod
+          cache-dependency-path: src/go.sum
+
+      - name: Siapkan placeholder UI untuk go:embed (zrok)
+        if: matrix.tool == 'zrok2'
+        working-directory: src
+        run: |
+          for d in agent/agentUi/dist ui/dist; do
+            mkdir -p "$d"
+            echo '<!doctype html><title>zrok2</title>' > "$d/index.html"
+          done
+
+      - name: Bangun
+        working-directory: src
+        env:
+          CGO_ENABLED: "1"
+          GOOS: android
+          GOARCH: ${{ matrix.goarch }}
+          GOARM: ${{ matrix.goarm }}
+          CC_PREFIX: ${{ matrix.cc }}
+          ANDROID_API: ${{ inputs.android_api }}
+          TOOL: ${{ matrix.tool }}
+          PKG: ${{ matrix.pkg }}
+          LIB: ${{ matrix.lib }}
+          ABI: ${{ matrix.abi }}
+          ZROK_REF: ${{ inputs.zrok_ref }}
+        run: |
+          set -euo pipefail
+
+          [[ "$ANDROID_API" =~ ^[0-9]+$ ]] || { echo "::error::android_api harus berupa angka"; exit 1; }
+
+          TOOLCHAIN="${ANDROID_NDK_LATEST_HOME:?ANDROID_NDK_LATEST_HOME tidak diset di runner}/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          export CC="$TOOLCHAIN/${CC_PREFIX}${ANDROID_API}-clang"
+          if [ ! -x "$CC" ]; then
+            echo "::error::Compiler tidak ditemukan: $CC"
+            find "$TOOLCHAIN" -maxdepth 1 -name '*-clang' | sort | head -n 20 || true
+            exit 1
+          fi
+
+          LDFLAGS="-s -w"
+          if [ "$TOOL" = "zrok2" ]; then
+            LDFLAGS="$LDFLAGS -X github.com/openziti/zrok/v2/build.Version=$ZROK_REF"
+          fi
+
+          mkdir -p ../out
+          go build -trimpath -ldflags "$LDFLAGS" -o "../out/${ABI}_${LIB}" "$PKG"
+
+      - name: Verifikasi hasil build
+        env:
+          ABI: ${{ matrix.abi }}
+          LIB: ${{ matrix.lib }}
+        run: |
+          set -euo pipefail
+          f="out/${ABI}_${LIB}"
+          ls -l "$f"
+          info="$(file "$f")"
+          echo "$info"
+
+          case "$ABI" in
+            arm64-v8a)   want='ARM aarch64' ;;
+            armeabi-v7a) want='ARM, EABI5' ;;
+            *) echo "::error::ABI tidak dikenal: $ABI"; exit 1 ;;
+          esac
+
+          if ! grep -q 'ELF' <<<"$info"; then
+            echo "::error::$f bukan file ELF"; exit 1
+          fi
+          if ! grep -q "$want" <<<"$info"; then
+            echo "::error::Arsitektur $f tidak sesuai ABI $ABI (diharapkan: $want)"; exit 1
+          fi
+          if [ "$(stat -c%s "$f")" -lt 1048576 ]; then
+            echo "::error::Ukuran $f kurang dari 1 MB, hasil build mencurigakan"; exit 1
+          fi
+
+      - name: Unggah artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.tool }}-${{ matrix.abi }}
+          path: out/${{ matrix.abi }}_${{ matrix.lib }}
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    name: Terbitkan Release
+    needs: build
+    if: ${{ inputs.publish }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ inputs.release_tag }}
+      CLOUDFLARED_REF: ${{ inputs.cloudflared_ref }}
+      ZROK_REF: ${{ inputs.zrok_ref }}
+      ANDROID_API: ${{ inputs.android_api }}
+
+    steps:
+      - name: Pastikan tag valid dan belum dipakai
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "::error::Tag tidak valid: $TAG"; exit 1; }
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "::error::Release '$TAG' sudah ada. Pakai tag baru supaya checksum yang dipin tidak berubah diam-diam."
+            exit 1
+          fi
+
+      - name: Unduh semua artifact
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Buat checksum
+        working-directory: dist
+        run: |
+          set -euo pipefail
+          ls -l
+          libs=(./*.so)
+          if [ "${#libs[@]}" -ne 4 ]; then
+            echo "::error::Diharapkan 4 file .so, ditemukan ${#libs[@]}"
+            exit 1
+          fi
+          sha256sum ./*.so | sed 's# \./# #' > tunnel-libs.sha256
+          cat tunnel-libs.sha256
+          {
+            echo '### Checksum SHA-256'
+            echo '```'
+            cat tunnel-libs.sha256
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Terbitkan Release
+        run: |
+          set -euo pipefail
+          notes="cloudflared ${CLOUDFLARED_REF}, zrok ${ZROK_REF}, toolchain NDK API ${ANDROID_API}. Dibangun oleh workflow run ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}. Nama aset: <abi>_<nama-lib>.so; checksum ada di tunnel-libs.sha256."
+          gh release create "$TAG" dist/* \
+            --title "$TAG" \
+            --notes "$notes" \
+            --target "$GITHUB_SHA" \
+            --latest=false
