@@ -19,6 +19,7 @@ import com.termux.shared.shell.am.AmSocketServer;
 import com.termux.shared.termux.shell.am.TermuxAmSocketServer;
 import com.termux.shared.termux.shell.TermuxShellManager;
 import com.termux.shared.termux.theme.TermuxThemeUtils;
+import com.termux.app.ai.TermuxAiHostBridge;
 import com.termux.app.api.builtin.BuiltinApiCliInstaller;
 import com.termux.app.api.builtin.BuiltinApiDispatcher;
 import com.termux.app.mcp.TermuxMcpHost;
@@ -59,13 +60,14 @@ public class TermuxApplication extends Application {
         TermuxLocaleUtils.applyLocaleToResources(context);
         McpBaseRuntime.setLocaleContextProvider(TermuxLocaleUtils::wrapContext);
 
-        // Initialize embedded McpBase runtime so server, tile, and dashboard share one container
+        // Initialize embedded McpBase runtime so server, tile, AI, and dashboard share one container
         McpBaseRuntime.initialize(
             context,
             TermuxActivity.class,
             intent -> intent.putExtra(TermuxActivity.EXTRA_OPEN_MCP_TAB, true),
             new TermuxMcpHost(context)
         );
+        McpBaseRuntime.setAiHostBridge(context, new TermuxAiHostBridge(context));
         McpBaseRuntime.syncAppTheme(context, TermuxAppThemeUtils.getSavedAppTheme(context));
         McpBaseRuntime.syncAllFilesAccess(
             context,

@@ -11,10 +11,6 @@ release/
 .cxx
 *.zip
 
-# Library native (cloudflared, zrok2) dibuat oleh CI ke app/build/mcp-jniLibs, jangan di-commit
-*.part
-app/src/main/jniLibs/
-
 # Local configuration file (sdk path, etc)
 local.properties
 

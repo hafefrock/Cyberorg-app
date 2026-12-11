@@ -47,6 +47,8 @@ import io.github.hafefrock.mcpbase.tunnel.TunnelPreferencesStore
 import io.github.hafefrock.mcpbase.tunnel.TunnelRegistry
 import io.github.hafefrock.mcpbase.tunnel.ZrokCredentialStore
 import io.github.hafefrock.mcpbase.tunnel.ZrokTunnelProvider
+import io.github.hafefrock.mcpbase.ai.AiAgentController
+import io.github.hafefrock.mcpbase.ai.AiHostBridge
 import io.github.hafefrock.mcpbase.ui.theme.DataStoreThemePreferencesStore
 import io.github.hafefrock.mcpbase.ui.theme.ThemePreferencesStore
 import java.io.File
@@ -56,6 +58,7 @@ class McpBaseContainer(
   context: Context,
   serverPort: Int = McpProtocol.DEFAULT_PORT,
   termuxHostProvider: () -> TermuxHostBridge? = { null },
+  aiHostProvider: () -> AiHostBridge? = { null },
 ) {
   private val appContext = context.applicationContext
 
@@ -167,6 +170,12 @@ class McpBaseContainer(
   val themePreferencesStore: ThemePreferencesStore = DataStoreThemePreferencesStore(appContext)
   val servicePreferencesStore: ServicePreferencesStore =
     DataStoreServicePreferencesStore(appContext)
+  val aiAgentController: AiAgentController =
+    AiAgentController(
+      context = appContext,
+      appRegistry = appRegistry,
+      hostBridgeProvider = aiHostProvider,
+    )
 
   init {
     tokenStore.getOrCreateToken()

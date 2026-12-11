@@ -34,6 +34,7 @@
 Seluruh detail arsitektur MCP, endpoint HTTP, keamanan token, daftar app bawaan, hingga kontrak konektor eksternal tersedia langsung di folder `mcpbase/`:
 
 - **[Dokumentasi Lengkap McpBase (`mcpbase/README.md`)](mcpbase/README.md)** — Arsitektur server MCP, daftar endpoint (`/health`, `/mcp`, SSE), app bawaan, permission Android, tunnel, dan daftar unit test.
+- **[Peta Jalan Cyberorg AI (`AI_ROADMAP.md`)](AI_ROADMAP.md)** — Arsitektur Hybrid AI (Cloud BYOK & Lokal `llama.cpp`), katalog model `.gguf`, Agen MCP, dan *Floating AI Overlay* di luar aplikasi.
 - **[Connector Starter Kit (`mcpbase/docs/CONNECTOR_STARTER_KIT.md`)](mcpbase/docs/CONNECTOR_STARTER_KIT.md)** — Panduan langkah demi langkah membuat aplikasi Android konektor eksternal baru dari template.
 - **[External Connector Contract v1 (`mcpbase/docs/EXTERNAL_CONNECTOR_CONTRACT.md`)](mcpbase/docs/EXTERNAL_CONNECTOR_CONTRACT.md)** — Spesifikasi resmi kontrak AIDL v1, metadata `<service>`, batas payload Binder, validasi JSON Schema, dan model *trust/approval*.
 - **[Template Konektor Siap Salin (`mcpbase/docs/connector-template/`)](mcpbase/docs/connector-template/)** — Contoh kode `aidl/`, `McpBoundService.kt`, `ExampleConnectorService.kt`, dan `AndroidManifest.xml.example`.

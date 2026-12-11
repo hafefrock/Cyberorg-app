@@ -215,6 +215,7 @@
     <string name="dashboard_header_subtitle">Linux Terminal &amp; Shell Environment</string>
     <string name="dashboard_service_active">Service Active</string>
     <string name="dashboard_service_connecting">Connecting…</string>
+    <string name="dashboard_service_standby">Standby</string>
     <string name="dashboard_open_workspace">Open Terminal</string>
     <string name="dashboard_wakelock_on">Wake Lock: On</string>
     <string name="dashboard_wakelock_off">Wake Lock: Off</string>
@@ -566,6 +567,24 @@
     <string name="terminal_settings_overlay_perm_title">Display Over Other Apps</string>
     <string name="terminal_settings_overlay_perm_granted">Overlay permission granted for floating terminal</string>
     <string name="terminal_settings_overlay_perm_missing">Required for floating bubble and window</string>
+
+    <!-- AI Tab & Outside-APK Floating AI -->
+    <string name="tab_ai">AI</string>
+    <string name="pref_ai_entry_title">AI</string>
+    <string name="pref_ai_entry_summary">Antigravity cloud, encrypted API keys, local .gguf &amp; Floating AI</string>
+    <string name="floating_ai_title">Cyberorg AI</string>
+    <string name="floating_ai_bubble_desc">Tap to open Floating Cyberorg AI</string>
+    <string name="floating_ai_expand_desc">Open full AI workspace</string>
+    <string name="floating_ai_minimize_desc">Minimize Floating AI to bubble</string>
+    <string name="floating_ai_close_desc">Close Floating AI</string>
+    <string name="floating_ai_hint">Ask AI anywhere (coding, shell, MCP)…</string>
+    <string name="floating_ai_send">Send</string>
+    <string name="floating_ai_stop">Stop</string>
+    <string name="floating_ai_new_chat">New</string>
+    <string name="floating_ai_allow">Allow</string>
+    <string name="floating_ai_deny">Deny</string>
+    <string name="floating_ai_empty_msg">Ask anything or trigger MCP tools while using other apps.</string>
+    <string name="floating_ai_permission_message">Enable \"Display over other apps\" for &TERMUX_APP_NAME; so Floating AI can appear on top of any app.</string>
 
 </resources>
 

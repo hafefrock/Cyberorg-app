@@ -1,0 +1,835 @@
+package io.github.hafefrock.mcpbase.ai
+
+import android.content.Context
+import android.net.Uri
+import io.github.hafefrock.mcpbase.apps.AppRegistry
+import io.github.hafefrock.mcpbase.apps.McpToolDefinition
+import io.github.hafefrock.mcpbase.apps.ToolDispatchResult
+import java.io.File
+import java.util.UUID
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+class AiAgentController(
+  private val context: Context,
+  private val appRegistry: AppRegistry,
+  private val hostBridgeProvider: () -> AiHostBridge?,
+) {
+  private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+  private val apiKeyStore = AiApiKeyStore(context)
+  private val configStore = AiConfigStore(context)
+  private val threadStore = AiThreadStore(context)
+  private val fileManager = AiModelFileManager(context)
+  private val httpClient = AiHttpClient()
+
+  private var generationJob: Job? = null
+  private var downloadJob: Job? = null
+  private var pendingApprovalDeferred: CompletableDeferred<Boolean>? = null
+
+  private val _uiState = MutableStateFlow(AiUiState())
+  val uiState: StateFlow<AiUiState> = _uiState.asStateFlow()
+  private val stateListeners = CopyOnWriteArrayList<AiUiStateListener>()
+
+  init {
+    val initialConfig = configStore.load()
+    val initialThreads = threadStore.load().ifEmpty {
+      listOf(createEmptyThread())
+    }
+    _uiState.value = AiUiState(
+      config = initialConfig,
+      apiKeyConfiguredByProvider = apiKeyStore.getConfiguredMap(),
+      apiKeyMaskedByProvider = apiKeyStore.getMaskedMap(),
+      threads = initialThreads,
+      activeThreadId = initialThreads.first().id,
+      activeToolCount = appRegistry.listActiveTools().size,
+    )
+
+    scope.launch {
+      appRegistry.toolsRevision.collectLatest {
+        _uiState.update { it.copy(activeToolCount = appRegistry.listActiveTools().size) }
+      }
+    }
+    scope.launch {
+      _uiState.collect { latest ->
+        stateListeners.forEach { listener -> listener.onStateChanged(latest) }
+      }
+    }
+    refreshEnvironment()
+  }
+
+  fun addStateListener(listener: AiUiStateListener) {
+    stateListeners.addIfAbsent(listener)
+    scope.launch {
+      listener.onStateChanged(_uiState.value)
+    }
+  }
+
+  fun removeStateListener(listener: AiUiStateListener) {
+    stateListeners.remove(listener)
+  }
+
+  fun refreshEnvironment() {
+    scope.launch(Dispatchers.IO) {
+      val bridge = hostBridgeProvider()
+      val modelsDir = bridge?.getModelsDirPath().orEmpty()
+      val installed = if (modelsDir.isNotEmpty()) fileManager.scanInstalledModels(modelsDir) else emptyList()
+      val ramMb = bridge?.getDeviceRamMb() ?: 0L
+      val storageMb = bridge?.getAvailableStorageMb() ?: 0L
+      val llamaInstalled = bridge?.isLlamaServerInstalled() ?: false
+      val port = _uiState.value.config.localServerPort
+      val serverUp = bridge?.probeLocalServer(port) ?: false
+
+      _uiState.update { current ->
+        var updatedConfig = current.config
+        if (updatedConfig.localSelectedModelPath.isBlank() && installed.isNotEmpty()) {
+          updatedConfig = updatedConfig.copy(localSelectedModelPath = installed.first().filePath)
+          configStore.save(updatedConfig)
+        }
+        current.copy(
+          config = updatedConfig,
+          deviceRamMb = ramMb,
+          availableStorageMb = storageMb,
+          installedModels = installed,
+          localServerStatus = current.localServerStatus.copy(
+            isLlamaInstalled = llamaInstalled,
+            isRunning = serverUp,
+            port = port,
+            activeModelPath = if (serverUp) {
+              current.localServerStatus.activeModelPath.ifBlank { updatedConfig.localSelectedModelPath }
+            } else {
+              ""
+            },
+          ),
+        )
+      }
+    }
+  }
+
+  fun createNewThread() {
+    val thread = createEmptyThread()
+    _uiState.update { state ->
+      val nextThreads = listOf(thread) + state.threads
+      threadStore.save(nextThreads)
+      state.copy(threads = nextThreads, activeThreadId = thread.id)
+    }
+  }
+
+  fun selectThread(threadId: String) {
+    _uiState.update { it.copy(activeThreadId = threadId) }
+  }
+
+  fun deleteThread(threadId: String) {
+    _uiState.update { state ->
+      val remaining = state.threads.filterNot { it.id == threadId }
+      val nextThreads = remaining.ifEmpty { listOf(createEmptyThread()) }
+      val nextActive = if (state.activeThreadId == threadId) nextThreads.first().id else state.activeThreadId
+      threadStore.save(nextThreads)
+      state.copy(threads = nextThreads, activeThreadId = nextActive)
+    }
+  }
+
+  fun setEngineMode(mode: AiEngineMode) {
+    updateConfig { it.copy(engineMode = mode) }
+  }
+
+  fun selectCloudPreset(preset: AiProviderPreset) {
+    updateConfig { it.copy(cloudPreset = preset) }
+  }
+
+  fun setCloudModel(preset: AiProviderPreset, model: String) {
+    val cleaned = model.trim()
+    updateConfig { cfg ->
+      val map = cfg.cloudModelsByProvider.toMutableMap()
+      if (cleaned.isEmpty()) map.remove(preset.id) else map[preset.id] = cleaned
+      cfg.copy(cloudModelsByProvider = map)
+    }
+  }
+
+  fun setCustomBaseUrl(url: String) {
+    updateConfig { it.copy(customBaseUrl = url.trim()) }
+  }
+
+  fun saveApiKey(preset: AiProviderPreset, rawKey: String) {
+    apiKeyStore.setApiKey(preset.id, rawKey)
+    _uiState.update {
+      it.copy(
+        apiKeyConfiguredByProvider = apiKeyStore.getConfiguredMap(),
+        apiKeyMaskedByProvider = apiKeyStore.getMaskedMap(),
+        connectionTestResult = null,
+      )
+    }
+  }
+
+  fun clearApiKey(preset: AiProviderPreset) {
+    saveApiKey(preset, "")
+  }
+
+  fun setLocalModelPath(path: String) {
+    updateConfig { it.copy(localSelectedModelPath = path) }
+  }
+
+  fun setLocalContextSize(ctxSize: Int) {
+    updateConfig { it.copy(localContextSize = ctxSize.coerceIn(1024, 16384)) }
+  }
+
+  fun setLocalThreads(threads: Int) {
+    updateConfig { it.copy(localThreads = threads.coerceIn(1, 12)) }
+  }
+
+  fun setMcpToolsEnabled(enabled: Boolean) {
+    updateConfig { it.copy(mcpToolsEnabled = enabled) }
+  }
+
+  fun setAutoApproveReadOnlyTools(enabled: Boolean) {
+    updateConfig { it.copy(autoApproveReadOnlyTools = enabled) }
+  }
+
+  fun setCustomSystemPrompt(prompt: String) {
+    updateConfig { it.copy(customSystemPrompt = prompt) }
+  }
+
+  fun dismissStatusBanner() {
+    _uiState.update { it.copy(statusBanner = null) }
+  }
+
+  fun clearConnectionTestResult() {
+    _uiState.update { it.copy(connectionTestResult = null) }
+  }
+
+  private fun resolveApiKey(preset: AiProviderPreset): String {
+    val direct = apiKeyStore.getApiKey(preset.id)
+    if (direct.isNotBlank()) return direct
+    if (preset == AiProviderPreset.ANTIGRAVITY) {
+      return apiKeyStore.getApiKey(AiProviderPreset.GEMINI.id)
+    }
+    if (preset == AiProviderPreset.GEMINI) {
+      return apiKeyStore.getApiKey(AiProviderPreset.ANTIGRAVITY.id)
+    }
+    return ""
+  }
+
+  fun testCloudConnection() {
+    val state = _uiState.value
+    val cfg = state.config
+    val preset = cfg.cloudPreset
+    val apiKey = resolveApiKey(preset)
+    if (preset != AiProviderPreset.CUSTOM && apiKey.isBlank()) {
+      _uiState.update {
+        it.copy(
+          connectionTestResult = AiConnectionTestResult(
+            false,
+            "Masukkan API Key untuk ${preset.displayName} terlebih dahulu.",
+          ),
+        )
+      }
+      return
+    }
+    val baseUrl = if (preset == AiProviderPreset.CUSTOM) cfg.customBaseUrl else preset.defaultBaseUrl
+    val model = cfg.activeCloudModel()
+    scope.launch {
+      _uiState.update { it.copy(isTestingConnection = true, connectionTestResult = null) }
+      val res = httpClient.testConnection(
+        style = preset.apiStyle,
+        baseUrl = baseUrl,
+        apiKey = apiKey,
+        model = model,
+        isLocalServer = false,
+      )
+      _uiState.update { it.copy(isTestingConnection = false, connectionTestResult = res) }
+    }
+  }
+
+  fun installLlamaCpp() {
+    val bridge = hostBridgeProvider() ?: return
+    _uiState.update {
+      it.copy(
+        localServerStatus = it.localServerStatus.copy(
+          isBusy = true,
+          statusMessage = "Menjalankan instalasi llama.cpp di Terminal…",
+        ),
+      )
+    }
+    bridge.installLlamaServer { ok, msg ->
+      _uiState.update {
+        it.copy(
+          localServerStatus = it.localServerStatus.copy(
+            isBusy = false,
+            isLlamaInstalled = bridge.isLlamaServerInstalled(),
+            statusMessage = msg,
+          ),
+          statusBanner = msg,
+        )
+      }
+      refreshEnvironment()
+    }
+  }
+
+  fun startLocalServer() {
+    val bridge = hostBridgeProvider() ?: return
+    val cfg = _uiState.value.config
+    val modelPath = cfg.localSelectedModelPath
+    if (modelPath.isBlank() || !File(modelPath).exists()) {
+      _uiState.update {
+        it.copy(statusBanner = "Pilih atau unduh file model .gguf terlebih dahulu.")
+      }
+      return
+    }
+    _uiState.update {
+      it.copy(
+        localServerStatus = it.localServerStatus.copy(
+          isBusy = true,
+          statusMessage = "Menyalakan llama-server lokal…",
+        ),
+      )
+    }
+    bridge.startLlamaServer(
+      modelPath = modelPath,
+      port = cfg.localServerPort,
+      contextSize = cfg.localContextSize,
+      threads = cfg.localThreads,
+    ) { ok, msg ->
+      _uiState.update {
+        it.copy(
+          localServerStatus = it.localServerStatus.copy(
+            isBusy = false,
+            isRunning = ok,
+            activeModelPath = if (ok) modelPath else "",
+            port = cfg.localServerPort,
+            statusMessage = msg,
+          ),
+          statusBanner = msg,
+        )
+      }
+    }
+  }
+
+  fun stopLocalServer() {
+    val bridge = hostBridgeProvider() ?: return
+    _uiState.update {
+      it.copy(
+        localServerStatus = it.localServerStatus.copy(
+          isBusy = true,
+          statusMessage = "Menghentikan llama-server…",
+        ),
+      )
+    }
+    bridge.stopLlamaServer { _, msg ->
+      _uiState.update {
+        it.copy(
+          localServerStatus = it.localServerStatus.copy(
+            isBusy = false,
+            isRunning = false,
+            activeModelPath = "",
+            statusMessage = msg,
+          ),
+          statusBanner = msg,
+        )
+      }
+    }
+  }
+
+  fun downloadModel(spec: AiLocalModelSpec) {
+    val bridge = hostBridgeProvider() ?: return
+    val modelsDir = bridge.getModelsDirPath()
+    if (modelsDir.isBlank()) return
+    downloadJob?.cancel()
+    downloadJob = scope.launch {
+      _uiState.update {
+        it.copy(
+          downloadProgress = AiDownloadProgress(
+            catalogId = spec.id,
+            fileName = spec.fileName,
+            downloadedBytes = 0L,
+            totalBytes = spec.approxSizeMb.toLong() * 1024L * 1024L,
+          ),
+        )
+      }
+      val result = fileManager.downloadCatalogModel(spec, modelsDir) { downloaded, total ->
+        _uiState.update { st ->
+          if (st.downloadProgress?.catalogId == spec.id) {
+            st.copy(
+              downloadProgress = AiDownloadProgress(
+                catalogId = spec.id,
+                fileName = spec.fileName,
+                downloadedBytes = downloaded,
+                totalBytes = total,
+              ),
+            )
+          } else {
+            st
+          }
+        }
+      }
+      result.fold(
+        onSuccess = { installed ->
+          updateConfig { it.copy(localSelectedModelPath = installed.filePath) }
+          _uiState.update {
+            it.copy(
+              downloadProgress = null,
+              statusBanner = "Model ${installed.displayName} selesai diunduh.",
+            )
+          }
+          refreshEnvironment()
+        },
+        onFailure = { err ->
+          _uiState.update {
+            it.copy(
+              downloadProgress = null,
+              statusBanner = "Gagal mengunduh ${spec.displayName}: ${err.message}",
+            )
+          }
+        },
+      )
+    }
+  }
+
+  fun cancelDownload() {
+    downloadJob?.cancel()
+    downloadJob = null
+    _uiState.update {
+      it.copy(downloadProgress = null, statusBanner = "Unduhan model dibatalkan.")
+    }
+  }
+
+  fun deleteInstalledModel(model: AiInstalledModel) {
+    scope.launch(Dispatchers.IO) {
+      val server = _uiState.value.localServerStatus
+      if (server.isRunning && server.activeModelPath == model.filePath) {
+        hostBridgeProvider()?.stopLlamaServer { _, _ -> }
+      }
+      runCatching { File(model.filePath).delete() }
+      if (_uiState.value.config.localSelectedModelPath == model.filePath) {
+        updateConfig { it.copy(localSelectedModelPath = "") }
+      }
+      refreshEnvironment()
+      _uiState.update { it.copy(statusBanner = "Model ${model.displayName} dihapus.") }
+    }
+  }
+
+  fun importGgufFromUri(uri: Uri) {
+    val modelsDir = hostBridgeProvider()?.getModelsDirPath().orEmpty()
+    if (modelsDir.isBlank()) return
+    scope.launch {
+      _uiState.update { it.copy(statusBanner = "Mengimpor file .gguf ke penyimpanan Cyberorg…") }
+      val res = fileManager.importGgufUri(uri, modelsDir)
+      res.fold(
+        onSuccess = { imported ->
+          updateConfig { it.copy(localSelectedModelPath = imported.filePath) }
+          _uiState.update { it.copy(statusBanner = "Model ${imported.displayName} siap digunakan.") }
+          refreshEnvironment()
+        },
+        onFailure = { err ->
+          _uiState.update { it.copy(statusBanner = "Gagal impor .gguf: ${err.message}") }
+        },
+      )
+    }
+  }
+
+  fun approveToolCall(approved: Boolean) {
+    pendingApprovalDeferred?.complete(approved)
+    pendingApprovalDeferred = null
+    _uiState.update { it.copy(pendingToolApproval = null) }
+  }
+
+  fun stopGeneration() {
+    pendingApprovalDeferred?.complete(false)
+    pendingApprovalDeferred = null
+    generationJob?.cancel()
+    generationJob = null
+    _uiState.update {
+      it.copy(
+        isGenerating = false,
+        generationStatusText = "",
+        pendingToolApproval = null,
+      )
+    }
+  }
+
+  fun runShellCodeInTerminal(code: String) {
+    val cleaned = code.trim()
+    if (cleaned.isEmpty()) return
+    hostBridgeProvider()?.runCommandInTerminal(cleaned)
+  }
+
+  fun openFloatingOverlay() {
+    hostBridgeProvider()?.openFloatingAiOverlay()
+  }
+
+  fun openAiSettings() {
+    hostBridgeProvider()?.openAiSettings()
+  }
+
+  fun sendMessage(rawPrompt: String) {
+    val prompt = rawPrompt.trim()
+    if (prompt.isEmpty() || _uiState.value.isGenerating) return
+
+    val currentState = _uiState.value
+    val cfg = currentState.config
+
+    if (cfg.engineMode == AiEngineMode.CLOUD &&
+      cfg.cloudPreset != AiProviderPreset.CUSTOM &&
+      resolveApiKey(cfg.cloudPreset).isBlank()
+    ) {
+      appendErrorMessage(
+        "API Key ${cfg.cloudPreset.displayName} belum diisi. Buka Pengaturan → AI untuk memasukkan API Key Google AI Studio (mendukung Antigravity & rate-limit gratis).",
+      )
+      return
+    }
+
+    val userMsg = AiMessage(
+      id = UUID.randomUUID().toString(),
+      role = AiMessageRole.USER,
+      text = prompt,
+      timestampMs = System.currentTimeMillis(),
+    )
+
+    val activeThread = currentState.activeThread ?: createEmptyThread()
+    val nextTitle =
+      if (activeThread.messages.isEmpty()) prompt.take(44) else activeThread.title
+    val updatedThread = activeThread.copy(
+      title = nextTitle,
+      updatedAtMs = System.currentTimeMillis(),
+      messages = activeThread.messages + userMsg,
+    )
+    replaceThread(updatedThread)
+
+    generationJob = scope.launch {
+      try {
+        _uiState.update {
+          it.copy(
+            isGenerating = true,
+            generationStatusText = if (cfg.engineMode == AiEngineMode.LOCAL) {
+              "Memproses di llama-server lokal…"
+            } else {
+              "Menghubungi ${cfg.cloudPreset.displayName}…"
+            },
+          )
+        }
+
+        val bridge = hostBridgeProvider()
+        val isLocal = cfg.engineMode == AiEngineMode.LOCAL
+        if (isLocal) {
+          val up = kotlinx.coroutines.withContext(Dispatchers.IO) {
+            bridge?.probeLocalServer(cfg.localServerPort) == true
+          }
+          if (!up) {
+            if (cfg.localSelectedModelPath.isBlank()) {
+              error("Model lokal .gguf belum dipilih. Unduh atau pilih model di Pengaturan AI.")
+            }
+            _uiState.update { it.copy(generationStatusText = "Menyalakan llama-server lokal…") }
+            val startDeferred = CompletableDeferred<Pair<Boolean, String>>()
+            if (bridge == null) {
+              error("Host bridge Termux tidak tersedia.")
+            }
+            bridge.startLlamaServer(
+              modelPath = cfg.localSelectedModelPath,
+              port = cfg.localServerPort,
+              contextSize = cfg.localContextSize,
+              threads = cfg.localThreads,
+            ) { ok, msg ->
+              startDeferred.complete(ok to msg)
+            }
+            val (ok, msg) = startDeferred.await()
+            if (!ok) error(msg)
+          }
+        }
+
+        val activeTools: List<McpToolDefinition> =
+          if (cfg.mcpToolsEnabled) appRegistry.listActiveTools() else emptyList()
+
+        val systemPrompt = buildSystemPrompt(cfg, activeTools)
+        val turns = buildInitialTurns(updatedThread.messages)
+        val executedTraces = mutableListOf<AiToolExecutionTrace>()
+
+        val engineStyle = if (isLocal) AiApiStyle.OPENAI_COMPAT else cfg.cloudPreset.apiStyle
+        val baseUrl = when {
+          isLocal -> "http://127.0.0.1:${cfg.localServerPort}/v1"
+          cfg.cloudPreset == AiProviderPreset.CUSTOM -> cfg.customBaseUrl
+          else -> cfg.cloudPreset.defaultBaseUrl
+        }
+        val apiKey = if (isLocal) "" else resolveApiKey(cfg.cloudPreset)
+        val modelName = if (isLocal) {
+          File(cfg.localSelectedModelPath).name.ifBlank { "local-gguf" }
+        } else {
+          cfg.activeCloudModel()
+        }
+        val engineBadge = _uiState.value.activeEngineBadge()
+
+        var prevInteractionId = if (!isLocal && cfg.cloudPreset == AiProviderPreset.ANTIGRAVITY) {
+          updatedThread.lastInteractionId
+        } else {
+          ""
+        }
+        var currentEnvId = if (!isLocal && cfg.cloudPreset == AiProviderPreset.ANTIGRAVITY) {
+          updatedThread.antigravityEnvId
+        } else {
+          ""
+        }
+
+        var finalReplyText = ""
+        var hops = 0
+        while (hops < 6) {
+          hops++
+          val response = httpClient.generateCompletion(
+            style = engineStyle,
+            baseUrl = baseUrl,
+            apiKey = apiKey,
+            model = modelName,
+            systemPrompt = systemPrompt,
+            turns = turns,
+            tools = activeTools,
+            isLocalServer = isLocal,
+            previousInteractionId = prevInteractionId,
+            environmentId = currentEnvId,
+            onStatusUpdate = { statusMsg ->
+              _uiState.update { it.copy(generationStatusText = statusMsg) }
+            },
+          )
+          if (response.interactionId.isNotBlank()) {
+            prevInteractionId = response.interactionId
+          }
+          if (response.environmentId.isNotBlank()) {
+            currentEnvId = response.environmentId
+          }
+
+          if (response.toolCalls.isEmpty()) {
+            finalReplyText = response.text
+            break
+          }
+
+          turns.add(AiConversationTurn.Assistant(response.text, response.toolCalls))
+
+          for (call in response.toolCalls) {
+            val isReadOnly = isLikelyReadOnlyTool(call.toolName)
+            val needsApproval = !(cfg.autoApproveReadOnlyTools && isReadOnly)
+            val approved = if (needsApproval) {
+              _uiState.update {
+                it.copy(
+                  generationStatusText = "Menunggu izin untuk ${call.toolName}…",
+                  pendingToolApproval = AiPendingToolApproval(
+                    callId = call.callId,
+                    toolName = call.toolName,
+                    argumentsJson = call.argumentsJson,
+                    isReadOnlyLikely = isReadOnly,
+                  ),
+                )
+              }
+              val deferred = CompletableDeferred<Boolean>()
+              pendingApprovalDeferred = deferred
+              deferred.await()
+            } else {
+              true
+            }
+
+            if (!approved) {
+              val deniedText = "Pengguna menolak eksekusi tool ${call.toolName}."
+              turns.add(
+                AiConversationTurn.ToolResult(
+                  callId = call.callId,
+                  toolName = call.toolName,
+                  output = deniedText,
+                  isError = true,
+                ),
+              )
+              executedTraces.add(
+                AiToolExecutionTrace(
+                  toolName = call.toolName,
+                  argumentsSummary = call.argumentsJson.take(140),
+                  outputSummary = "Ditolak pengguna",
+                  isError = true,
+                ),
+              )
+              continue
+            }
+
+            _uiState.update {
+              it.copy(generationStatusText = "Menjalankan tool MCP: ${call.toolName}…")
+            }
+            val resultText: String
+            val isError: Boolean
+            when (val res = appRegistry.callTool(call.toolName, call.argumentsObject)) {
+              is ToolDispatchResult.Success -> {
+                isError = res.result.isError
+                resultText = res.result.content.joinToString("\n") { it.text }.ifBlank { "(selesai tanpa output teks)" }
+              }
+              is ToolDispatchResult.Error -> {
+                isError = true
+                resultText = "Error tool (${res.code.name}): ${res.code.userMessage}"
+              }
+            }
+            turns.add(
+              AiConversationTurn.ToolResult(
+                callId = call.callId,
+                toolName = call.toolName,
+                output = resultText,
+                isError = isError,
+              ),
+            )
+            executedTraces.add(
+              AiToolExecutionTrace(
+                toolName = call.toolName,
+                argumentsSummary = call.argumentsJson.take(140),
+                outputSummary = resultText.take(220),
+                isError = isError,
+              ),
+            )
+          }
+          _uiState.update {
+            it.copy(generationStatusText = "Menyusun jawaban akhir…")
+          }
+        }
+
+        if (finalReplyText.isBlank()) {
+          finalReplyText = if (executedTraces.isNotEmpty()) {
+            "Eksekusi tool selesai (${executedTraces.size} panggilan). Periksa ringkasan tool di atas."
+          } else {
+            "(Tidak ada respons teks dari model)"
+          }
+        }
+
+        val assistantMsg = AiMessage(
+          id = UUID.randomUUID().toString(),
+          role = AiMessageRole.ASSISTANT,
+          text = finalReplyText,
+          timestampMs = System.currentTimeMillis(),
+          engineLabel = engineBadge,
+          toolTraces = executedTraces,
+        )
+        appendMessageToThread(
+          threadId = updatedThread.id,
+          message = assistantMsg,
+          lastInteractionId = prevInteractionId,
+          antigravityEnvId = currentEnvId,
+        )
+      } catch (ce: CancellationException) {
+        throw ce
+      } catch (t: Throwable) {
+        appendErrorMessage(t.message ?: "Terjadi kesalahan saat memproses permintaan AI.")
+      } finally {
+        pendingApprovalDeferred = null
+        _uiState.update {
+          it.copy(
+            isGenerating = false,
+            generationStatusText = "",
+            pendingToolApproval = null,
+          )
+        }
+      }
+    }
+  }
+
+  private fun appendErrorMessage(message: String) {
+    val activeThread = _uiState.value.activeThread ?: return
+    val errMsg = AiMessage(
+      id = UUID.randomUUID().toString(),
+      role = AiMessageRole.ASSISTANT,
+      text = message,
+      timestampMs = System.currentTimeMillis(),
+      engineLabel = _uiState.value.activeEngineBadge(),
+      isError = true,
+    )
+    appendMessageToThread(activeThread.id, errMsg)
+  }
+
+  private fun appendMessageToThread(
+    threadId: String,
+    message: AiMessage,
+    lastInteractionId: String = "",
+    antigravityEnvId: String = "",
+  ) {
+    _uiState.update { state ->
+      val nextThreads = state.threads.map { t ->
+        if (t.id == threadId) {
+          t.copy(
+            updatedAtMs = System.currentTimeMillis(),
+            messages = t.messages + message,
+            lastInteractionId = lastInteractionId.ifBlank { t.lastInteractionId },
+            antigravityEnvId = antigravityEnvId.ifBlank { t.antigravityEnvId },
+          )
+        } else {
+          t
+        }
+      }.sortedByDescending { it.updatedAtMs }
+      threadStore.save(nextThreads)
+      state.copy(threads = nextThreads)
+    }
+  }
+
+  private fun replaceThread(updated: AiChatThread) {
+    _uiState.update { state ->
+      val exists = state.threads.any { it.id == updated.id }
+      val nextThreads = if (exists) {
+        state.threads.map { if (it.id == updated.id) updated else it }
+      } else {
+        listOf(updated) + state.threads
+      }.sortedByDescending { it.updatedAtMs }
+      threadStore.save(nextThreads)
+      state.copy(threads = nextThreads, activeThreadId = updated.id)
+    }
+  }
+
+  private fun updateConfig(transform: (AiConfig) -> AiConfig) {
+    _uiState.update { state ->
+      val next = transform(state.config)
+      configStore.save(next)
+      state.copy(config = next)
+    }
+  }
+
+  private fun createEmptyThread(): AiChatThread = AiChatThread(
+    id = UUID.randomUUID().toString(),
+    title = "Sesi AI Baru",
+    updatedAtMs = System.currentTimeMillis(),
+    messages = emptyList(),
+  )
+
+  private fun buildInitialTurns(messages: List<AiMessage>): MutableList<AiConversationTurn> {
+    val recent = messages.filter { !it.isError }.takeLast(14)
+    return recent.mapNotNull { msg ->
+      when (msg.role) {
+        AiMessageRole.USER -> AiConversationTurn.User(msg.text)
+        AiMessageRole.ASSISTANT -> AiConversationTurn.Assistant(msg.text)
+        AiMessageRole.TOOL -> null
+      }
+    }.toMutableList()
+  }
+
+  private fun buildSystemPrompt(cfg: AiConfig, tools: List<McpToolDefinition>): String {
+    val base = StringBuilder()
+    base.append(
+      "Anda adalah Cyberorg AI, asisten coding, Linux/Termux, dan agen otomasi perangkat Android di dalam aplikasi Cyberorg. " +
+        "Jawab dalam Bahasa Indonesia kecuali pengguna meminta bahasa lain. " +
+        "Untuk perintah shell atau skrip, gunakan blok kode markdown ```bash ... ``` atau bahasa pemrograman yang tepat agar mudah disalin dan dijalankan di Terminal.",
+    )
+    if (tools.isNotEmpty()) {
+      base.append(
+        "\nAnda memiliki akses ke MCP tools nyata (${tools.size} tools aktif). " +
+          "Gunakan tool secara akurat hanya bila diperlukan untuk memeriksa file, catatan, info perangkat, atau menjalankan perintah Termux.",
+      )
+    }
+    if (cfg.customSystemPrompt.isNotBlank()) {
+      base.append("\n\nInstruksi tambahan pengguna:\n").append(cfg.customSystemPrompt.trim())
+    }
+    return base.toString()
+  }
+
+  private fun isLikelyReadOnlyTool(toolName: String): Boolean {
+    val lower = toolName.lowercase()
+    val mutatingKeywords = listOf(
+      "write", "edit", "delete", "remove", "create", "mkdir", "move", "rename",
+      "run", "exec", "install", "upgrade", "tap", "click", "swipe", "input", "type", "open", "launch",
+    )
+    return mutatingKeywords.none { lower.contains(it) }
+  }
+}

@@ -14,6 +14,13 @@
         app:summary="@string/pref_terminal_entry_summary"
         app:title="@string/pref_terminal_entry_title" />
 
+    <Preference
+        app:fragment="com.termux.app.ai.AiSettingsFragment"
+        app:key="ai_settings"
+        app:layout="@layout/preference_ai_entry"
+        app:summary="@string/pref_ai_entry_summary"
+        app:title="@string/pref_ai_entry_title" />
+
     <PreferenceCategory
         app:key="terminal_access_category"
         app:title="@string/pref_terminal_access_header">

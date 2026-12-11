@@ -1,0 +1,253 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/floating_ai_window_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_floating_window"
+    android:padding="1dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical">
+
+        <!-- Title & Controls Bar -->
+        <LinearLayout
+            android:id="@+id/floating_ai_drag_handle"
+            android:layout_width="match_parent"
+            android:layout_height="40dp"
+            android:background="#FF161B22"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="10dp"
+            android:paddingEnd="4dp">
+
+            <TextView
+                android:id="@+id/floating_ai_title_text"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/floating_ai_title"
+                android:textColor="#FFF0F6FC"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/floating_ai_engine_chip"
+                android:layout_width="0dp"
+                android:layout_height="26dp"
+                android:layout_marginStart="6dp"
+                android:layout_marginEnd="4dp"
+                android:layout_weight="1"
+                android:background="#FF21262D"
+                android:ellipsize="end"
+                android:gravity="center_vertical"
+                android:maxLines="1"
+                android:paddingHorizontal="8dp"
+                android:textColor="#FF3DDBB0"
+                android:textSize="10sp"
+                android:textStyle="bold" />
+
+            <ImageButton
+                android:id="@+id/floating_ai_new_button"
+                android:layout_width="32dp"
+                android:layout_height="32dp"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/floating_ai_new_chat"
+                android:padding="6dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_add"
+                android:tint="#FFF0F6FC" />
+
+            <ImageButton
+                android:id="@+id/floating_ai_minimize_button"
+                android:layout_width="32dp"
+                android:layout_height="32dp"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/floating_ai_minimize_desc"
+                android:padding="6dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_minimize"
+                android:tint="#FFF0F6FC" />
+
+            <ImageButton
+                android:id="@+id/floating_ai_expand_button"
+                android:layout_width="32dp"
+                android:layout_height="32dp"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/floating_ai_expand_desc"
+                android:padding="6dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_open_in_full"
+                android:tint="#FF58A6FF" />
+
+            <ImageButton
+                android:id="@+id/floating_ai_close_button"
+                android:layout_width="32dp"
+                android:layout_height="32dp"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/floating_ai_close_desc"
+                android:padding="6dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_close"
+                android:tint="#FFF85149" />
+        </LinearLayout>
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="#FF30363D" />
+
+        <ProgressBar
+            android:id="@+id/floating_ai_progress"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="3dp"
+            android:indeterminate="true"
+            android:visibility="gone" />
+
+        <!-- Shared Chat Transcript -->
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:background="#FF0D1117">
+
+            <ScrollView
+                android:id="@+id/floating_ai_scroll"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:padding="8dp">
+
+                <LinearLayout
+                    android:id="@+id/floating_ai_messages_container"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical" />
+            </ScrollView>
+
+            <TextView
+                android:id="@+id/floating_ai_empty_text"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:gravity="center"
+                android:padding="18dp"
+                android:text="@string/floating_ai_empty_msg"
+                android:textColor="#FF8B949E"
+                android:textSize="12sp" />
+        </FrameLayout>
+
+        <!-- Inline MCP Tool Approval Gate -->
+        <LinearLayout
+            android:id="@+id/floating_ai_approval_card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="#FF1C2128"
+            android:orientation="vertical"
+            android:padding="8dp"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/floating_ai_approval_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:fontFamily="monospace"
+                android:textColor="#FF3DDBB0"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/floating_ai_approval_args"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:fontFamily="monospace"
+                android:maxLines="2"
+                android:ellipsize="end"
+                android:textColor="#FFC9D1D9"
+                android:textSize="10sp" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:gravity="end"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/floating_ai_deny_button"
+                    android:layout_width="wrap_content"
+                    android:layout_height="32dp"
+                    android:layout_marginEnd="6dp"
+                    android:backgroundTint="#FF30363D"
+                    android:paddingHorizontal="12dp"
+                    android:text="@string/floating_ai_deny"
+                    android:textColor="#FFF85149"
+                    android:textSize="11sp" />
+
+                <Button
+                    android:id="@+id/floating_ai_allow_button"
+                    android:layout_width="wrap_content"
+                    android:layout_height="32dp"
+                    android:backgroundTint="#FF3DDBB0"
+                    android:paddingHorizontal="14dp"
+                    android:text="@string/floating_ai_allow"
+                    android:textColor="#FF0D1117"
+                    android:textSize="11sp" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="#FF30363D" />
+
+        <!-- Bottom Composer & Resize Grip -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="#FF161B22"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="6dp"
+            android:paddingVertical="5dp">
+
+            <EditText
+                android:id="@+id/floating_ai_input"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:background="#FF0D1117"
+                android:hint="@string/floating_ai_hint"
+                android:imeOptions="actionSend"
+                android:inputType="textMultiLine"
+                android:maxLines="3"
+                android:paddingHorizontal="10dp"
+                android:paddingVertical="7dp"
+                android:textColor="#FFF0F6FC"
+                android:textColorHint="#FF8B949E"
+                android:textSize="12sp" />
+
+            <Button
+                android:id="@+id/floating_ai_send_button"
+                android:layout_width="wrap_content"
+                android:layout_height="36dp"
+                android:layout_marginStart="6dp"
+                android:backgroundTint="#FF3DDBB0"
+                android:minWidth="56dp"
+                android:paddingHorizontal="10dp"
+                android:text="@string/floating_ai_send"
+                android:textColor="#FF0D1117"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+
+            <View
+                android:id="@+id/floating_ai_resize_handle"
+                android:layout_width="20dp"
+                android:layout_height="28dp"
+                android:layout_marginStart="4dp"
+                android:background="#443DDBB0"
+                android:contentDescription="@string/floating_resize_desc" />
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

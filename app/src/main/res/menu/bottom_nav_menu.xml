@@ -11,6 +11,11 @@
         android:title="@string/tab_workspace" />
 
     <item
+        android:id="@+id/nav_ai"
+        android:icon="@drawable/ic_nav_ai"
+        android:title="@string/tab_ai" />
+
+    <item
         android:id="@+id/nav_mcp"
         android:icon="@drawable/ic_nav_mcp"
         android:title="@string/tab_mcp" />
