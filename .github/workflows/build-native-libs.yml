@@ -43,6 +43,14 @@ jobs:
             goarch: arm
             goarm: "7"
             cc: armv7a-linux-androideabi24-clang
+          - abi: x86
+            goarch: "386"
+            goarm: ""
+            cc: i686-linux-android24-clang
+          - abi: x86_64
+            goarch: amd64
+            goarm: ""
+            cc: x86_64-linux-android24-clang
 
     steps:
       - name: Checkout cloudflared
@@ -141,14 +149,14 @@ jobs:
       - name: Kemas dan buat checksum
         run: |
           find out -type f -name '*.so' | sort
-          test "$(find out -type f -name '*.so' | wc -l)" -eq 4 || { echo "Jumlah file .so tidak sesuai (harus 4)"; exit 1; }
+          test "$(find out -type f -name '*.so' | wc -l)" -eq 8 || { echo "Jumlah file .so tidak sesuai (harus 8: 4 ABI x 2 library)"; exit 1; }
           tar czf native-libs.tar.gz -C out .
           sha256sum native-libs.tar.gz > native-libs.sha256
           cat native-libs.sha256
 
       - name: Publish ke release
         run: |
-          NOTES="cloudflared $CF_TAG, zrok $ZROK_TAG (arm64-v8a, armeabi-v7a). Dibuat oleh workflow Build native libs (tunnel) pada $(date -u +%Y-%m-%dT%H:%MZ)."
+          NOTES="cloudflared $CF_TAG, zrok $ZROK_TAG (arm64-v8a, armeabi-v7a, x86, x86_64). Dibuat oleh workflow Build native libs (tunnel) pada $(date -u +%Y-%m-%dT%H:%MZ)."
           if gh release view native-libs >/dev/null 2>&1; then
             gh release edit native-libs --notes "$NOTES"
           else
