@@ -12,6 +12,13 @@ ext {
     packageVariant = System.getenv("TERMUX_PACKAGE_VARIANT") ?: "apt-android-7" // Default: "apt-android-7"
 }
 
+// Library native (libcloudflared.so, libzrok2.so) dikompilasi oleh workflow
+// .github/workflows/build-native-libs.yml dan disimpan di GitHub Release "native-libs".
+// Workflow build-apk.yml mengunduhnya ke sini per ABI, mis.
+// app/build/mcp-jniLibs/arm64-v8a/libcloudflared.so. Folder ini ada di dalam build/,
+// jadi tidak pernah masuk git dan ikut terhapus saat `clean`.
+def mcpJniLibsDir = new File(layout.buildDirectory.get().asFile, "mcp-jniLibs")
+
 android {
     namespace "com.termux"
 
@@ -110,6 +117,12 @@ android {
     externalNativeBuild {
         ndkBuild {
             path "src/main/cpp/Android.mk"
+        }
+    }
+
+    sourceSets {
+        main {
+            jniLibs.srcDir mcpJniLibsDir
         }
     }
 
@@ -251,115 +264,15 @@ task downloadBootstraps() {
     }
 }
 
-def downloadUrlWithRedirects(String urlStr, File destFile) {
-    def currentUrl = urlStr
-    for (int i = 0; i < 8; i++) {
-        def conn = (HttpURLConnection) new URL(currentUrl).openConnection()
-        conn.setInstanceFollowRedirects(false)
-        conn.setConnectTimeout(15000)
-        conn.setReadTimeout(60000)
-        conn.setRequestProperty("User-Agent", "Gradle-McpBase-Downloader")
-        int code = conn.getResponseCode()
-        if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
-            def loc = conn.getHeaderField("Location")
-            conn.disconnect()
-            if (!loc) return code
-            currentUrl = new URL(new URL(currentUrl), loc).toString()
-            continue
-        }
-        if (code != 200) {
-            conn.disconnect()
-            return code
-        }
-        destFile.parentFile.mkdirs()
-        def tmpFile = new File(destFile.parentFile, destFile.name + ".part")
-        conn.getInputStream().withStream { input ->
-            tmpFile.withOutputStream { output ->
-                output << input
-            }
-        }
-        conn.disconnect()
-        if (destFile.exists()) destFile.delete()
-        if (!tmpFile.renameTo(destFile)) {
-            throw new GradleException("Failed to move downloaded file to " + destFile.absolutePath)
-        }
-        return 200
-    }
-    throw new GradleException("Too many redirects downloading " + urlStr)
-}
-
-def isValidElfBinary(File file) {
-    if (!file.exists() || file.length() < 1024) return false
-    def header = new byte[4]
-    file.withInputStream { it.read(header) }
-    return header[0] == (byte) 0x7F && header[1] == (byte) 'E' && header[2] == (byte) 'L' && header[3] == (byte) 'F'
-}
-
-def isGitLfsPointer(File file) {
-    if (!file.exists() || file.length() > 1024) return false
-    def text = file.getText("UTF-8")
-    return text.startsWith("version https://git-lfs.github.com/spec/v1")
-}
-
-task downloadMcpTunnelLibs() {
-    doLast {
-        def commit = "82a6f32df2931238a61a533c8047038ebd5b48bb"
-        def abis = ["arm64-v8a", "armeabi-v7a", "x86_64", "x86"]
-        def libs = ["libcloudflared.so", "libzrok2.so"]
-        def jniLibsRoot = new File(projectDir, "src/main/jniLibs")
-        def markerFile = new File(jniLibsRoot, ".synced_" + commit)
-        int availableCount = 0
-        def missingTargets = []
-
-        abis.each { abi ->
-            libs.each { libName ->
-                def targetFile = new File(jniLibsRoot, abi + "/" + libName)
-                if (isValidElfBinary(targetFile)) {
-                    availableCount++
-                } else {
-                    if (targetFile.exists()) {
-                        targetFile.delete()
-                    }
-                    missingTargets << [abi: abi, libName: libName, targetFile: targetFile]
-                }
-            }
-        }
-
-        if (availableCount > 0 && markerFile.exists()) {
-            return
-        }
-
-        missingTargets.each { item ->
-            def abi = item.abi
-            def libName = item.libName
-            def targetFile = item.targetFile
-            def rawUrl = "https://github.com/hafefrock/mcpbase/raw/" + commit + "/app/src/main/jniLibs/" + abi + "/" + libName
-            logger.quiet("Checking/downloading " + abi + "/" + libName + " ...")
-            int code = downloadUrlWithRedirects(rawUrl, targetFile)
-            if (code == 200 && isGitLfsPointer(targetFile)) {
-                def mediaUrl = "https://media.githubusercontent.com/media/hafefrock/mcpbase/" + commit + "/app/src/main/jniLibs/" + abi + "/" + libName
-                code = downloadUrlWithRedirects(mediaUrl, targetFile)
-            }
-            if (code == 200 && isValidElfBinary(targetFile)) {
-                logger.quiet("Downloaded " + abi + "/" + libName + " (" + targetFile.length() + " bytes)")
-                availableCount++
-            } else {
-                if (targetFile.exists()) targetFile.delete()
-                logger.quiet("Skipped " + abi + "/" + libName + " (HTTP " + code + ")")
-            }
-        }
-
-        if (availableCount == 0) {
-            throw new GradleException("Could not download any .so files from https://github.com/hafefrock/mcpbase/tree/" + commit + "/app/src/main/jniLibs (check that the repository is public).")
-        }
-        jniLibsRoot.mkdirs()
-        markerFile.text = "ok\n"
-    }
-}
-
 afterEvaluate {
     tasks.named("preBuild").configure {
-        dependsOn(downloadMcpTunnelLibs)
+        doFirst {
+            def soFiles = mcpJniLibsDir.exists() ? fileTree(mcpJniLibsDir).matching { include "**/*.so" }.files : []
+            if (soFiles.isEmpty()) {
+                logger.warn("PERINGATAN: tidak ada libcloudflared.so / libzrok2.so di " + mcpJniLibsDir + ". " +
+                    "APK akan dibuat tanpa library tunnel. Di CI, library ini diunduh dari release native-libs (dibuat oleh workflow build-native-libs.yml).")
+            }
+        }
     }
     android.applicationVariants.all { variant ->
         variant.javaCompileProvider.get().dependsOn(downloadBootstraps)
