@@ -7,7 +7,9 @@ import io.github.hafefrock.mcpbase.apps.AndroidInstalledAppsBridge
 import io.github.hafefrock.mcpbase.apps.AndroidSafFolderStorage
 import io.github.hafefrock.mcpbase.apps.AndroidScreenControlBridge
 import io.github.hafefrock.mcpbase.apps.AndroidTermuxBridge
+import io.github.hafefrock.mcpbase.apps.AndroidUserAppBridge
 import io.github.hafefrock.mcpbase.apps.AppRegistry
+import io.github.hafefrock.mcpbase.apps.DataStorePinnedUserAppsStore
 import io.github.hafefrock.mcpbase.apps.TermuxHostBridge
 import io.github.hafefrock.mcpbase.apps.DemoMcpApp
 import io.github.hafefrock.mcpbase.apps.DeviceMcpApp
@@ -15,8 +17,11 @@ import io.github.hafefrock.mcpbase.apps.FilesMcpApp
 import io.github.hafefrock.mcpbase.apps.InstalledAppsMcpApp
 import io.github.hafefrock.mcpbase.apps.JsonFileNotesRepository
 import io.github.hafefrock.mcpbase.apps.NotesMcpApp
+import io.github.hafefrock.mcpbase.apps.PinnedUserAppsManager
+import io.github.hafefrock.mcpbase.apps.PinnedUserAppsStore
 import io.github.hafefrock.mcpbase.apps.ScreenMcpApp
 import io.github.hafefrock.mcpbase.apps.TermuxMcpApp
+import io.github.hafefrock.mcpbase.apps.UserAppBridge
 import io.github.hafefrock.mcpbase.auth.AuthGate
 import io.github.hafefrock.mcpbase.auth.BearerAndPathAuthGate
 import io.github.hafefrock.mcpbase.auth.EncryptedTokenStore
@@ -90,6 +95,14 @@ class McpBaseContainer(
           InstalledAppsMcpApp(installedAppsBridge),
         )
     )
+  val userAppBridge: UserAppBridge = AndroidUserAppBridge(appContext, screenControlBridge)
+  val pinnedUserAppsStore: PinnedUserAppsStore = DataStorePinnedUserAppsStore(appContext)
+  val pinnedUserAppsManager =
+    PinnedUserAppsManager(
+      appRegistry = appRegistry,
+      store = pinnedUserAppsStore,
+      bridge = userAppBridge,
+    )
   val externalConnectorApprovalStore = DataStoreExternalConnectorApprovalStore(appContext)
   val externalConnectorDiscoverySnapshotStore = DataStoreExternalConnectorDiscoverySnapshotStore(appContext)
   val externalConnectorToolCacheStore = DataStoreExternalConnectorToolCacheStore(appContext)
@@ -158,5 +171,6 @@ class McpBaseContainer(
   init {
     tokenStore.getOrCreateToken()
     externalConnectorManager.refreshInBackground()
+    pinnedUserAppsManager.restoreInBackground()
   }
 }

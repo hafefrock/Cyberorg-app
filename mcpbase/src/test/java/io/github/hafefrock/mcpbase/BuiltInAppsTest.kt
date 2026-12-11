@@ -214,7 +214,7 @@ class BuiltInAppsTest {
 
     override fun isServiceConnected(): Boolean = _isConnected.value
 
-    override suspend fun readScreen(maxNodes: Int): ScreenReadResult {
+    override suspend fun readScreen(maxNodes: Int, expectedPackage: String?): ScreenReadResult {
       if (!_isConnected.value) {
         return ScreenReadResult.Err("Layanan Aksesibilitas belum aktif.")
       }
@@ -251,7 +251,12 @@ class BuiltInAppsTest {
       )
     }
 
-    override suspend fun tap(target: String?, x: Float?, y: Float?): ScreenActionResult {
+    override suspend fun tap(
+      target: String?,
+      x: Float?,
+      y: Float?,
+      expectedPackage: String?,
+    ): ScreenActionResult {
       if (!_isConnected.value) return ScreenActionResult.Err("Layanan Aksesibilitas belum aktif.")
       val msg =
         if (x != null && y != null) {
@@ -263,14 +268,18 @@ class BuiltInAppsTest {
       return ScreenActionResult.Ok(msg)
     }
 
-    override suspend fun inputText(text: String, target: String?): ScreenActionResult {
+    override suspend fun inputText(
+      text: String,
+      target: String?,
+      expectedPackage: String?,
+    ): ScreenActionResult {
       if (!_isConnected.value) return ScreenActionResult.Err("Layanan Aksesibilitas belum aktif.")
       val msg = "input:$text:${target ?: "focus"}"
       lastActionLog = msg
       return ScreenActionResult.Ok(msg)
     }
 
-    override suspend fun scroll(direction: String): ScreenActionResult {
+    override suspend fun scroll(direction: String, expectedPackage: String?): ScreenActionResult {
       if (!_isConnected.value) return ScreenActionResult.Err("Layanan Aksesibilitas belum aktif.")
       val msg = "scroll:$direction"
       lastActionLog = msg

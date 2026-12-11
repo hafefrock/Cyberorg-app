@@ -1,156 +1,201 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/tab_dashboard_container"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="?attr/consoleBg"
-    android:clipToPadding="false"
-    android:fillViewport="true"
-    android:paddingBottom="16dp">
+    android:orientation="vertical">
 
-    <LinearLayout
+    <!-- Pinned Cyberorg App Header -->
+    <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="vertical"
+        android:background="@android:color/black"
+        android:minHeight="56dp"
         android:paddingHorizontal="16dp"
-        android:paddingTop="16dp">
+        android:paddingVertical="14dp">
 
-        <!-- Hero Status Card -->
-        <com.google.android.material.card.MaterialCardView
+        <TextView
+            android:id="@+id/dashboard_brand_title"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:ellipsize="end"
+            android:fontFamily="@font/orbitron"
+            android:gravity="center"
+            android:letterSpacing="0.14"
+            android:maxLines="1"
+            android:text="@string/application_name"
+            android:textAllCaps="true"
+            android:textColor="@android:color/white"
+            android:textSize="20sp"
+            android:textStyle="bold" />
+    </FrameLayout>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="?attr/consoleBorder" />
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:clipToPadding="false"
+        android:fillViewport="true"
+        android:paddingBottom="24dp"
+        android:scrollbars="none">
+
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="12dp"
-            app:cardBackgroundColor="?attr/consoleSurface"
-            app:cardCornerRadius="16dp"
-            app:cardElevation="0dp"
-            app:strokeColor="?attr/consoleBorder"
-            app:strokeWidth="1dp">
+            android:orientation="vertical"
+            android:paddingHorizontal="16dp"
+            android:paddingTop="14dp">
 
-            <LinearLayout
+            <!-- Termux Terminal Card -->
+            <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="16dp">
+                android:layout_marginBottom="12dp"
+                app:cardBackgroundColor="?attr/consoleSurface"
+                app:cardCornerRadius="18dp"
+                app:cardElevation="0dp"
+                app:strokeColor="?attr/consoleBorder"
+                app:strokeWidth="1dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
-
-                    <ImageView
-                        android:layout_width="40dp"
-                        android:layout_height="40dp"
-                        android:layout_marginEnd="12dp"
-                        android:contentDescription="@string/application_name"
-                        android:scaleType="fitCenter"
-                        android:src="@drawable/img_dashboard_termux_logo" />
+                    android:orientation="vertical"
+                    android:padding="16dp">
 
                     <LinearLayout
-                        android:layout_width="0dp"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:orientation="vertical">
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <ImageView
+                            android:layout_width="38dp"
+                            android:layout_height="38dp"
+                            android:layout_marginEnd="12dp"
+                            android:contentDescription="@string/dashboard_terminal_title"
+                            android:scaleType="fitCenter"
+                            android:src="@drawable/img_dashboard_termux_logo" />
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/dashboard_terminal_title"
+                                android:textColor="?attr/consoleTextPrimary"
+                                android:textSize="18sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/dashboard_env_subtitle"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="1dp"
+                                android:ellipsize="end"
+                                android:maxLines="1"
+                                android:text="@string/dashboard_header_subtitle"
+                                android:textColor="?attr/consoleTextSecondary"
+                                android:textSize="11sp" />
+                        </LinearLayout>
 
                         <TextView
+                            android:id="@+id/dashboard_service_badge"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="@string/application_name"
-                            android:textColor="?attr/consoleTextPrimary"
-                            android:textSize="20sp"
+                            android:layout_marginStart="8dp"
+                            android:background="@drawable/bg_status_pill"
+                            android:fontFamily="monospace"
+                            android:paddingHorizontal="10dp"
+                            android:paddingVertical="5dp"
+                            android:text="@string/dashboard_service_connecting"
+                            android:textColor="?attr/consoleAccent"
+                            android:textSize="11sp"
                             android:textStyle="bold" />
-
-                        <TextView
-                            android:id="@+id/dashboard_env_subtitle"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="2dp"
-                            android:text="@string/dashboard_header_subtitle"
-                            android:textColor="?attr/consoleTextSecondary"
-                            android:textSize="12sp" />
                     </LinearLayout>
 
-                    <TextView
-                        android:id="@+id/dashboard_service_badge"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:background="@drawable/bg_status_pill"
-                        android:paddingHorizontal="10dp"
-                        android:paddingVertical="5dp"
-                        android:text="@string/dashboard_service_connecting"
-                        android:textColor="?attr/consoleAccent"
-                        android:textSize="11sp"
-                        android:textStyle="bold" />
-                </LinearLayout>
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/dashboard_open_workspace_button"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:minHeight="48dp"
+                    android:paddingVertical="10dp"
+                    android:text="@string/dashboard_open_workspace"
+                    android:textAllCaps="false"
+                    android:textColor="?attr/consoleOnAccent"
+                    android:textSize="14sp"
+                    android:textStyle="bold"
+                    app:backgroundTint="?attr/consoleAccent"
+                    app:cornerRadius="12dp"
+                    app:icon="@drawable/ic_nav_terminal"
+                    app:iconGravity="textStart"
+                    app:iconTint="?attr/consoleOnAccent" />
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="16dp"
-                    android:orientation="vertical">
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/dashboard_open_workspace_button"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:minHeight="48dp"
-                        android:paddingVertical="10dp"
-                        android:text="@string/dashboard_open_workspace"
-                        android:textAllCaps="false"
-                        android:textColor="?attr/consoleOnAccent"
-                        android:textSize="14sp"
-                        android:textStyle="bold"
-                        app:backgroundTint="?attr/consoleAccent"
-                        app:cornerRadius="12dp"
-                        app:icon="@drawable/ic_nav_terminal"
-                        app:iconGravity="textStart"
-                        app:iconTint="?attr/consoleOnAccent" />
+                    android:layout_marginTop="8dp"
+                    android:orientation="horizontal">
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/dashboard_wakelock_button"
                         style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                        android:layout_width="match_parent"
+                        android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
+                        android:layout_weight="1"
+                        android:ellipsize="end"
+                        android:maxLines="1"
                         android:minHeight="48dp"
-                        android:paddingVertical="8dp"
+                        android:paddingHorizontal="12dp"
                         android:text="@string/dashboard_wakelock_off"
                         android:textAllCaps="false"
                         android:textColor="?attr/consoleTextPrimary"
-                        android:textSize="13sp"
+                        android:textSize="12sp"
                         app:cornerRadius="12dp"
                         app:icon="@drawable/ic_wakelock"
                         app:iconGravity="textStart"
-                        app:iconSize="18dp"
+                        app:iconSize="16dp"
                         app:iconTint="?attr/consoleTextSecondary"
                         app:strokeColor="?attr/consoleBorder" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/dashboard_float_button"
                         style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                        android:layout_width="match_parent"
+                        android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
+                        android:layout_marginStart="8dp"
                         android:minHeight="48dp"
-                        android:paddingVertical="8dp"
+                        android:paddingHorizontal="12dp"
                         android:text="@string/dashboard_open_floating"
                         android:textAllCaps="false"
                         android:textColor="?attr/consoleBlue"
-                        android:textSize="13sp"
+                        android:textSize="12sp"
                         android:textStyle="bold"
                         android:visibility="gone"
                         app:cornerRadius="12dp"
                         app:icon="@drawable/ic_float_window"
                         app:iconGravity="textStart"
-                        app:iconSize="18dp"
+                        app:iconSize="16dp"
                         app:iconTint="?attr/consoleBlue"
                         app:strokeColor="?attr/consoleBlue" />
                 </LinearLayout>
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- Environment Metrics Row -->
+        <!-- Bento Metrics Row -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -159,13 +204,17 @@
             android:orientation="horizontal">
 
             <com.google.android.material.card.MaterialCardView
+                android:id="@+id/dashboard_storage_card"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_marginEnd="6dp"
                 android:layout_weight="1"
+                android:clickable="true"
+                android:focusable="true"
                 app:cardBackgroundColor="?attr/consoleSurface"
-                app:cardCornerRadius="14dp"
+                app:cardCornerRadius="16dp"
                 app:cardElevation="0dp"
+                app:rippleColor="?attr/consoleBlueSoft"
                 app:strokeColor="?attr/consoleBorder"
                 app:strokeWidth="1dp">
 
@@ -182,8 +231,8 @@
                         android:orientation="horizontal">
 
                         <ImageView
-                            android:layout_width="18dp"
-                            android:layout_height="18dp"
+                            android:layout_width="16dp"
+                            android:layout_height="16dp"
                             android:layout_marginEnd="6dp"
                             android:contentDescription="@null"
                             android:src="@drawable/ic_storage"
@@ -192,9 +241,12 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
+                            android:ellipsize="end"
+                            android:maxLines="1"
                             android:text="@string/dashboard_metric_storage_label"
                             android:textColor="?attr/consoleTextSecondary"
-                            android:textSize="12sp" />
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
                     </LinearLayout>
 
                     <TextView
@@ -213,6 +265,8 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
+                        android:ellipsize="end"
+                        android:maxLines="1"
                         android:text="@string/dashboard_storage_setup_needed"
                         android:textColor="?attr/consoleTextSecondary"
                         android:textSize="11sp" />
@@ -220,13 +274,17 @@
             </com.google.android.material.card.MaterialCardView>
 
             <com.google.android.material.card.MaterialCardView
+                android:id="@+id/dashboard_sessions_card"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="6dp"
                 android:layout_weight="1"
+                android:clickable="true"
+                android:focusable="true"
                 app:cardBackgroundColor="?attr/consoleSurface"
-                app:cardCornerRadius="14dp"
+                app:cardCornerRadius="16dp"
                 app:cardElevation="0dp"
+                app:rippleColor="?attr/consoleAccentSoft"
                 app:strokeColor="?attr/consoleBorder"
                 app:strokeWidth="1dp">
 
@@ -243,8 +301,8 @@
                         android:orientation="horizontal">
 
                         <ImageView
-                            android:layout_width="18dp"
-                            android:layout_height="18dp"
+                            android:layout_width="16dp"
+                            android:layout_height="16dp"
                             android:layout_marginEnd="6dp"
                             android:contentDescription="@null"
                             android:src="@drawable/ic_nav_terminal"
@@ -253,9 +311,12 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
+                            android:ellipsize="end"
+                            android:maxLines="1"
                             android:text="@string/dashboard_metric_sessions_label"
                             android:textColor="?attr/consoleTextSecondary"
-                            android:textSize="12sp" />
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
                     </LinearLayout>
 
                     <TextView
@@ -274,6 +335,8 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
+                        android:ellipsize="end"
+                        android:maxLines="1"
                         android:textColor="?attr/consoleTextSecondary"
                         android:textSize="11sp" />
                 </LinearLayout>
@@ -296,7 +359,9 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:padding="16dp">
+                android:paddingHorizontal="16dp"
+                android:paddingTop="12dp"
+                android:paddingBottom="16dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -305,8 +370,8 @@
                     android:orientation="horizontal">
 
                     <ImageView
-                        android:layout_width="22dp"
-                        android:layout_height="22dp"
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
                         android:layout_marginEnd="10dp"
                         android:contentDescription="@null"
                         android:src="@drawable/ic_desktop"
@@ -332,25 +397,37 @@
                         android:textColor="?attr/consoleTextSecondary"
                         android:textSize="11sp"
                         android:textStyle="bold" />
-                </LinearLayout>
 
-                <TextView
-                    android:id="@+id/dashboard_desktop_hw_specs"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:fontFamily="monospace"
-                    android:textColor="?attr/consoleTextSecondary"
-                    android:textSize="12sp" />
+                    <ImageButton
+                        android:id="@+id/dashboard_desktop_scan_button"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:layout_marginStart="2dp"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:contentDescription="@string/desktop_action_scan_profile"
+                        android:padding="13dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/ic_tune"
+                        app:tint="?attr/consoleTextSecondary" />
+                </LinearLayout>
 
                 <TextView
                     android:id="@+id/dashboard_desktop_profile_summary"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
+                    android:layout_marginTop="2dp"
                     android:textColor="?attr/consoleTextPrimary"
                     android:textSize="13sp"
                     android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/dashboard_desktop_hw_specs"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:fontFamily="monospace"
+                    android:textColor="?attr/consoleTextSecondary"
+                    android:textSize="11sp" />
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -395,28 +472,10 @@
                         app:iconTint="?attr/consoleError"
                         app:strokeColor="?attr/consoleError" />
                 </LinearLayout>
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/dashboard_desktop_scan_button"
-                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:minHeight="44dp"
-                    android:text="@string/desktop_action_scan_profile"
-                    android:textAllCaps="false"
-                    android:textColor="?attr/consoleTextPrimary"
-                    android:textSize="12sp"
-                    app:cornerRadius="12dp"
-                    app:icon="@drawable/ic_tune"
-                    app:iconGravity="textStart"
-                    app:iconSize="18dp"
-                    app:iconTint="?attr/consoleTextSecondary"
-                    app:strokeColor="?attr/consoleBorder" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- MCP Server Card -->
+        <!-- MCP Base Card -->
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/dashboard_mcp_card"
             android:layout_width="match_parent"
@@ -441,14 +500,14 @@
                     android:orientation="horizontal">
 
                     <FrameLayout
-                        android:layout_width="30dp"
-                        android:layout_height="30dp"
+                        android:layout_width="28dp"
+                        android:layout_height="28dp"
                         android:layout_marginEnd="10dp"
                         android:background="@drawable/bg_mcp_logo_badge">
 
                         <ImageView
-                            android:layout_width="24dp"
-                            android:layout_height="24dp"
+                            android:layout_width="20dp"
+                            android:layout_height="20dp"
                             android:layout_gravity="center"
                             android:contentDescription="@string/dashboard_mcp_card_title"
                             android:scaleType="fitCenter"
@@ -490,7 +549,7 @@
                     android:id="@+id/dashboard_mcp_tunnel_status"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
+                    android:layout_marginTop="2dp"
                     android:ellipsize="end"
                     android:maxLines="2"
                     android:textColor="?attr/consoleTextPrimary"
@@ -541,7 +600,7 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- Active Sessions Card -->
+        <!-- Active Terminal Sessions Card -->
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -556,55 +615,53 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:padding="16dp">
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginBottom="8dp"
-                    android:text="@string/dashboard_sessions_title"
-                    android:textColor="?attr/consoleTextPrimary"
-                    android:textSize="15sp"
-                    android:textStyle="bold" />
+                android:paddingHorizontal="16dp"
+                android:paddingTop="12dp"
+                android:paddingBottom="12dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginBottom="10dp"
+                    android:gravity="center_vertical"
                     android:orientation="horizontal">
 
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/dashboard_new_session_button"
-                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                    <TextView
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:layout_marginEnd="6dp"
                         android:layout_weight="1"
-                        android:minHeight="48dp"
-                        android:text="@string/action_new_session"
-                        android:textAllCaps="false"
-                        android:textColor="?attr/consoleAccent"
-                        android:textSize="13sp"
-                        android:textStyle="bold"
-                        app:cornerRadius="10dp"
-                        app:icon="@drawable/ic_add"
-                        app:iconGravity="textStart"
-                        app:iconSize="18dp"
-                        app:iconTint="?attr/consoleAccent"
-                        app:strokeColor="?attr/consoleBorder" />
+                        android:text="@string/dashboard_sessions_title"
+                        android:textColor="?attr/consoleTextPrimary"
+                        android:textSize="15sp"
+                        android:textStyle="bold" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/dashboard_failsafe_session_button"
-                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                        style="@style/Widget.MaterialComponents.Button.TextButton"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:minHeight="48dp"
+                        android:paddingHorizontal="8dp"
                         android:text="@string/action_new_session_failsafe"
                         android:textAllCaps="false"
                         android:textColor="?attr/consoleTextSecondary"
-                        android:textSize="13sp"
-                        app:cornerRadius="10dp"
-                        app:strokeColor="?attr/consoleBorder" />
+                        android:textSize="12sp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/dashboard_new_session_button"
+                        style="@style/Widget.MaterialComponents.Button.TextButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:minHeight="48dp"
+                        android:paddingHorizontal="10dp"
+                        android:text="@string/action_new_session"
+                        android:textAllCaps="false"
+                        android:textColor="?attr/consoleAccent"
+                        android:textSize="12sp"
+                        android:textStyle="bold"
+                        app:icon="@drawable/ic_add"
+                        app:iconGravity="textStart"
+                        app:iconSize="16dp"
+                        app:iconTint="?attr/consoleAccent" />
                 </LinearLayout>
 
                 <TextView
@@ -614,7 +671,7 @@
                     android:paddingVertical="8dp"
                     android:text="@string/dashboard_sessions_empty"
                     android:textColor="?attr/consoleTextSecondary"
-                    android:textSize="13sp"
+                    android:textSize="12sp"
                     android:visibility="gone" />
 
                 <LinearLayout
@@ -625,7 +682,7 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- Quick Commands Card -->
+        <!-- Quick Commands Card (2-Column Grid) -->
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -640,12 +697,14 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:padding="16dp">
+                android:paddingHorizontal="16dp"
+                android:paddingTop="10dp"
+                android:paddingBottom="16dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginBottom="10dp"
+                    android:layout_marginBottom="6dp"
                     android:gravity="center_vertical"
                     android:orientation="horizontal">
 
@@ -662,8 +721,9 @@
                         android:id="@+id/dashboard_add_quick_command_button"
                         style="@style/Widget.MaterialComponents.Button.TextButton"
                         android:layout_width="wrap_content"
-                        android:layout_height="40dp"
-                        android:minHeight="40dp"
+                        android:layout_height="wrap_content"
+                        android:minHeight="48dp"
+                        android:paddingHorizontal="10dp"
                         android:text="@string/dashboard_add_custom_command"
                         android:textAllCaps="false"
                         android:textColor="?attr/consoleBlue"
@@ -704,8 +764,8 @@
                     android:orientation="horizontal">
 
                     <ImageView
-                        android:layout_width="20dp"
-                        android:layout_height="20dp"
+                        android:layout_width="18dp"
+                        android:layout_height="18dp"
                         android:layout_marginEnd="8dp"
                         android:contentDescription="@null"
                         android:src="@drawable/ic_code_script"
@@ -744,7 +804,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
-                    android:layout_marginBottom="10dp"
+                    android:layout_marginBottom="6dp"
                     android:orientation="horizontal">
 
                     <com.google.android.material.button.MaterialButton
@@ -752,15 +812,15 @@
                         style="@style/Widget.MaterialComponents.Button.OutlinedButton"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:layout_marginEnd="6dp"
+                        android:layout_marginEnd="8dp"
                         android:layout_weight="1"
-                        android:minHeight="44dp"
+                        android:minHeight="48dp"
                         android:text="@string/widget_create_script_button"
                         android:textAllCaps="false"
                         android:textColor="?attr/consoleAccent"
                         android:textSize="12sp"
                         android:textStyle="bold"
-                        app:cornerRadius="10dp"
+                        app:cornerRadius="12dp"
                         app:icon="@drawable/ic_add"
                         app:iconSize="16dp"
                         app:iconTint="?attr/consoleAccent"
@@ -771,13 +831,13 @@
                         style="@style/Widget.MaterialComponents.Button.OutlinedButton"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:minHeight="44dp"
+                        android:minHeight="48dp"
                         android:text="@string/widget_add_homescreen_button"
                         android:textAllCaps="false"
                         android:textColor="?attr/consoleBlue"
                         android:textSize="12sp"
                         android:textStyle="bold"
-                        app:cornerRadius="10dp"
+                        app:cornerRadius="12dp"
                         app:icon="@drawable/ic_pin"
                         app:iconSize="16dp"
                         app:iconTint="?attr/consoleBlue"
@@ -788,7 +848,7 @@
                     android:id="@+id/dashboard_widget_empty_text"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:paddingVertical="6dp"
+                    android:paddingTop="6dp"
                     android:text="@string/widget_scripts_empty_msg"
                     android:textColor="?attr/consoleTextSecondary"
                     android:textSize="12sp"
@@ -802,74 +862,47 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- Help & Diagnostics Card -->
-        <com.google.android.material.card.MaterialCardView
+        <!-- Minimal Help & Diagnostics Footer -->
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            app:cardBackgroundColor="?attr/consoleSurface"
-            app:cardCornerRadius="16dp"
-            app:cardElevation="0dp"
-            app:strokeColor="?attr/consoleBorder"
-            app:strokeWidth="1dp">
+            android:gravity="center"
+            android:orientation="horizontal"
+            android:paddingTop="4dp">
 
-            <LinearLayout
-                android:layout_width="match_parent"
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/dashboard_help_button"
+                style="@style/Widget.MaterialComponents.Button.TextButton"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="16dp">
+                android:layout_weight="1"
+                android:minHeight="48dp"
+                android:text="@string/dashboard_open_help"
+                android:textAllCaps="false"
+                android:textColor="?attr/consoleTextSecondary"
+                android:textSize="12sp"
+                app:icon="@drawable/ic_help"
+                app:iconGravity="textStart"
+                app:iconSize="16dp"
+                app:iconTint="?attr/consoleTextSecondary" />
 
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginBottom="10dp"
-                    android:text="@string/dashboard_resources_title"
-                    android:textColor="?attr/consoleTextPrimary"
-                    android:textSize="15sp"
-                    android:textStyle="bold" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/dashboard_diagnostics_button"
+                style="@style/Widget.MaterialComponents.Button.TextButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:minHeight="48dp"
+                android:text="@string/dashboard_open_diagnostics"
+                android:textAllCaps="false"
+                android:textColor="?attr/consoleTextSecondary"
+                android:textSize="12sp"
+                app:icon="@drawable/ic_bug_report"
+                app:iconGravity="textStart"
+                app:iconSize="16dp"
+                app:iconTint="?attr/consoleTextSecondary" />
+        </LinearLayout>
 
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal">
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/dashboard_help_button"
-                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_marginEnd="6dp"
-                        android:layout_weight="1"
-                        android:minHeight="48dp"
-                        android:text="@string/dashboard_open_help"
-                        android:textAllCaps="false"
-                        android:textColor="?attr/consoleTextPrimary"
-                        android:textSize="12sp"
-                        app:cornerRadius="12dp"
-                        app:icon="@drawable/ic_help"
-                        app:iconSize="18dp"
-                        app:iconTint="?attr/consoleTextSecondary"
-                        app:strokeColor="?attr/consoleBorder" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/dashboard_diagnostics_button"
-                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="6dp"
-                        android:layout_weight="1"
-                        android:minHeight="48dp"
-                        android:text="@string/dashboard_open_diagnostics"
-                        android:textAllCaps="false"
-                        android:textColor="?attr/consoleTextPrimary"
-                        android:textSize="12sp"
-                        app:cornerRadius="12dp"
-                        app:icon="@drawable/ic_bug_report"
-                        app:iconSize="18dp"
-                        app:iconTint="?attr/consoleTextSecondary"
-                        app:strokeColor="?attr/consoleBorder" />
-                </LinearLayout>
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
-
-    </LinearLayout>
-</ScrollView>
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>

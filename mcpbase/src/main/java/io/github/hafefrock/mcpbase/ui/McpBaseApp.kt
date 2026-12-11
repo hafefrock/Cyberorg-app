@@ -304,16 +304,28 @@ fun McpBaseApp(
                       apps = uiState.apps,
                       selectedSafFolderName = uiState.selectedSafFolderName,
                       allFilesGranted = uiState.specialPermissions.allFilesGranted,
+                      accessibilityEnabled = uiState.specialPermissions.accessibilityEnabled,
                       externalConnectorDiscoveryUiState = uiState.externalConnectorDiscoveryUiState,
+                      pinnedAppsPreferences = uiState.pinnedAppsPreferences,
+                      pickerApps = uiState.pickerApps,
+                      pickerLoading = uiState.pickerLoading,
                       onToggleApp = { app, active ->
-                        if (app.isExternal) {
-                          viewModel.setExternalConnectorEnabled(app.id, active)
-                        } else {
-                          viewModel.setAppActive(app.id, active)
+                        when {
+                          app.isUserApp -> viewModel.setPinnedUserAppEnabled(app.id, active)
+                          app.isExternal -> viewModel.setExternalConnectorEnabled(app.id, active)
+                          else -> viewModel.setAppActive(app.id, active)
                         }
                       },
                       onPickSafFolder = { safFolderPickerLauncher.launch(null) },
                       onAddAppClick = viewModel::scanExternalConnectors,
+                      onOpenUserAppPicker = viewModel::loadPickerApps,
+                      onToggleShowSystemApps = { show ->
+                        viewModel.setShowSystemAppsInPicker(show)
+                        viewModel.loadPickerApps()
+                      },
+                      onPinUserApp = viewModel::pinUserApp,
+                      onUpdatePinnedUserApp = viewModel::updatePinnedUserAppConfig,
+                      onRemovePinnedUserApp = viewModel::unpinUserApp,
                       onApproveExternalConnector = viewModel::approveExternalConnector,
                       onRejectExternalConnector = { candidate ->
                         viewModel.rejectExternalConnector(candidate.connectorId)
@@ -449,6 +461,8 @@ private fun McpSettingsContent(
         fallbackAction = Settings.ACTION_MANAGE_WRITE_SETTINGS,
       )
     },
+    onSelectDefaultPinnedAccessMode = viewModel::setDefaultPinnedAccessMode,
+    onSetShowSystemAppsInPicker = viewModel::setShowSystemAppsInPicker,
     showHeader = showHeader,
   )
 }

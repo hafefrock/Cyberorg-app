@@ -7,6 +7,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,7 +16,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
@@ -24,9 +25,11 @@ import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material.icons.rounded.TouchApp
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -57,6 +60,7 @@ import io.github.hafefrock.mcpbase.apps.FilesMcpApp
 import io.github.hafefrock.mcpbase.apps.InstalledAppsMcpApp
 import io.github.hafefrock.mcpbase.apps.McpAppSummary
 import io.github.hafefrock.mcpbase.apps.NotesMcpApp
+import io.github.hafefrock.mcpbase.apps.PinnedAppAccessMode
 import io.github.hafefrock.mcpbase.apps.ScreenMcpApp
 import io.github.hafefrock.mcpbase.apps.TermuxMcpApp
 import io.github.hafefrock.mcpbase.ui.theme.AppTheme
@@ -70,9 +74,12 @@ internal fun UnifiedAppsListCard(
   theme: AppTheme,
   selectedSafFolderName: String?,
   allFilesGranted: Boolean,
+  accessibilityEnabled: Boolean,
   onToggleApp: (McpAppSummary, Boolean) -> Unit,
   onPickSafFolder: () -> Unit,
   onRevokeExternalConnector: (String) -> Unit,
+  onUpdatePinnedUserApp: (appId: String, mode: PinnedAppAccessMode, note: String) -> Unit,
+  onRemovePinnedUserApp: (String) -> Unit,
 ) {
   val colorScheme = MaterialTheme.colorScheme
   val isHacker = theme == AppTheme.HACKER
@@ -118,6 +125,7 @@ internal fun UnifiedAppsListCard(
           theme = theme,
           selectedSafFolderName = if (isFilesApp) selectedSafFolderName else null,
           allFilesGranted = if (isFilesApp) allFilesGranted else false,
+          accessibilityEnabled = accessibilityEnabled,
           onRowClick = if (isFilesApp) onPickSafFolder else null,
           onRevokeApproval =
             if (app.isExternal && app.isTrusted) {
@@ -125,6 +133,8 @@ internal fun UnifiedAppsListCard(
             } else {
               null
             },
+          onUpdatePinnedConfig = { mode, note -> onUpdatePinnedUserApp(app.id, mode, note) },
+          onRemovePinned = { onRemovePinnedUserApp(app.id) },
           onToggleActive = { active ->
             if (isFilesApp && active && selectedSafFolderName == null && !allFilesGranted) {
               onPickSafFolder()
@@ -144,14 +154,18 @@ internal fun UnifiedAppsListCard(
   }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun UnifiedAppRow(
   app: McpAppSummary,
   theme: AppTheme,
   selectedSafFolderName: String?,
   allFilesGranted: Boolean,
+  accessibilityEnabled: Boolean,
   onRowClick: (() -> Unit)?,
   onRevokeApproval: (() -> Unit)?,
+  onUpdatePinnedConfig: (PinnedAppAccessMode, String) -> Unit,
+  onRemovePinned: () -> Unit,
   onToggleActive: (Boolean) -> Unit,
 ) {
   val colorScheme = MaterialTheme.colorScheme
@@ -159,10 +173,14 @@ private fun UnifiedAppRow(
   val isHacker = theme == AppTheme.HACKER
   val isStylized = isCyberpunk || isHacker
   val isFilesApp = app.id == FilesMcpApp.ID
-  var externalDetailsExpanded by rememberSaveable(app.id) { mutableStateOf(false) }
+  var detailsExpanded by rememberSaveable(app.id) { mutableStateOf(false) }
+  var showEditNoteDialog by rememberSaveable(app.id) { mutableStateOf(false) }
 
   val displayName = unifiedLocalizedAppName(app)
   val icon = appCategoryIcon(app)
+  val currentMode = app.userAppAccessMode ?: PinnedAppAccessMode.LAUNCH_AND_INTENT
+  val accessModeLabel = localizedAccessModeLabel(currentMode)
+
   val subtitle =
     when {
       isFilesApp && app.isActive && selectedSafFolderName != null -> selectedSafFolderName
@@ -170,6 +188,8 @@ private fun UnifiedAppRow(
         stringResource(R.string.aplikasi_tools_all_files_format, app.tools.size, app.id)
       isFilesApp && !app.isActive && selectedSafFolderName == null && !allFilesGranted ->
         stringResource(R.string.aplikasi_pick_folder_hint, app.id)
+      app.isUserApp ->
+        stringResource(R.string.pinned_app_row_package_format, app.packageName.orEmpty(), accessModeLabel)
       app.isExternal -> {
         val statusText = app.connectionStatus ?: stringResource(R.string.external_connector_status_unknown)
         app.connectionReason ?: statusText
@@ -177,12 +197,14 @@ private fun UnifiedAppRow(
       else -> "${app.id}_"
     }
 
+  val expandable = app.isExternal || app.isUserApp
+
   val rowModifier =
     Modifier.fillMaxWidth()
       .let { base ->
         when {
           onRowClick != null -> base.clickable(onClick = onRowClick)
-          app.isExternal -> base.clickable { externalDetailsExpanded = !externalDetailsExpanded }
+          expandable -> base.clickable { detailsExpanded = !detailsExpanded }
           else -> base
         }
       }
@@ -196,36 +218,44 @@ private fun UnifiedAppRow(
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-      Box(
-        modifier =
-          Modifier.size(36.dp).background(
-            color =
-              if (app.isActive) {
-                colorScheme.primaryContainer.copy(alpha = 0.85f)
-              } else {
-                colorScheme.surfaceVariant
-              },
-            shape =
-              if (theme == AppTheme.DEFAULT) {
-                RoundedCornerShape(10.dp)
-              } else {
-                CyberShapes.pill(theme)
-              },
-          ),
-        contentAlignment = Alignment.Center,
-      ) {
-        Icon(
-          imageVector = icon,
-          contentDescription = null,
-          tint = if (app.isActive) colorScheme.primary else colorScheme.onSurfaceVariant,
-          modifier = Modifier.size(18.dp),
+      if (app.isUserApp) {
+        InstalledAppLauncherIcon(
+          packageName = app.packageName,
+          isActive = app.isActive,
+          theme = theme,
         )
+      } else {
+        Box(
+          modifier =
+            Modifier.size(36.dp).background(
+              color =
+                if (app.isActive) {
+                  colorScheme.primaryContainer.copy(alpha = 0.85f)
+                } else {
+                  colorScheme.surfaceVariant
+                },
+              shape =
+                if (theme == AppTheme.DEFAULT) {
+                  RoundedCornerShape(10.dp)
+                } else {
+                  CyberShapes.pill(theme)
+                },
+            ),
+          contentAlignment = Alignment.Center,
+        ) {
+          Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = if (app.isActive) colorScheme.primary else colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(18.dp),
+          )
+        }
       }
 
       Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(
           verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.spacedBy(8.dp),
+          horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
           Text(
             text =
@@ -275,6 +305,35 @@ private fun UnifiedAppRow(
               modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
             )
           }
+
+          if (app.isUserApp || app.isExternal) {
+            Surface(
+              color =
+                if (app.isSensitiveProtected) {
+                  colorScheme.errorContainer
+                } else {
+                  colorScheme.secondaryContainer.copy(alpha = 0.7f)
+                },
+              shape = CyberShapes.pill(theme),
+            ) {
+              Text(
+                text =
+                  when {
+                    app.isSensitiveProtected -> stringResource(R.string.pinned_app_picker_sensitive_badge)
+                    app.isUserApp -> stringResource(R.string.app_type_badge_phone)
+                    else -> stringResource(R.string.app_type_badge_connector)
+                  },
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+                color =
+                  if (app.isSensitiveProtected) {
+                    colorScheme.onErrorContainer
+                  } else {
+                    colorScheme.onSecondaryContainer
+                  },
+                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+              )
+            }
+          }
         }
 
         Text(
@@ -296,13 +355,13 @@ private fun UnifiedAppRow(
         )
       }
 
-      if (app.isExternal) {
+      if (expandable) {
         Icon(
           imageVector =
-            if (externalDetailsExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+            if (detailsExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
           contentDescription =
             stringResource(
-              if (externalDetailsExpanded) {
+              if (detailsExpanded) {
                 R.string.mcp_external_details_hide
               } else {
                 R.string.mcp_external_details_show
@@ -330,11 +389,99 @@ private fun UnifiedAppRow(
       )
     }
 
+    if (app.isUserApp) {
+      AnimatedVisibility(visible = detailsExpanded) {
+        Column(
+          modifier = Modifier.fillMaxWidth().padding(start = 64.dp, end = 16.dp, bottom = 12.dp),
+          verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+          Text(
+            text =
+              stringResource(
+                R.string.external_connector_row_package_version_format,
+                app.packageName.orEmpty(),
+                app.versionName ?: "?",
+              ),
+            style = MaterialTheme.typography.bodySmall,
+            color = colorScheme.onSurfaceVariant,
+          )
+          if (app.isSensitiveProtected) {
+            Text(
+              text = stringResource(R.string.pinned_app_sensitive_warning),
+              style = MaterialTheme.typography.bodySmall,
+              color = colorScheme.error,
+            )
+          }
+          FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+          ) {
+            PinnedAppAccessMode.entries.forEach { mode ->
+              val locked = app.isSensitiveProtected && mode != PinnedAppAccessMode.LAUNCH_AND_INTENT
+              FilterChip(
+                selected = currentMode == mode,
+                enabled = !locked,
+                onClick = { onUpdatePinnedConfig(mode, app.userAppNote) },
+                leadingIcon =
+                  if (locked) {
+                    {
+                      Icon(
+                        imageVector = Icons.Rounded.Lock,
+                        contentDescription = null,
+                        modifier = Modifier.size(14.dp),
+                      )
+                    }
+                  } else {
+                    null
+                  },
+                label = { Text(localizedAccessModeLabel(mode)) },
+                modifier = Modifier.testTag("pinned_mode_${app.id}_${mode.id}"),
+              )
+            }
+          }
+          if (!accessibilityEnabled &&
+            !app.isSensitiveProtected &&
+            currentMode != PinnedAppAccessMode.LAUNCH_AND_INTENT
+          ) {
+            Text(
+              text = stringResource(R.string.pinned_app_accessibility_hint),
+              style = MaterialTheme.typography.bodySmall,
+              color = colorScheme.primary,
+            )
+          }
+          if (app.userAppNote.isNotBlank()) {
+            Text(
+              text = stringResource(R.string.pinned_app_row_note_format, app.userAppNote),
+              style = MaterialTheme.typography.bodySmall,
+              color = colorScheme.onSurfaceVariant,
+            )
+          }
+          Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton(
+              onClick = { showEditNoteDialog = true },
+              modifier = Modifier.heightIn(min = 48.dp),
+            ) {
+              Text(stringResource(R.string.pinned_app_edit_note_button))
+            }
+            TextButton(
+              onClick = onRemovePinned,
+              modifier = Modifier.heightIn(min = 48.dp).testTag("remove_pinned_${app.id}"),
+            ) {
+              Text(
+                text = stringResource(R.string.pinned_app_remove_button),
+                color = colorScheme.error,
+              )
+            }
+          }
+        }
+      }
+    }
+
     if (app.isExternal) {
       val noneCapabilitiesLabel = stringResource(R.string.external_connector_capabilities_none)
       val unavailableLabel = stringResource(R.string.external_connector_unavailable)
       val unknownStatusLabel = stringResource(R.string.external_connector_status_unknown)
-      AnimatedVisibility(visible = externalDetailsExpanded) {
+      AnimatedVisibility(visible = detailsExpanded) {
         Column(
           modifier = Modifier.fillMaxWidth().padding(start = 64.dp, end = 16.dp, bottom = 12.dp),
           verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -393,7 +540,27 @@ private fun UnifiedAppRow(
       }
     }
   }
+
+  if (showEditNoteDialog) {
+    EditPinnedAppNoteDialog(
+      appName = app.name,
+      initialNote = app.userAppNote,
+      onSave = { updatedNote ->
+        showEditNoteDialog = false
+        onUpdatePinnedConfig(currentMode, updatedNote)
+      },
+      onDismiss = { showEditNoteDialog = false },
+    )
+  }
 }
+
+@Composable
+internal fun localizedAccessModeLabel(mode: PinnedAppAccessMode): String =
+  when (mode) {
+    PinnedAppAccessMode.LAUNCH_AND_INTENT -> stringResource(R.string.pinned_app_mode_launch)
+    PinnedAppAccessMode.READ_ONLY -> stringResource(R.string.pinned_app_mode_read)
+    PinnedAppAccessMode.INTERACTIVE -> stringResource(R.string.pinned_app_mode_interactive)
+  }
 
 private fun appCategoryIcon(app: McpAppSummary): ImageVector {
   if (app.isExternal) return Icons.Rounded.Extension
@@ -411,7 +578,7 @@ private fun appCategoryIcon(app: McpAppSummary): ImageVector {
 
 @Composable
 private fun unifiedLocalizedAppName(app: McpAppSummary): String {
-  if (app.isExternal) return app.name
+  if (app.isExternal || app.isUserApp) return app.name
   return when (app.id) {
     "demo" -> stringResource(R.string.app_display_demo)
     NotesMcpApp.ID -> stringResource(R.string.app_display_notes)

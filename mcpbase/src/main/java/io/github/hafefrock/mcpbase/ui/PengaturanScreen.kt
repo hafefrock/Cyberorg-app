@@ -23,6 +23,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.AccountCircle
+import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Hub
@@ -34,6 +35,7 @@ import androidx.compose.material.icons.rounded.QueryStats
 import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Sensors
+import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.UnfoldMore
@@ -46,8 +48,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -66,6 +70,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.hafefrock.mcpbase.R
+import io.github.hafefrock.mcpbase.apps.PinnedAppAccessMode
 import io.github.hafefrock.mcpbase.server.ServerStatus
 import io.github.hafefrock.mcpbase.tunnel.ManualTunnelProvider
 import io.github.hafefrock.mcpbase.tunnel.SshTunnelProvider
@@ -91,6 +96,8 @@ fun PengaturanScreen(
   onOpenUsageStatsSettings: () -> Unit,
   onOpenWriteSettings: () -> Unit,
   onSaveZrokCredentials: (token: String, name: String) -> Unit = { _, _ -> },
+  onSelectDefaultPinnedAccessMode: (PinnedAppAccessMode) -> Unit = {},
+  onSetShowSystemAppsInPicker: (Boolean) -> Unit = {},
   showHeader: Boolean = true,
 ) {
   val colorScheme = MaterialTheme.colorScheme
@@ -99,6 +106,7 @@ fun PengaturanScreen(
   val isHacker = theme == AppTheme.HACKER
   val isStylized = isCyberpunk || isHacker
   var providerMenuExpanded by remember { mutableStateOf(false) }
+  var defaultModeMenuExpanded by remember { mutableStateOf(false) }
   var showRegenerateDialog by remember { mutableStateOf(false) }
   var showManualUrlDialog by remember { mutableStateOf(false) }
   var showResetSshKeyDialog by remember { mutableStateOf(false) }
@@ -413,6 +421,129 @@ fun PengaturanScreen(
               trailingIcon = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
               tag = "settings_perm_write_settings_row",
               onClick = onOpenWriteSettings,
+            )
+          }
+        }
+
+        item(key = "section_pinned_apps") {
+          val pinnedPrefs = uiState.pinnedAppsPreferences
+          val currentModeLabel = localizedAccessModeLabel(pinnedPrefs.defaultAccessMode)
+          SettingsSection(title = stringResource(R.string.pengaturan_section_pinned_apps)) {
+            Box {
+              SettingsRow(
+                icon = Icons.Rounded.Apps,
+                title = stringResource(R.string.pengaturan_pinned_default_mode),
+                subtitle = stringResource(R.string.pengaturan_pinned_default_mode_subtitle),
+                trailingText = currentModeLabel,
+                trailingColor = colorScheme.onSurface,
+                trailingIcon = Icons.Rounded.UnfoldMore,
+                tag = "settings_pinned_default_mode_row",
+                onClick = { defaultModeMenuExpanded = true },
+              )
+              DropdownMenu(
+                expanded = defaultModeMenuExpanded,
+                onDismissRequest = { defaultModeMenuExpanded = false },
+                modifier = Modifier.background(colorScheme.surfaceContainerHigh),
+              ) {
+                PinnedAppAccessMode.entries.forEach { mode ->
+                  val isSelected = mode == pinnedPrefs.defaultAccessMode
+                  DropdownMenuItem(
+                    text = {
+                      Text(
+                        text = localizedAccessModeLabel(mode),
+                        color = if (isSelected) colorScheme.primary else colorScheme.onSurface,
+                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                      )
+                    },
+                    trailingIcon =
+                      if (isSelected) {
+                        {
+                          Icon(
+                            imageVector = Icons.Rounded.Check,
+                            contentDescription = null,
+                            tint = colorScheme.primary,
+                            modifier = Modifier.size(18.dp),
+                          )
+                        }
+                      } else {
+                        null
+                      },
+                    onClick = {
+                      defaultModeMenuExpanded = false
+                      onSelectDefaultPinnedAccessMode(mode)
+                    },
+                    modifier = Modifier.testTag("default_pinned_mode_option_${mode.id}"),
+                  )
+                }
+              }
+            }
+            SettingsDivider()
+            Row(
+              modifier =
+                Modifier.fillMaxWidth()
+                  .heightIn(min = 58.dp)
+                  .clickable {
+                    onSetShowSystemAppsInPicker(!pinnedPrefs.showSystemAppsInPicker)
+                  }
+                  .padding(horizontal = 16.dp, vertical = 10.dp)
+                  .testTag("settings_pinned_show_system_row"),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+              Box(
+                modifier =
+                  Modifier.size(34.dp).background(
+                    color = colorScheme.surfaceVariant,
+                    shape =
+                      if (theme == AppTheme.DEFAULT) {
+                        RoundedCornerShape(10.dp)
+                      } else {
+                        CyberShapes.pill(theme)
+                      },
+                  ),
+                contentAlignment = Alignment.Center,
+              ) {
+                Icon(
+                  imageVector = Icons.Rounded.Apps,
+                  contentDescription = null,
+                  tint = colorScheme.onSurfaceVariant,
+                  modifier = Modifier.size(18.dp),
+                )
+              }
+              Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+              ) {
+                Text(
+                  text = stringResource(R.string.pengaturan_pinned_show_system),
+                  style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                  color = colorScheme.onSurface,
+                )
+                Text(
+                  text = stringResource(R.string.pengaturan_pinned_show_system_subtitle),
+                  style = MaterialTheme.typography.bodySmall,
+                  color = colorScheme.onSurfaceVariant,
+                )
+              }
+              Switch(
+                checked = pinnedPrefs.showSystemAppsInPicker,
+                onCheckedChange = onSetShowSystemAppsInPicker,
+                modifier =
+                  Modifier.minimumInteractiveComponentSize()
+                    .testTag("settings_pinned_show_system_switch"),
+              )
+            }
+            SettingsDivider()
+            SettingsRow(
+              icon = Icons.Rounded.Shield,
+              iconTint = colorScheme.primary,
+              iconContainerColor = colorScheme.primaryContainer.copy(alpha = 0.7f),
+              title = stringResource(R.string.pengaturan_pinned_sensitive_guard),
+              subtitle = stringResource(R.string.pengaturan_pinned_sensitive_guard_subtitle),
+              trailingBadgeText = stringResource(R.string.pengaturan_pinned_sensitive_guard_badge),
+              trailingBadgeColor = colorScheme.primary,
+              trailingBadgeBackground = colorScheme.primaryContainer,
+              tag = "settings_pinned_sensitive_guard_row",
             )
           }
         }

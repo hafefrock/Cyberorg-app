@@ -57,13 +57,22 @@ interface ScreenControlBridge {
 
   fun isServiceConnected(): Boolean
 
-  suspend fun readScreen(maxNodes: Int = 120): ScreenReadResult
+  suspend fun readScreen(maxNodes: Int = 120, expectedPackage: String? = null): ScreenReadResult
 
-  suspend fun tap(target: String? = null, x: Float? = null, y: Float? = null): ScreenActionResult
+  suspend fun tap(
+    target: String? = null,
+    x: Float? = null,
+    y: Float? = null,
+    expectedPackage: String? = null,
+  ): ScreenActionResult
 
-  suspend fun inputText(text: String, target: String? = null): ScreenActionResult
+  suspend fun inputText(
+    text: String,
+    target: String? = null,
+    expectedPackage: String? = null,
+  ): ScreenActionResult
 
-  suspend fun scroll(direction: String): ScreenActionResult
+  suspend fun scroll(direction: String, expectedPackage: String? = null): ScreenActionResult
 
   suspend fun globalAction(action: String): ScreenActionResult
 
@@ -186,7 +195,14 @@ class AndroidScreenControlBridge(
     return SensitiveScreenGuard.isSensitiveApp(packageName, label)
   }
 
-  override suspend fun readScreen(maxNodes: Int): ScreenReadResult =
+  private fun mismatchPackageMessage(expectedPackage: String?, activePackage: String?): String? {
+    if (expectedPackage.isNullOrBlank()) return null
+    if (activePackage.equals(expectedPackage, ignoreCase = true)) return null
+    val shownActive = activePackage?.takeIf { it.isNotBlank() } ?: "unknown"
+    return "Aplikasi '$expectedPackage' belum terbuka di layar depan (saat ini: '$shownActive'). Jalankan tool open terlebih dahulu."
+  }
+
+  override suspend fun readScreen(maxNodes: Int, expectedPackage: String?): ScreenReadResult =
     withContext(Dispatchers.Main) {
       val service =
         McpAccessibilityService.currentService()
@@ -194,8 +210,12 @@ class AndroidScreenControlBridge(
       val root =
         service.rootInActiveWindow
           ?: return@withContext ScreenReadResult.Err("Tidak ada jendela aktif yang dapat dibaca.")
-      if (isSensitiveApp(root.packageName?.toString())) {
+      val activePkg = root.packageName?.toString()
+      if (isSensitiveApp(expectedPackage) || isSensitiveApp(activePkg)) {
         return@withContext ScreenReadResult.Err(SensitiveScreenGuard.SENSITIVE_APP_MESSAGE)
+      }
+      mismatchPackageMessage(expectedPackage, activePkg)?.let { msg ->
+        return@withContext ScreenReadResult.Err(msg)
       }
 
       val nodes = mutableListOf<ScreenNodeInfo>()
@@ -254,13 +274,22 @@ class AndroidScreenControlBridge(
       ScreenReadResult.Ok(ScreenDump(packageName = pkg, nodes = nodes, truncated = truncated))
     }
 
-  override suspend fun tap(target: String?, x: Float?, y: Float?): ScreenActionResult =
+  override suspend fun tap(
+    target: String?,
+    x: Float?,
+    y: Float?,
+    expectedPackage: String?,
+  ): ScreenActionResult =
     withContext(Dispatchers.Main) {
       val service =
         McpAccessibilityService.currentService()
           ?: return@withContext ScreenActionResult.Err(NOT_CONNECTED_MESSAGE)
-      if (isSensitiveApp(service.rootInActiveWindow?.packageName?.toString())) {
+      val activePkg = service.rootInActiveWindow?.packageName?.toString()
+      if (isSensitiveApp(expectedPackage) || isSensitiveApp(activePkg)) {
         return@withContext ScreenActionResult.Err(SensitiveScreenGuard.SENSITIVE_APP_MESSAGE)
+      }
+      mismatchPackageMessage(expectedPackage, activePkg)?.let { msg ->
+        return@withContext ScreenActionResult.Err(msg)
       }
 
       if (x != null && y != null) {
@@ -298,7 +327,11 @@ class AndroidScreenControlBridge(
       ScreenActionResult.Err("Elemen '$query' ditemukan tetapi tidak dapat diklik.")
     }
 
-  override suspend fun inputText(text: String, target: String?): ScreenActionResult =
+  override suspend fun inputText(
+    text: String,
+    target: String?,
+    expectedPackage: String?,
+  ): ScreenActionResult =
     withContext(Dispatchers.Main) {
       val service =
         McpAccessibilityService.currentService()
@@ -306,8 +339,14 @@ class AndroidScreenControlBridge(
       val root =
         service.rootInActiveWindow
           ?: return@withContext ScreenActionResult.Err("Tidak ada jendela aktif.")
-      if (isSensitiveApp(root.packageName?.toString())) {
-        return@withContext ScreenActionResult.Err(SensitiveScreenGuard.SENSITIVE_APP_MESSAGE)
+      val activePkg = root.packageName?.toString()
+      if (isSensitiveApp(expectedPackage) || isSensitiveApp(activePkg)) {
+        return@withContext ScreenReadResult.Err(SensitiveScreenGuard.SENSITIVE_APP_MESSAGE).let {
+          ScreenActionResult.Err(it.message)
+        }
+      }
+      mismatchPackageMessage(expectedPackage, activePkg)?.let { msg ->
+        return@withContext ScreenActionResult.Err(msg)
       }
 
       val editableNode =
@@ -342,7 +381,7 @@ class AndroidScreenControlBridge(
       }
     }
 
-  override suspend fun scroll(direction: String): ScreenActionResult =
+  override suspend fun scroll(direction: String, expectedPackage: String?): ScreenActionResult =
     withContext(Dispatchers.Main) {
       val service =
         McpAccessibilityService.currentService()
@@ -353,8 +392,12 @@ class AndroidScreenControlBridge(
       }
 
       val root = service.rootInActiveWindow
-      if (isSensitiveApp(root?.packageName?.toString())) {
+      val activePkg = root?.packageName?.toString()
+      if (isSensitiveApp(expectedPackage) || isSensitiveApp(activePkg)) {
         return@withContext ScreenActionResult.Err(SensitiveScreenGuard.SENSITIVE_APP_MESSAGE)
+      }
+      mismatchPackageMessage(expectedPackage, activePkg)?.let { msg ->
+        return@withContext ScreenActionResult.Err(msg)
       }
       if (root != null && (normalized == "down" || normalized == "up")) {
         val scrollable = findFirstScrollableNode(root)

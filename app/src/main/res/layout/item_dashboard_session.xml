@@ -1,73 +1,62 @@
 <?xml version="1.0" encoding="utf-8"?>
-<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginBottom="8dp"
+    android:background="?attr/selectableItemBackground"
     android:clickable="true"
     android:focusable="true"
-    android:minHeight="56dp"
-    app:cardBackgroundColor="?attr/consoleSurfaceAlt"
-    app:cardCornerRadius="12dp"
-    app:cardElevation="0dp"
-    app:rippleColor="?attr/consoleAccentSoft"
-    app:strokeColor="?attr/consoleBorder"
-    app:strokeWidth="1dp">
+    android:gravity="center_vertical"
+    android:minHeight="54dp"
+    android:orientation="horizontal"
+    android:paddingHorizontal="4dp"
+    android:paddingVertical="10dp">
+
+    <View
+        android:id="@+id/dashboard_session_status_dot"
+        android:layout_width="9dp"
+        android:layout_height="9dp"
+        android:layout_marginEnd="12dp"
+        android:background="@drawable/bg_status_pill" />
 
     <LinearLayout
-        android:layout_width="match_parent"
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingHorizontal="14dp"
-        android:paddingVertical="12dp">
-
-        <View
-            android:id="@+id/dashboard_session_status_dot"
-            android:layout_width="10dp"
-            android:layout_height="10dp"
-            android:layout_marginEnd="12dp"
-            android:background="@drawable/bg_status_pill" />
-
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:orientation="vertical">
-
-            <TextView
-                android:id="@+id/dashboard_session_name"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:textColor="?attr/consoleTextPrimary"
-                android:textSize="14sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/dashboard_session_subtitle"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:ellipsize="end"
-                android:fontFamily="monospace"
-                android:maxLines="1"
-                android:textColor="?attr/consoleTextSecondary"
-                android:textSize="12sp" />
-        </LinearLayout>
+        android:layout_weight="1"
+        android:orientation="vertical">
 
         <TextView
-            android:id="@+id/dashboard_session_badge"
-            android:layout_width="wrap_content"
+            android:id="@+id/dashboard_session_name"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
-            android:background="@drawable/bg_status_pill"
-            android:paddingHorizontal="10dp"
-            android:paddingVertical="4dp"
-            android:textColor="?attr/consoleAccent"
-            android:textSize="11sp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="?attr/consoleTextPrimary"
+            android:textSize="14sp"
             android:textStyle="bold" />
 
+        <TextView
+            android:id="@+id/dashboard_session_subtitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:ellipsize="end"
+            android:fontFamily="monospace"
+            android:maxLines="1"
+            android:textColor="?attr/consoleTextSecondary"
+            android:textSize="11sp" />
     </LinearLayout>
-</com.google.android.material.card.MaterialCardView>
+
+    <TextView
+        android:id="@+id/dashboard_session_badge"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
+        android:background="@drawable/bg_status_pill"
+        android:paddingHorizontal="10dp"
+        android:paddingVertical="4dp"
+        android:textColor="?attr/consoleAccent"
+        android:textSize="11sp"
+        android:textStyle="bold" />
+
+</LinearLayout>

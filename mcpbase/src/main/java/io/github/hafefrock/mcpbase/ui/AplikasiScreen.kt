@@ -5,12 +5,20 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -26,7 +34,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.hafefrock.mcpbase.R
+import io.github.hafefrock.mcpbase.apps.InstalledAppPickerItem
 import io.github.hafefrock.mcpbase.apps.McpAppSummary
+import io.github.hafefrock.mcpbase.apps.PinnedAppAccessMode
+import io.github.hafefrock.mcpbase.apps.PinnedAppsPreferences
 import io.github.hafefrock.mcpbase.connector.ExternalConnectorCandidate
 import io.github.hafefrock.mcpbase.connector.ExternalConnectorDiscoveryUiState
 import io.github.hafefrock.mcpbase.ui.theme.AppTheme
@@ -40,10 +51,24 @@ fun AplikasiScreen(
   apps: List<McpAppSummary>,
   selectedSafFolderName: String?,
   allFilesGranted: Boolean,
+  accessibilityEnabled: Boolean = false,
   externalConnectorDiscoveryUiState: ExternalConnectorDiscoveryUiState,
+  pinnedAppsPreferences: PinnedAppsPreferences = PinnedAppsPreferences(),
+  pickerApps: List<InstalledAppPickerItem> = emptyList(),
+  pickerLoading: Boolean = false,
   onToggleApp: (McpAppSummary, Boolean) -> Unit,
   onPickSafFolder: () -> Unit,
   onAddAppClick: () -> Unit,
+  onOpenUserAppPicker: () -> Unit = {},
+  onToggleShowSystemApps: (Boolean) -> Unit = {},
+  onPinUserApp: (
+    packageName: String,
+    displayName: String,
+    accessMode: PinnedAppAccessMode,
+    customNote: String,
+  ) -> Unit = { _, _, _, _ -> },
+  onUpdatePinnedUserApp: (appId: String, mode: PinnedAppAccessMode, note: String) -> Unit = { _, _, _ -> },
+  onRemovePinnedUserApp: (String) -> Unit = {},
   onApproveExternalConnector: (ExternalConnectorCandidate) -> Unit,
   onRejectExternalConnector: (ExternalConnectorCandidate) -> Unit,
   onRevokeExternalConnector: (String) -> Unit,
@@ -56,6 +81,8 @@ fun AplikasiScreen(
   val isHacker = theme == AppTheme.HACKER
   val isStylized = isCyberpunk || isHacker
   var candidateForConsent by remember { mutableStateOf<ExternalConnectorCandidate?>(null) }
+  var showPickerSheet by remember { mutableStateOf(false) }
+  var pickerItemToConfirm by remember { mutableStateOf<InstalledAppPickerItem?>(null) }
 
   val rootModifier =
     if (applyBackground) {
@@ -121,7 +148,7 @@ fun AplikasiScreen(
       LazyColumn(
         modifier = Modifier.weight(1f).fillMaxWidth(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
       ) {
         item(key = "apps_group") {
           UnifiedAppsListCard(
@@ -129,10 +156,54 @@ fun AplikasiScreen(
             theme = theme,
             selectedSafFolderName = selectedSafFolderName,
             allFilesGranted = allFilesGranted,
+            accessibilityEnabled = accessibilityEnabled,
             onToggleApp = onToggleApp,
             onPickSafFolder = onPickSafFolder,
             onRevokeExternalConnector = onRevokeExternalConnector,
+            onUpdatePinnedUserApp = onUpdatePinnedUserApp,
+            onRemovePinnedUserApp = onRemovePinnedUserApp,
           )
+        }
+
+        item(key = "add_user_app_button") {
+          val addPhoneAppLabel = stringResource(R.string.aplikasi_add_user_app_button)
+          Button(
+            onClick = {
+              onOpenUserAppPicker()
+              showPickerSheet = true
+            },
+            shape = CyberShapes.button(theme),
+            colors =
+              ButtonDefaults.buttonColors(
+                containerColor = colorScheme.primary,
+                contentColor = colorScheme.onPrimary,
+              ),
+            modifier = Modifier.fillMaxWidth().height(52.dp).testTag("add_pinned_app_button"),
+          ) {
+            Icon(
+              imageVector = Icons.Rounded.Add,
+              contentDescription = null,
+              modifier = Modifier.size(18.dp),
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+              text =
+                when (theme) {
+                  AppTheme.DEFAULT -> addPhoneAppLabel
+                  AppTheme.CYBERPUNK -> "+ ${addPhoneAppLabel.uppercase()}"
+                  AppTheme.HACKER -> "+ ${addPhoneAppLabel.lowercase()}"
+                },
+              style =
+                if (isStylized) {
+                  MaterialTheme.typography.labelLarge.copy(
+                    fontFamily = JetBrainsMonoFontFamily,
+                    letterSpacing = 0.8.sp,
+                  )
+                } else {
+                  MaterialTheme.typography.labelLarge
+                },
+            )
+          }
         }
 
         item(key = "add_button") {
@@ -187,6 +258,35 @@ fun AplikasiScreen(
         }
       }
     }
+  }
+
+  if (showPickerSheet) {
+    PinnedAppPickerSheet(
+      apps = pickerApps,
+      isLoading = pickerLoading,
+      showSystemApps = pinnedAppsPreferences.showSystemAppsInPicker,
+      onToggleShowSystemApps = { show ->
+        onToggleShowSystemApps(show)
+      },
+      onSelectApp = { picked ->
+        showPickerSheet = false
+        pickerItemToConfirm = picked
+      },
+      onDismiss = { showPickerSheet = false },
+    )
+  }
+
+  pickerItemToConfirm?.let { candidate ->
+    PinUserAppConfirmDialog(
+      app = candidate,
+      initialMode = pinnedAppsPreferences.defaultAccessMode,
+      accessibilityEnabled = accessibilityEnabled,
+      onConfirm = { mode, note ->
+        pickerItemToConfirm = null
+        onPinUserApp(candidate.packageName, candidate.displayName, mode, note)
+      },
+      onDismiss = { pickerItemToConfirm = null },
+    )
   }
 
   candidateForConsent?.let { candidate ->

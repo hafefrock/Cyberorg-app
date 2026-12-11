@@ -105,7 +105,7 @@ public class TermuxDashboardController {
     private TextView mDesktopProfileSummary;
     private MaterialButton mDesktopPrimaryButton;
     private MaterialButton mDesktopStopButton;
-    private MaterialButton mDesktopScanButton;
+    private View mDesktopScanButton;
     private boolean mDesktopStarting = false;
     private boolean mAutoScanTriggeredThisSession = false;
 
@@ -174,6 +174,23 @@ public class TermuxDashboardController {
 
         if (mFloatButton != null) {
             mFloatButton.setOnClickListener(v -> mActivity.launchFloatingTerminalFromUi());
+        }
+
+        View storageCard = mActivity.findViewById(R.id.dashboard_storage_card);
+        if (storageCard != null) {
+            storageCard.setOnClickListener(v -> {
+                File storageSymlinkDir = new File(TermuxConstants.TERMUX_HOME_DIR_PATH, "storage");
+                if (!storageSymlinkDir.exists()) {
+                    mActivity.requestStoragePermission(false);
+                } else {
+                    runCommandInWorkspace("ls -la ~/storage");
+                }
+            });
+        }
+
+        View sessionsCard = mActivity.findViewById(R.id.dashboard_sessions_card);
+        if (sessionsCard != null) {
+            sessionsCard.setOnClickListener(v -> mActivity.switchToWorkspaceTab());
         }
 
         if (mDesktopPrimaryButton != null) {
@@ -645,6 +662,9 @@ public class TermuxDashboardController {
                 return true;
             });
 
+            if (mSessionsListContainer.getChildCount() > 0) {
+                mSessionsListContainer.addView(createHairlineDivider());
+            }
             mSessionsListContainer.addView(itemView);
         }
     }
@@ -675,31 +695,74 @@ public class TermuxDashboardController {
         commands.addAll(customCommands);
 
         LayoutInflater inflater = LayoutInflater.from(mActivity);
-        for (int i = 0; i < commands.size(); i++) {
-            final QuickCommand qc = commands.get(i);
-            View itemView = inflater.inflate(R.layout.item_dashboard_quick_command, mQuickCommandsContainer, false);
-            TextView labelView = itemView.findViewById(R.id.quick_cmd_label);
-            TextView cmdView = itemView.findViewById(R.id.quick_cmd_command);
+        float density = mActivity.getResources().getDisplayMetrics().density;
+        int gapPx = Math.round(8 * density);
 
-            labelView.setText(qc.label);
-            cmdView.setText(qc.command);
+        for (int i = 0; i < commands.size(); i += 2) {
+            LinearLayout rowLayout = new LinearLayout(mActivity);
+            rowLayout.setOrientation(LinearLayout.HORIZONTAL);
+            rowLayout.setBaselineAligned(false);
+            LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            );
+            if (i + 2 < commands.size()) {
+                rowParams.bottomMargin = gapPx;
+            }
+            rowLayout.setLayoutParams(rowParams);
 
-            itemView.setOnClickListener(v -> {
-                if (qc.customAction != null) {
-                    qc.customAction.run();
+            for (int col = 0; col < 2; col++) {
+                int idx = i + col;
+                if (idx < commands.size()) {
+                    final QuickCommand qc = commands.get(idx);
+                    View itemView = inflater.inflate(R.layout.item_dashboard_quick_command, rowLayout, false);
+                    TextView labelView = itemView.findViewById(R.id.quick_cmd_label);
+                    TextView cmdView = itemView.findViewById(R.id.quick_cmd_command);
+
+                    labelView.setText(qc.label);
+                    cmdView.setText(qc.command);
+
+                    itemView.setOnClickListener(v -> {
+                        if (qc.customAction != null) {
+                            qc.customAction.run();
+                        } else {
+                            runCommandInWorkspace(qc.command);
+                        }
+                    });
+
+                    if (qc.isCustom) {
+                        itemView.setOnLongClickListener(v -> {
+                            confirmDeleteCustomCommand(qc.label, qc.command);
+                            return true;
+                        });
+                    }
+
+                    LinearLayout.LayoutParams tileParams = new LinearLayout.LayoutParams(
+                        0,
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        1f
+                    );
+                    if (col == 0) {
+                        tileParams.setMarginEnd(gapPx / 2);
+                    } else {
+                        tileParams.setMarginStart(gapPx / 2);
+                    }
+                    itemView.setLayoutParams(tileParams);
+                    rowLayout.addView(itemView);
                 } else {
-                    runCommandInWorkspace(qc.command);
+                    View spacer = new View(mActivity);
+                    LinearLayout.LayoutParams spacerParams = new LinearLayout.LayoutParams(
+                        0,
+                        0,
+                        1f
+                    );
+                    spacerParams.setMarginStart(gapPx / 2);
+                    spacer.setLayoutParams(spacerParams);
+                    rowLayout.addView(spacer);
                 }
-            });
-
-            if (qc.isCustom) {
-                itemView.setOnLongClickListener(v -> {
-                    confirmDeleteCustomCommand(qc.label, qc.command);
-                    return true;
-                });
             }
 
-            mQuickCommandsContainer.addView(itemView);
+            mQuickCommandsContainer.addView(rowLayout);
         }
     }
 
@@ -746,10 +809,26 @@ public class TermuxDashboardController {
                     moreBtn.setOnClickListener(v ->
                         WidgetDialogs.showScriptOptionsDialog(mActivity, script, this::updateWidgetScriptsSection));
 
+                    if (mWidgetScriptsContainer.getChildCount() > 0) {
+                        mWidgetScriptsContainer.addView(createHairlineDivider());
+                    }
                     mWidgetScriptsContainer.addView(row);
                 }
             });
         });
+    }
+
+    private View createHairlineDivider() {
+        View divider = new View(mActivity);
+        int heightPx = Math.max(1, Math.round(mActivity.getResources().getDisplayMetrics().density * 0.75f));
+        divider.setLayoutParams(new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            heightPx
+        ));
+        divider.setBackgroundColor(TermuxAppThemeUtils.getThemeColor(
+            mActivity, R.attr.consoleBorder, R.color.console_border));
+        divider.setAlpha(0.5f);
+        return divider;
     }
 
     private void runCommandInWorkspace(String command) {

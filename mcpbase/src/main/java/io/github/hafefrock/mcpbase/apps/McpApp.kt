@@ -37,6 +37,10 @@ data class McpAppSummary(
   val connectionStatus: String? = null,
   val connectionReason: String? = null,
   val isTrusted: Boolean = true,
+  val isUserApp: Boolean = false,
+  val userAppAccessMode: PinnedAppAccessMode? = null,
+  val userAppNote: String = "",
+  val isSensitiveProtected: Boolean = false,
 )
 
 interface McpApp {
@@ -53,6 +57,10 @@ interface McpApp {
   val connectionStatus: String? get() = null
   val connectionReason: String? get() = null
   val isTrusted: Boolean get() = true
+  val isUserApp: Boolean get() = false
+  val userAppAccessMode: PinnedAppAccessMode? get() = null
+  val userAppNote: String get() = ""
+  val isSensitiveProtected: Boolean get() = false
 
   /** Optional per-tool deadline; null uses the registry-wide default. */
   fun toolTimeoutMs(toolName: String, arguments: JsonObject?): Long? = null

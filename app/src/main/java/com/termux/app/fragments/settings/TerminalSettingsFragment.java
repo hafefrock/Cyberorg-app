@@ -22,10 +22,7 @@ import com.termux.app.fragments.settings.termux.DebuggingPreferencesFragment;
 import com.termux.app.fragments.settings.termux.TerminalIOPreferencesFragment;
 import com.termux.app.fragments.settings.termux.TerminalViewPreferencesFragment;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
-import com.termux.shared.termux.settings.preferences.TermuxFloatAppSharedPreferences;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
-import com.termux.shared.termux.settings.preferences.TermuxTaskerAppSharedPreferences;
-import com.termux.shared.termux.settings.preferences.TermuxWidgetAppSharedPreferences;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -183,30 +180,6 @@ public class TerminalSettingsFragment extends Fragment {
                         context.getString(R.string.termux_terminal_view_preferences_title)
                     );
                 }
-
-                @Override
-                public void onOpenTermuxFloatPlugin() {
-                    navigateToSubFragment(
-                        new TermuxFloatPreferencesFragment(),
-                        context.getString(R.string.termux_float_preferences_title)
-                    );
-                }
-
-                @Override
-                public void onOpenTermuxTaskerPlugin() {
-                    navigateToSubFragment(
-                        new TermuxTaskerPreferencesFragment(),
-                        context.getString(R.string.termux_tasker_preferences_title)
-                    );
-                }
-
-                @Override
-                public void onOpenTermuxWidgetPlugin() {
-                    navigateToSubFragment(
-                        new TermuxWidgetPreferencesFragment(),
-                        context.getString(R.string.termux_widget_preferences_title)
-                    );
-                }
             }
         );
     }
@@ -288,10 +261,6 @@ public class TerminalSettingsFragment extends Fragment {
             ? context.getString(R.string.pref_builtin_api_entry_on)
             : context.getString(R.string.pref_builtin_api_entry_off);
 
-        boolean showFloatPlugin = TermuxFloatAppSharedPreferences.build(context, false) != null;
-        boolean showTaskerPlugin = TermuxTaskerAppSharedPreferences.build(context, false) != null;
-        boolean showWidgetPlugin = TermuxWidgetAppSharedPreferences.build(context, false) != null;
-
         String statusActive = context.getString(R.string.terminal_settings_status_active);
         String statusInactive = context.getString(R.string.terminal_settings_status_inactive);
         String floatingOverlayStatus = floatingEnabled ? statusActive : statusInactive;
@@ -320,9 +289,6 @@ public class TerminalSettingsFragment extends Fragment {
             automationSummary,
             builtinApiEnabled,
             builtinApiSummary,
-            showFloatPlugin,
-            showTaskerPlugin,
-            showWidgetPlugin,
             buildOptions(context, R.array.pref_floating_mode_values, R.array.pref_floating_mode_entries),
             buildOptions(context, R.array.pref_floating_opacity_values, R.array.pref_floating_opacity_entries),
             buildOptions(context, R.array.pref_widget_target_values, R.array.pref_widget_target_entries),
@@ -359,14 +325,7 @@ public class TerminalSettingsFragment extends Fragment {
             context.getString(R.string.termux_terminal_io_preferences_title),
             context.getString(R.string.termux_terminal_io_preferences_summary),
             context.getString(R.string.termux_terminal_view_preferences_title),
-            context.getString(R.string.termux_terminal_view_preferences_summary),
-            context.getString(R.string.terminal_settings_section_plugins),
-            context.getString(R.string.termux_float_preferences_title),
-            context.getString(R.string.termux_float_preferences_summary),
-            context.getString(R.string.termux_tasker_preferences_title),
-            context.getString(R.string.termux_tasker_preferences_summary),
-            context.getString(R.string.termux_widget_preferences_title),
-            context.getString(R.string.termux_widget_preferences_summary)
+            context.getString(R.string.termux_terminal_view_preferences_summary)
         );
     }
 

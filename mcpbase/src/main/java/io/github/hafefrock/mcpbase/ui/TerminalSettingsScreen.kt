@@ -23,7 +23,6 @@ import androidx.compose.material.icons.rounded.Api
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DisplaySettings
-import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Opacity
@@ -86,9 +85,6 @@ data class TerminalSettingsUiState(
   val automationSummary: String = "",
   val builtinApiEnabled: Boolean = true,
   val builtinApiSummary: String = "",
-  val showTermuxFloatPlugin: Boolean = false,
-  val showTermuxTaskerPlugin: Boolean = false,
-  val showTermuxWidgetPlugin: Boolean = false,
   val floatingModeOptions: List<TerminalSettingOption> = emptyList(),
   val floatingOpacityOptions: List<TerminalSettingOption> = emptyList(),
   val widgetTargetOptions: List<TerminalSettingOption> = emptyList(),
@@ -120,13 +116,6 @@ data class TerminalSettingsUiState(
   val terminalIoSubtitle: String = "",
   val terminalViewTitle: String = "",
   val terminalViewSubtitle: String = "",
-  val sectionPluginsTitle: String = "",
-  val floatPluginTitle: String = "",
-  val floatPluginSubtitle: String = "",
-  val taskerPluginTitle: String = "",
-  val taskerPluginSubtitle: String = "",
-  val widgetPluginTitle: String = "",
-  val widgetPluginSubtitle: String = "",
 )
 
 class TerminalSettingsStateHolder(initialState: TerminalSettingsUiState) {
@@ -160,12 +149,6 @@ interface TerminalSettingsCallbacks {
   fun onOpenTerminalIo()
 
   fun onOpenTerminalView()
-
-  fun onOpenTermuxFloatPlugin()
-
-  fun onOpenTermuxTaskerPlugin()
-
-  fun onOpenTermuxWidgetPlugin()
 }
 
 @Composable
@@ -534,48 +517,6 @@ fun TerminalSettingsScreen(
               tag = "terminal_view_row",
               onClick = callbacks::onOpenTerminalView,
             )
-          }
-        }
-
-        if (uiState.showTermuxFloatPlugin || uiState.showTermuxTaskerPlugin || uiState.showTermuxWidgetPlugin) {
-          item(key = "section_plugins") {
-            TerminalSettingsSection(title = uiState.sectionPluginsTitle) {
-              var hasPrevious = false
-              if (uiState.showTermuxFloatPlugin) {
-                TerminalSettingsRow(
-                  icon = Icons.Rounded.Extension,
-                  title = uiState.floatPluginTitle,
-                  subtitle = uiState.floatPluginSubtitle,
-                  trailingIcon = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                  tag = "terminal_plugin_float_row",
-                  onClick = callbacks::onOpenTermuxFloatPlugin,
-                )
-                hasPrevious = true
-              }
-              if (uiState.showTermuxTaskerPlugin) {
-                if (hasPrevious) TerminalSettingsDivider()
-                TerminalSettingsRow(
-                  icon = Icons.Rounded.Extension,
-                  title = uiState.taskerPluginTitle,
-                  subtitle = uiState.taskerPluginSubtitle,
-                  trailingIcon = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                  tag = "terminal_plugin_tasker_row",
-                  onClick = callbacks::onOpenTermuxTaskerPlugin,
-                )
-                hasPrevious = true
-              }
-              if (uiState.showTermuxWidgetPlugin) {
-                if (hasPrevious) TerminalSettingsDivider()
-                TerminalSettingsRow(
-                  icon = Icons.Rounded.Extension,
-                  title = uiState.widgetPluginTitle,
-                  subtitle = uiState.widgetPluginSubtitle,
-                  trailingIcon = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                  tag = "terminal_plugin_widget_row",
-                  onClick = callbacks::onOpenTermuxWidgetPlugin,
-                )
-              }
-            }
           }
         }
       }

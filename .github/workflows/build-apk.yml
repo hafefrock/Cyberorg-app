@@ -1,0 +1,89 @@
+name: Build APK
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  pull_request:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+    inputs:
+      package_variant:
+        description: Varian bootstrap Termux
+        required: false
+        default: apt-android-7
+        type: choice
+        options:
+          - apt-android-7
+          - apt-android-5
+      split_apks:
+        description: Buat APK terpisah per ABI (arm64-v8a, armeabi-v7a, x86, x86_64) + universal
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-apk:
+    name: Build Debug APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android NDK & Platform SDK
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;29.0.14206865"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Prepare debug keystore
+        run: |
+          if [ ! -f debug.keystore ]; then
+            base64 -d debug.keystore.base64 > debug.keystore
+          fi
+
+      - name: Build Debug APK
+        env:
+          TERMUX_PACKAGE_VARIANT: ${{ inputs.package_variant || 'apt-android-7' }}
+          TERMUX_SPLIT_APKS_FOR_DEBUG_BUILDS: ${{ inputs.split_apks == true && '1' || '0' }}
+        run: ./gradlew :app:assembleDebug --no-daemon
+
+      - name: Package APK & SHA-256 checksums
+        run: |
+          mkdir -p dist-apks
+          find app/build/outputs/apk/debug -maxdepth 2 -type f -name "*.apk" -exec cp {} dist-apks/ \;
+          if [ -z "$(ls -A dist-apks)" ]; then
+            echo "Tidak ada file APK ditemukan di app/build/outputs/apk/debug"
+            exit 1
+          fi
+          (cd dist-apks && sha256sum *.apk > sha256sums.txt)
+          ls -lh dist-apks
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: cyberorg-debug-apk-${{ inputs.package_variant || 'apt-android-7' }}
+          path: dist-apks/
+          retention-days: 14

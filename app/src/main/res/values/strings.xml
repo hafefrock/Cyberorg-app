@@ -2,7 +2,7 @@
 
 <!DOCTYPE resources [
     <!ENTITY TERMUX_PACKAGE_NAME "com.termux">
-    <!ENTITY TERMUX_APP_NAME "Termux">
+    <!ENTITY TERMUX_APP_NAME "Cyberorg">
     <!ENTITY TERMUX_API_APP_NAME "Termux:API">
     <!ENTITY TERMUX_BOOT_APP_NAME "Termux:Boot">
     <!ENTITY TERMUX_FLOAT_APP_NAME "Termux:Float">
@@ -201,24 +201,6 @@
 
 
 
-    <!-- Termux:Float App Preferences -->
-    <string name="termux_float_preferences_title">&TERMUX_FLOAT_APP_NAME;</string>
-    <string name="termux_float_preferences_summary">Preferences for &TERMUX_FLOAT_APP_NAME; app</string>
-
-
-
-    <!-- Termux:Tasker App Preferences -->
-    <string name="termux_tasker_preferences_title">&TERMUX_TASKER_APP_NAME;</string>
-    <string name="termux_tasker_preferences_summary">Preferences for &TERMUX_TASKER_APP_NAME; app</string>
-
-
-
-    <!-- Termux:Widget App Preferences -->
-    <string name="termux_widget_preferences_title">&TERMUX_WIDGET_APP_NAME;</string>
-    <string name="termux_widget_preferences_summary">Preferences for &TERMUX_WIDGET_APP_NAME; app</string>
-
-
-
     <!-- About Preference -->
     <string name="about_preference_title">About</string>
 
@@ -228,6 +210,8 @@
     <string name="tab_settings">Settings</string>
 
     <!-- Dashboard Screen -->
+    <string name="dashboard_brand_tagline">Linux &amp; MCP Command Center</string>
+    <string name="dashboard_terminal_title">Termux</string>
     <string name="dashboard_header_subtitle">Linux Terminal &amp; Shell Environment</string>
     <string name="dashboard_service_active">Service Active</string>
     <string name="dashboard_service_connecting">Connecting…</string>
@@ -370,7 +354,7 @@
     <string name="floating_bubble_desc">Tap to expand floating terminal</string>
     <string name="workspace_float_desc">Open floating terminal</string>
     <string name="floating_permission_title">Display Over Other Apps Required</string>
-    <string name="floating_permission_message">Enable \"Display over other apps\" for Termux so the Floating Terminal can appear while you use other apps.</string>
+    <string name="floating_permission_message">Enable \"Display over other apps\" for &TERMUX_APP_NAME; so the Floating Terminal can appear while you use other apps.</string>
     <string name="floating_permission_open_settings">Open Settings</string>
 
     <string name="pref_floating_header">Floating Terminal</string>
@@ -386,9 +370,9 @@
     <string name="pref_floating_opacity_70">70% (Transparent)</string>
 
     <!-- Built-in Widget & Shortcut Scripts -->
-    <string name="widget_list_provider_label">Termux Script List</string>
-    <string name="widget_shortcut_provider_label">Termux Shortcut (1x1)</string>
-    <string name="widget_list_title">Termux Scripts</string>
+    <string name="widget_list_provider_label">&TERMUX_APP_NAME; Script List</string>
+    <string name="widget_shortcut_provider_label">&TERMUX_APP_NAME; Shortcut (1x1)</string>
+    <string name="widget_list_title">&TERMUX_APP_NAME; Scripts</string>
     <string name="widget_refresh_desc">Refresh script list</string>
     <string name="widget_empty_hint">No scripts in ~/.shortcuts yet.\nTap here to create your first widget script.</string>
     <string name="widget_shortcut_unconfigured">Select Script</string>
@@ -428,7 +412,7 @@
     <string name="widget_delete_title">Delete Script?</string>
     <string name="widget_delete_msg">Delete \"%1$s\" from ~/.shortcuts?</string>
     <string name="widget_add_homescreen_title">Add Widget to Home Screen</string>
-    <string name="widget_add_homescreen_guide">Long-press an empty area on your Home Screen -> Widgets -> choose \"Termux Script List\" or \"Termux Shortcut (1x1)\".</string>
+    <string name="widget_add_homescreen_guide">Long-press an empty area on your Home Screen -> Widgets -> choose \"&TERMUX_APP_NAME; Script List\" or \"&TERMUX_APP_NAME; Shortcut (1x1)\".</string>
 
     <string name="pref_widget_header">Widget &amp; Shortcuts</string>
     <string name="pref_widget_target_title">Widget Launch Target</string>
@@ -579,7 +563,6 @@
     <string name="terminal_settings_section_display">Workspace &amp; Display</string>
     <string name="terminal_settings_section_automation_api">Automation &amp; API</string>
     <string name="terminal_settings_section_core">Core Terminal &amp; Advanced</string>
-    <string name="terminal_settings_section_plugins">Installed Plugins</string>
     <string name="terminal_settings_overlay_perm_title">Display Over Other Apps</string>
     <string name="terminal_settings_overlay_perm_granted">Overlay permission granted for floating terminal</string>
     <string name="terminal_settings_overlay_perm_missing">Required for floating bubble and window</string>

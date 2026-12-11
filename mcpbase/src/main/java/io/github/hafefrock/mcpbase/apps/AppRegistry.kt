@@ -208,6 +208,10 @@ class AppRegistry(
           connectionStatus = app.connectionStatus,
           connectionReason = app.connectionReason,
           isTrusted = app.isTrusted,
+          isUserApp = app.isUserApp,
+          userAppAccessMode = app.userAppAccessMode,
+          userAppNote = app.userAppNote,
+          isSensitiveProtected = app.isSensitiveProtected,
         )
       }
     val activeTools =

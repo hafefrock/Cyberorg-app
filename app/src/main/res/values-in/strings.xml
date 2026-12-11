@@ -2,7 +2,7 @@
 
 <!DOCTYPE resources [
     <!ENTITY TERMUX_PACKAGE_NAME "com.termux">
-    <!ENTITY TERMUX_APP_NAME "Termux">
+    <!ENTITY TERMUX_APP_NAME "Cyberorg">
     <!ENTITY TERMUX_API_APP_NAME "Termux:API">
     <!ENTITY TERMUX_BOOT_APP_NAME "Termux:Boot">
     <!ENTITY TERMUX_FLOAT_APP_NAME "Termux:Float">
@@ -165,14 +165,6 @@
                 Opsi ini sebaiknya diaktifkan untuk mengatasi papan ketik layar yang menutupi tombol tambahan atau tampilan terminal.
                 Jika layar berkedip pada perangkat Anda, silakan nonaktifkan. (Bawaan)</string>
 
-    <!-- Pengaturan Pengaya -->
-    <string name="termux_float_preferences_title">&TERMUX_FLOAT_APP_NAME;</string>
-    <string name="termux_float_preferences_summary">Pengaturan aplikasi &TERMUX_FLOAT_APP_NAME;</string>
-    <string name="termux_tasker_preferences_title">&TERMUX_TASKER_APP_NAME;</string>
-    <string name="termux_tasker_preferences_summary">Pengaturan aplikasi &TERMUX_TASKER_APP_NAME;</string>
-    <string name="termux_widget_preferences_title">&TERMUX_WIDGET_APP_NAME;</string>
-    <string name="termux_widget_preferences_summary">Pengaturan aplikasi &TERMUX_WIDGET_APP_NAME;</string>
-
     <string name="about_preference_title">Tentang Aplikasi</string>
 
     <!-- Tab Navigasi Bawah -->
@@ -181,6 +173,8 @@
     <string name="tab_settings">Pengaturan</string>
 
     <!-- Layar Dasbor -->
+    <string name="dashboard_brand_tagline">Pusat Kendali Linux &amp; MCP</string>
+    <string name="dashboard_terminal_title">Termux</string>
     <string name="dashboard_header_subtitle">Lingkungan Terminal Linux &amp; Shell</string>
     <string name="dashboard_service_active">Layanan Aktif</string>
     <string name="dashboard_service_connecting">Menghubungkan…</string>
@@ -323,7 +317,7 @@
     <string name="floating_bubble_desc">Ketuk untuk membuka Terminal Mengambang</string>
     <string name="workspace_float_desc">Buka Terminal Mengambang</string>
     <string name="floating_permission_title">Perlu Izin Tampil di Atas Aplikasi</string>
-    <string name="floating_permission_message">Aktifkan izin \"Tampil di atas aplikasi lain\" untuk Termux agar Terminal Mengambang dapat muncul saat Anda membuka aplikasi lain.</string>
+    <string name="floating_permission_message">Aktifkan izin \"Tampil di atas aplikasi lain\" untuk &TERMUX_APP_NAME; agar Terminal Mengambang dapat muncul saat Anda membuka aplikasi lain.</string>
     <string name="floating_permission_open_settings">Buka Pengaturan</string>
 
     <string name="pref_floating_header">Terminal Mengambang</string>
@@ -339,9 +333,9 @@
     <string name="pref_floating_opacity_70">70% (Transparan)</string>
 
     <!-- Widget & Skrip Pintasan Bawaan -->
-    <string name="widget_list_provider_label">Daftar Skrip Termux</string>
-    <string name="widget_shortcut_provider_label">Pintasan Termux (1x1)</string>
-    <string name="widget_list_title">Skrip Termux</string>
+    <string name="widget_list_provider_label">Daftar Skrip &TERMUX_APP_NAME;</string>
+    <string name="widget_shortcut_provider_label">Pintasan &TERMUX_APP_NAME; (1x1)</string>
+    <string name="widget_list_title">Skrip &TERMUX_APP_NAME;</string>
     <string name="widget_refresh_desc">Segarkan daftar skrip</string>
     <string name="widget_empty_hint">Belum ada skrip di ~/.shortcuts.\nKetuk di sini untuk membuat skrip widget pertama.</string>
     <string name="widget_shortcut_unconfigured">Pilih Skrip</string>
@@ -381,7 +375,7 @@
     <string name="widget_delete_title">Hapus Skrip?</string>
     <string name="widget_delete_msg">Hapus \"%1$s\" dari ~/.shortcuts?</string>
     <string name="widget_add_homescreen_title">Pasang Widget di Layar Utama</string>
-    <string name="widget_add_homescreen_guide">Tekan lama area kosong di Layar Utama ponsel -> pilih Widget -> pilih \"Daftar Skrip Termux\" atau \"Pintasan Termux (1x1)\".</string>
+    <string name="widget_add_homescreen_guide">Tekan lama area kosong di Layar Utama ponsel -> pilih Widget -> pilih \"Daftar Skrip &TERMUX_APP_NAME;\" atau \"Pintasan &TERMUX_APP_NAME; (1x1)\".</string>
 
     <string name="pref_widget_header">Widget &amp; Pintasan</string>
     <string name="pref_widget_target_title">Target Eksekusi Widget</string>
@@ -533,7 +527,6 @@
     <string name="terminal_settings_section_display">Ruang Kerja &amp; Tampilan</string>
     <string name="terminal_settings_section_automation_api">Otomatisasi &amp; API</string>
     <string name="terminal_settings_section_core">Inti Terminal &amp; Lanjutan</string>
-    <string name="terminal_settings_section_plugins">Plugin Terpasang</string>
     <string name="terminal_settings_overlay_perm_title">Izin Tampil di Atas Aplikasi</string>
     <string name="terminal_settings_overlay_perm_granted">Izin overlay aktif untuk terminal mengambang</string>
     <string name="terminal_settings_overlay_perm_missing">Diperlukan agar jendela mengambang dapat tampil</string>

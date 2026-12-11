@@ -8,7 +8,10 @@ import androidx.lifecycle.viewModelScope
 import io.github.hafefrock.mcpbase.McpBaseRuntime
 import io.github.hafefrock.mcpbase.R
 import io.github.hafefrock.mcpbase.apps.FilesMcpApp
+import io.github.hafefrock.mcpbase.apps.InstalledAppPickerItem
 import io.github.hafefrock.mcpbase.apps.McpAppSummary
+import io.github.hafefrock.mcpbase.apps.PinnedAppAccessMode
+import io.github.hafefrock.mcpbase.apps.PinnedAppsPreferences
 import io.github.hafefrock.mcpbase.apps.ScreenMcpApp
 import io.github.hafefrock.mcpbase.apps.TermuxMcpApp
 import io.github.hafefrock.mcpbase.auth.TokenGenerator
@@ -61,6 +64,12 @@ data class SpecialPermissionsState(
   val writeSettingsGranted: Boolean = false,
 )
 
+data class PinnedAppsUiSlice(
+  val preferences: PinnedAppsPreferences = PinnedAppsPreferences(),
+  val pickerLoading: Boolean = false,
+  val pickerApps: List<InstalledAppPickerItem> = emptyList(),
+)
+
 data class McpBaseUiState(
   val serverState: ServerState = ServerState(),
   val maskedToken: String = "",
@@ -79,6 +88,9 @@ data class McpBaseUiState(
   val connectionTestResult: ConnectionTestResult? = null,
   val selectedTheme: AppTheme = AppTheme.DEFAULT,
   val externalConnectorDiscoveryUiState: ExternalConnectorDiscoveryUiState = ExternalConnectorDiscoveryUiState(),
+  val pinnedAppsPreferences: PinnedAppsPreferences = PinnedAppsPreferences(),
+  val pickerLoading: Boolean = false,
+  val pickerApps: List<InstalledAppPickerItem> = emptyList(),
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -87,6 +99,8 @@ class McpBaseViewModel(application: Application) : AndroidViewModel(application)
   private val notificationDenied = container.notificationPermissionDenied
   private val connectionTestState = MutableStateFlow<ConnectionTestResult?>(null)
   private val specialPermissionsState = MutableStateFlow(readSpecialPermissions())
+  private val pickerLoadingState = MutableStateFlow(false)
+  private val pickerAppsState = MutableStateFlow<List<InstalledAppPickerItem>>(emptyList())
   private var prevAccessibility = specialPermissionsState.value.accessibilityEnabled
   private var prevAllFiles = specialPermissionsState.value.allFilesGranted
   private var prevTermuxGranted = container.termuxBridge.getStatus().permissionGranted
@@ -146,13 +160,23 @@ class McpBaseViewModel(application: Application) : AndroidViewModel(application)
       MiscUiSlice(logs.asReversed(), testResult, permissions, selectedTheme)
     }
 
+  private val pinnedAppsSliceFlow =
+    combine(
+      container.pinnedUserAppsManager.preferencesFlow,
+      pickerLoadingState,
+      pickerAppsState,
+    ) { prefs, loading, pickerApps ->
+      PinnedAppsUiSlice(prefs, loading, pickerApps)
+    }
+
   val uiState: StateFlow<McpBaseUiState> =
     combine(
       coreStateFlow,
       tunnelSliceFlow,
       miscUiSliceFlow,
       container.externalConnectorManager.discoveryState,
-    ) { core, tunnel, misc, externalConnectorDiscoveryUiState ->
+      pinnedAppsSliceFlow,
+    ) { core, tunnel, misc, externalConnectorDiscoveryUiState, pinned ->
       McpBaseUiState(
         serverState = core.serverState,
         maskedToken = core.maskedToken,
@@ -171,6 +195,9 @@ class McpBaseViewModel(application: Application) : AndroidViewModel(application)
         connectionTestResult = misc.connectionTestResult,
         selectedTheme = misc.selectedTheme,
         externalConnectorDiscoveryUiState = externalConnectorDiscoveryUiState,
+        pinnedAppsPreferences = pinned.preferences,
+        pickerLoading = pinned.pickerLoading,
+        pickerApps = pinned.pickerApps,
       )
     }.stateIn(
       scope = viewModelScope,
@@ -190,6 +217,7 @@ class McpBaseViewModel(application: Application) : AndroidViewModel(application)
           zrokName = container.zrokCredentialStore.info.value.name,
           selectedTheme = container.themePreferencesStore.currentTheme,
           externalConnectorDiscoveryUiState = container.externalConnectorManager.discoveryState.value,
+          pinnedAppsPreferences = container.pinnedUserAppsManager.preferencesFlow.value,
         ),
     )
 
@@ -285,6 +313,92 @@ class McpBaseViewModel(application: Application) : AndroidViewModel(application)
 
   fun setAppActive(appId: String, active: Boolean) {
     container.appRegistry.setAppActive(appId, active)
+  }
+
+  fun loadPickerApps() {
+    viewModelScope.launch {
+      pickerLoadingState.value = true
+      runCatching { container.pinnedUserAppsManager.listPickerItems() }
+        .onSuccess { items -> pickerAppsState.value = items }
+        .onFailure {
+          _events.tryEmit(
+            it.message ?: localizedContext().getString(R.string.error_pinned_apps_load_failed),
+          )
+        }
+      pickerLoadingState.value = false
+    }
+  }
+
+  fun pinUserApp(
+    packageName: String,
+    displayName: String,
+    accessMode: PinnedAppAccessMode,
+    customNote: String = "",
+  ) {
+    viewModelScope.launch {
+      runCatching {
+        container.pinnedUserAppsManager.pinApp(
+          packageName = packageName,
+          displayName = displayName,
+          accessMode = accessMode,
+          customNote = customNote,
+        )
+      }.onSuccess { record ->
+        pickerAppsState.value =
+          pickerAppsState.value.map { item ->
+            if (item.packageName == record.packageName) item.copy(isAlreadyPinned = true) else item
+          }
+        _events.tryEmit(
+          localizedContext().getString(R.string.pinned_app_added_snackbar, record.displayName),
+        )
+      }.onFailure {
+        _events.tryEmit(
+          it.message ?: localizedContext().getString(R.string.error_pinned_app_save_failed),
+        )
+      }
+    }
+  }
+
+  fun setPinnedUserAppEnabled(appId: String, enabled: Boolean) {
+    viewModelScope.launch {
+      container.pinnedUserAppsManager.setEnabled(appId, enabled)
+    }
+  }
+
+  fun updatePinnedUserAppConfig(
+    appId: String,
+    accessMode: PinnedAppAccessMode,
+    customNote: String,
+  ) {
+    viewModelScope.launch {
+      val updated = container.pinnedUserAppsManager.updateConfig(appId, accessMode, customNote)
+      if (updated) {
+        _events.tryEmit(localizedContext().getString(R.string.pinned_app_updated_snackbar))
+      }
+    }
+  }
+
+  fun unpinUserApp(appId: String) {
+    viewModelScope.launch {
+      val removed = container.pinnedUserAppsManager.unpinApp(appId)
+      if (removed) {
+        runCatching { container.pinnedUserAppsManager.listPickerItems() }
+          .onSuccess { items -> pickerAppsState.value = items }
+        _events.tryEmit(localizedContext().getString(R.string.pinned_app_removed_snackbar))
+      }
+    }
+  }
+
+  fun setDefaultPinnedAccessMode(mode: PinnedAppAccessMode) {
+    viewModelScope.launch {
+      container.pinnedUserAppsManager.setDefaultAccessMode(mode)
+    }
+  }
+
+  fun setShowSystemAppsInPicker(show: Boolean) {
+    viewModelScope.launch {
+      container.pinnedUserAppsManager.setShowSystemAppsInPicker(show)
+    }
   }
 
   fun scanExternalConnectors() {
