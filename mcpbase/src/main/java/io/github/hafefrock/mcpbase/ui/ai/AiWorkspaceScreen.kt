@@ -29,6 +29,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.AddComment
 import androidx.compose.material.icons.rounded.AutoAwesome
@@ -39,6 +40,7 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Forum
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Security
@@ -49,6 +51,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
@@ -102,6 +106,7 @@ fun AiWorkspaceScreen(
   controller: AiAgentController,
   selectedTheme: AppTheme,
   contentWindowInsets: WindowInsets = WindowInsets(0, 0, 0, 0),
+  onBack: () -> Unit = {},
 ) {
   val uiState by controller.uiState.collectAsStateWithLifecycle()
   val clipboardManager = LocalClipboardManager.current
@@ -111,6 +116,7 @@ fun AiWorkspaceScreen(
 
   var promptInput by rememberSaveable { mutableStateOf("") }
   var showThreadsSheet by rememberSaveable { mutableStateOf(false) }
+  var showMenu by remember { mutableStateOf(false) }
 
   val activeMessages = uiState.activeThread?.messages.orEmpty()
 
@@ -164,6 +170,17 @@ fun AiWorkspaceScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(2.dp),
           ) {
+            IconButton(
+              onClick = onBack,
+              modifier = Modifier.testTag("ai_back_button"),
+            ) {
+              Icon(
+                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                contentDescription = "Kembali",
+                tint = colorScheme.onSurface,
+              )
+            }
+
             val engineReady = if (uiState.config.engineMode == AiEngineMode.CLOUD) {
               uiState.hasActiveCloudApiKey()
             } else {
@@ -240,30 +257,37 @@ fun AiWorkspaceScreen(
               )
             }
 
-            IconButton(
-              onClick = { controller.openFloatingOverlay() },
-              modifier = Modifier
-                .minimumInteractiveComponentSize()
-                .testTag("ai_floating_button"),
-            ) {
-              Icon(
-                imageVector = Icons.Rounded.PictureInPictureAlt,
-                contentDescription = "Buka AI Mengambang di Luar APK",
-                tint = colorScheme.primary,
-              )
-            }
-
-            IconButton(
-              onClick = { controller.openAiSettings() },
-              modifier = Modifier
-                .minimumInteractiveComponentSize()
-                .testTag("ai_settings_button"),
-            ) {
-              Icon(
-                imageVector = Icons.Rounded.Settings,
-                contentDescription = "Buka Pengaturan AI",
-                tint = colorScheme.onSurface,
-              )
+            Box {
+              IconButton(
+                onClick = { showMenu = true },
+                modifier = Modifier.testTag("ai_more_button"),
+              ) {
+                Icon(
+                  imageVector = Icons.Rounded.MoreVert,
+                  contentDescription = "Menu lainnya",
+                  tint = colorScheme.onSurface,
+                )
+              }
+              DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                DropdownMenuItem(
+                  text = { Text("AI Mengambang") },
+                  leadingIcon = { Icon(Icons.Rounded.PictureInPictureAlt, contentDescription = null) },
+                  onClick = {
+                    showMenu = false
+                    controller.openFloatingOverlay()
+                  },
+                  modifier = Modifier.testTag("ai_floating_button"),
+                )
+                DropdownMenuItem(
+                  text = { Text("Pengaturan AI") },
+                  leadingIcon = { Icon(Icons.Rounded.Settings, contentDescription = null) },
+                  onClick = {
+                    showMenu = false
+                    controller.openAiSettings()
+                  },
+                  modifier = Modifier.testTag("ai_settings_button"),
+                )
+              }
             }
           }
         }
