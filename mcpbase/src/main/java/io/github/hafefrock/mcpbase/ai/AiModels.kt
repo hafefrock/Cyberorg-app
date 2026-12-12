@@ -14,7 +14,6 @@ enum class AiApiStyle {
   ANTIGRAVITY,
   GEMINI,
   OPENAI_COMPAT,
-  ANTHROPIC,
 }
 
 enum class AiProviderPreset(
@@ -76,53 +75,10 @@ enum class AiProviderPreset(
     defaultModel = "google/gemini-2.5-flash",
     suggestedModels = listOf(
       "google/gemini-2.5-flash",
-      "anthropic/claude-sonnet-4",
-      "deepseek/deepseek-chat",
       "qwen/qwen-2.5-coder-32b-instruct:free",
     ),
     keyHint = "sk-or-v1-...",
-    freeTierNote = "Satu API Key untuk akses Claude, ChatGPT, Gemini, Qwen, hingga model gratis (:free).",
-  ),
-  OPENAI(
-    id = "openai",
-    displayName = "ChatGPT (OpenAI)",
-    apiStyle = AiApiStyle.OPENAI_COMPAT,
-    defaultBaseUrl = "https://api.openai.com/v1",
-    defaultModel = "gpt-4o-mini",
-    suggestedModels = listOf(
-      "gpt-4o-mini",
-      "gpt-4.1-mini",
-      "gpt-4.1",
-      "o4-mini",
-    ),
-    keyHint = "sk-...",
-    freeTierNote = "Koneksi langsung ke endpoint resmi OpenAI.",
-  ),
-  ANTHROPIC(
-    id = "anthropic",
-    displayName = "Claude (Anthropic)",
-    apiStyle = AiApiStyle.ANTHROPIC,
-    defaultBaseUrl = "https://api.anthropic.com/v1",
-    defaultModel = "claude-sonnet-4-20250514",
-    suggestedModels = listOf(
-      "claude-sonnet-4-20250514",
-      "claude-3-5-haiku-20241022",
-    ),
-    keyHint = "sk-ant-...",
-    freeTierNote = "Koneksi langsung ke Anthropic Messages API.",
-  ),
-  DEEPSEEK(
-    id = "deepseek",
-    displayName = "DeepSeek",
-    apiStyle = AiApiStyle.OPENAI_COMPAT,
-    defaultBaseUrl = "https://api.deepseek.com/v1",
-    defaultModel = "deepseek-chat",
-    suggestedModels = listOf(
-      "deepseek-chat",
-      "deepseek-reasoner",
-    ),
-    keyHint = "sk-...",
-    freeTierNote = "Optimal untuk coding dan penalaran terstruktur.",
+    freeTierNote = "Satu API Key untuk akses Gemini, Qwen, dan model gratis (:free).",
   ),
   CUSTOM(
     id = "custom",
