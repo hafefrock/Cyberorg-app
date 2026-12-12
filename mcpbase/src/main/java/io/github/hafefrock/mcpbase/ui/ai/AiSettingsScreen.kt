@@ -57,6 +57,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -72,6 +73,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.hafefrock.mcpbase.ai.AiAgentController
 import io.github.hafefrock.mcpbase.ai.AiEngineMode
@@ -85,12 +87,39 @@ import io.github.hafefrock.mcpbase.ui.theme.JetBrainsMonoFontFamily
 import io.github.hafefrock.mcpbase.ui.theme.themeAtmosphereBackground
 import java.util.Locale
 
-@OptIn(ExperimentalLayoutApi::class)
+private val CompactButtonPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+
+// Tipografi khusus layar pengaturan AI: sedikit lebih kecil agar tombol, chip, dan keterangan
+// tidak saling tumpang tindih. Hanya berlaku di layar ini, bukan di seluruh aplikasi.
+private fun Typography.compactForSettings(): Typography = copy(
+  titleMedium = titleMedium.copy(fontSize = 15.sp, lineHeight = 20.sp),
+  titleSmall = titleSmall.copy(fontSize = 14.sp, lineHeight = 19.sp),
+  bodyMedium = bodyMedium.copy(fontSize = 13.sp, lineHeight = 18.sp),
+  bodySmall = bodySmall.copy(fontSize = 11.5.sp, lineHeight = 16.sp),
+  labelLarge = labelLarge.copy(fontSize = 13.sp, lineHeight = 18.sp),
+  labelMedium = labelMedium.copy(fontSize = 11.sp, lineHeight = 15.sp, letterSpacing = 0.2.sp),
+  labelSmall = labelSmall.copy(fontSize = 10.5.sp, lineHeight = 14.sp),
+)
+
 @Composable
 fun AiSettingsScreen(
   controller: AiAgentController,
   selectedTheme: AppTheme,
   contentWindowInsets: WindowInsets = WindowInsets(0, 0, 0, 0),
+) {
+  val baseTypography = MaterialTheme.typography
+  val compactTypography = remember(baseTypography) { baseTypography.compactForSettings() }
+  MaterialTheme(typography = compactTypography) {
+    AiSettingsContent(controller, selectedTheme, contentWindowInsets)
+  }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AiSettingsContent(
+  controller: AiAgentController,
+  selectedTheme: AppTheme,
+  contentWindowInsets: WindowInsets,
 ) {
   val uiState by controller.uiState.collectAsStateWithLifecycle()
   val colorScheme = MaterialTheme.colorScheme
@@ -205,7 +234,7 @@ fun AiSettingsScreen(
                   leadingIcon = {
                     Icon(Icons.Rounded.Cloud, contentDescription = null, modifier = Modifier.size(16.dp))
                   },
-                  label = { Text("Cloud (Antigravity)") },
+                  label = { Text("Cloud", maxLines = 1) },
                   modifier = Modifier
                     .weight(1f)
                     .testTag("ai_settings_mode_cloud"),
@@ -216,7 +245,7 @@ fun AiSettingsScreen(
                   leadingIcon = {
                     Icon(Icons.Rounded.Memory, contentDescription = null, modifier = Modifier.size(16.dp))
                   },
-                  label = { Text("Lokal (llama.cpp)") },
+                  label = { Text("Lokal", maxLines = 1) },
                   modifier = Modifier
                     .weight(1f)
                     .testTag("ai_settings_mode_local"),
@@ -253,7 +282,7 @@ fun AiSettingsScreen(
                   FilterChip(
                     selected = option == preset,
                     onClick = { controller.selectCloudPreset(option) },
-                    label = { Text(option.displayName) },
+                    label = { Text(option.displayName, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                   )
                 }
               }
@@ -307,7 +336,14 @@ fun AiSettingsScreen(
                       modelInput = suggested
                       controller.setCloudModel(preset, suggested)
                     },
-                    label = { Text(suggested, style = MaterialTheme.typography.labelSmall) },
+                    label = {
+                      Text(
+                        suggested,
+                        style = MaterialTheme.typography.labelSmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                      )
+                    },
                   )
                 }
               }
@@ -339,7 +375,8 @@ fun AiSettingsScreen(
               OutlinedTextField(
                 value = apiKeyDraft,
                 onValueChange = { apiKeyDraft = it },
-                label = { Text("Masukkan / Perbarui API Key (${preset.keyHint})") },
+                label = { Text("API Key", maxLines = 1) },
+                supportingText = { Text("Format: ${preset.keyHint}") },
                 singleLine = true,
                 visualTransformation = if (revealKey) VisualTransformation.None else PasswordVisualTransformation(),
                 trailingIcon = {
@@ -355,7 +392,10 @@ fun AiSettingsScreen(
                   .testTag("ai_api_key_input"),
               )
 
-              Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+              FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+              ) {
                 Button(
                   onClick = {
                     if (apiKeyDraft.isNotBlank()) {
@@ -364,21 +404,26 @@ fun AiSettingsScreen(
                     }
                   },
                   enabled = apiKeyDraft.isNotBlank(),
+                  contentPadding = CompactButtonPadding,
                   modifier = Modifier.testTag("ai_save_key_button"),
                 ) {
-                  Text("Simpan Key")
+                  Text("Simpan Key", maxLines = 1)
                 }
                 if (masked.isNotBlank()) {
-                  OutlinedButton(onClick = { controller.clearApiKey(preset) }) {
-                    Text("Hapus")
+                  OutlinedButton(
+                    onClick = { controller.clearApiKey(preset) },
+                    contentPadding = CompactButtonPadding,
+                  ) {
+                    Text("Hapus", maxLines = 1)
                   }
                 }
                 FilledTonalButton(
                   onClick = { controller.testCloudConnection() },
                   enabled = !uiState.isTestingConnection,
+                  contentPadding = CompactButtonPadding,
                   modifier = Modifier.testTag("ai_test_connection_button"),
                 ) {
-                  Text(if (uiState.isTestingConnection) "Menguji…" else "Uji Koneksi")
+                  Text(if (uiState.isTestingConnection) "Menguji…" else "Uji Koneksi", maxLines = 1)
                 }
               }
 
@@ -418,7 +463,7 @@ fun AiSettingsScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
               ) {
-                Column(modifier = Modifier.weight(1f)) {
+                Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                   Text("Agen Tool MCP", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                   Text(
                     text = "Izinkan AI memanggil tool file, info perangkat & Termux (${uiState.activeToolCount} aktif)",
@@ -439,7 +484,7 @@ fun AiSettingsScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
               ) {
-                Column(modifier = Modifier.weight(1f)) {
+                Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                   Text("Auto-Approve Tool Baca Saja", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                   Text(
                     text = "Tool mutasi / shell tetap meminta konfirmasi Anda",
@@ -522,46 +567,59 @@ fun AiSettingsScreen(
               if (server.isBusy) {
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
               }
-              Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+              FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+              ) {
                 if (!server.isLlamaInstalled) {
                   Button(
                     onClick = { controller.installLlamaCpp() },
                     enabled = !server.isBusy,
+                    contentPadding = CompactButtonPadding,
                   ) {
-                    Text("Pasang llama.cpp")
+                    Text("Pasang llama.cpp", maxLines = 1)
                   }
                 } else if (server.isRunning) {
                   OutlinedButton(
                     onClick = { controller.stopLocalServer() },
                     enabled = !server.isBusy,
+                    contentPadding = CompactButtonPadding,
                   ) {
                     Icon(Icons.Rounded.Stop, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Hentikan")
+                    Text("Hentikan", maxLines = 1)
                   }
                 } else {
                   Button(
                     onClick = { controller.startLocalServer() },
                     enabled = !server.isBusy && cfg.localSelectedModelPath.isNotBlank(),
+                    contentPadding = CompactButtonPadding,
                   ) {
                     Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Jalankan Server")
+                    Text("Jalankan Server", maxLines = 1)
                   }
                 }
 
-                OutlinedButton(onClick = { ggufPickerLauncher.launch(arrayOf("*/*")) }) {
+                OutlinedButton(
+                  onClick = { ggufPickerLauncher.launch(arrayOf("*/*")) },
+                  contentPadding = CompactButtonPadding,
+                ) {
                   Icon(Icons.Rounded.FolderOpen, contentDescription = null, modifier = Modifier.size(16.dp))
                   Spacer(Modifier.width(4.dp))
-                  Text("Impor .gguf")
+                  Text("Impor .gguf", maxLines = 1)
                 }
               }
 
-              Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically,
+              Text(
+                text = "Ukuran konteks (token)",
+                style = MaterialTheme.typography.labelMedium,
+                color = colorScheme.onSurfaceVariant,
+              )
+              FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
               ) {
-                Text("Konteks:", style = MaterialTheme.typography.labelSmall)
                 listOf(2048, 4096, 8192).forEach { ctx ->
                   FilterChip(
                     selected = cfg.localContextSize == ctx,
@@ -588,6 +646,8 @@ fun AiSettingsScreen(
                 Text(
                   text = "Mengunduh ${dl.fileName} (${dl.downloadedBytes / (1024 * 1024)} MB / ${dl.totalBytes / (1024 * 1024)} MB)",
                   style = MaterialTheme.typography.labelMedium,
+                  maxLines = 2,
+                  overflow = TextOverflow.Ellipsis,
                 )
                 if (dl.percent >= 0) {
                   LinearProgressIndicator(
@@ -597,8 +657,11 @@ fun AiSettingsScreen(
                 } else {
                   LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 }
-                OutlinedButton(onClick = { controller.cancelDownload() }) {
-                  Text("Batalkan Unduhan")
+                OutlinedButton(
+                  onClick = { controller.cancelDownload() },
+                  contentPadding = CompactButtonPadding,
+                ) {
+                  Text("Batalkan Unduhan", maxLines = 1)
                 }
               }
             }
@@ -687,6 +750,8 @@ private fun InstalledModelRowCard(
           text = model.displayName,
           style = MaterialTheme.typography.bodyMedium,
           fontWeight = FontWeight.SemiBold,
+          maxLines = 2,
+          overflow = TextOverflow.Ellipsis,
         )
         Text(
           text = "${model.fileName} • ${model.sizeBytes / (1024 * 1024)} MB",
@@ -697,10 +762,10 @@ private fun InstalledModelRowCard(
           overflow = TextOverflow.Ellipsis,
         )
       }
-      FilledTonalButton(onClick = onSelect) {
-        Text(if (isSelected) "Dipilih" else "Pilih")
+      FilledTonalButton(onClick = onSelect, contentPadding = CompactButtonPadding) {
+        Text(if (isSelected) "Dipilih" else "Pilih", maxLines = 1)
       }
-      IconButton(onClick = onDelete) {
+      IconButton(onClick = onDelete, modifier = Modifier.size(36.dp)) {
         Icon(Icons.Rounded.DeleteOutline, contentDescription = "Hapus Model", tint = colorScheme.error)
       }
     }
@@ -743,7 +808,7 @@ private fun CatalogModelRowCard(
     ) {
       Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
       ) {
         Column(modifier = Modifier.weight(1f)) {
@@ -751,6 +816,8 @@ private fun CatalogModelRowCard(
             text = spec.displayName,
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.Bold,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
           )
           Text(
             text = "${spec.paramsLabel} • ~${spec.approxSizeMb} MB • Min RAM ${spec.minRamMb / 1024} GB",
@@ -766,6 +833,8 @@ private fun CatalogModelRowCard(
             text = fitLabel,
             style = MaterialTheme.typography.labelSmall,
             color = fitColor,
+            maxLines = 1,
+            softWrap = false,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
           )
         }
@@ -779,33 +848,38 @@ private fun CatalogModelRowCard(
 
       Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
       ) {
         Text(
           text = spec.highlight,
           style = MaterialTheme.typography.labelSmall,
           color = colorScheme.primary,
+          maxLines = 2,
+          overflow = TextOverflow.Ellipsis,
+          modifier = Modifier.weight(1f),
         )
         when {
           isInstalled -> {
             Button(
               onClick = onUseInstalled,
               colors = if (isSelected) ButtonDefaults.filledTonalButtonColors() else ButtonDefaults.buttonColors(),
+              contentPadding = CompactButtonPadding,
             ) {
               Icon(Icons.Rounded.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
               Spacer(Modifier.width(4.dp))
-              Text(if (isSelected) "Terpilih" else "Gunakan")
+              Text(if (isSelected) "Terpilih" else "Gunakan", maxLines = 1)
             }
           }
           else -> {
             FilledTonalButton(
               onClick = onDownload,
               enabled = !isAnyDownloadActive,
+              contentPadding = CompactButtonPadding,
             ) {
               Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(16.dp))
               Spacer(Modifier.width(4.dp))
-              Text(if (isDownloadingThis) "Mengunduh…" else "Unduh")
+              Text(if (isDownloadingThis) "Mengunduh…" else "Unduh", maxLines = 1)
             }
           }
         }
