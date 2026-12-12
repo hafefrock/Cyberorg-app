@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -33,13 +34,14 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.AddComment
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Forum
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -85,6 +87,7 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -118,6 +121,7 @@ fun AiWorkspaceScreen(
   var promptInput by rememberSaveable { mutableStateOf("") }
   var showThreadsSheet by rememberSaveable { mutableStateOf(false) }
   var showMenu by remember { mutableStateOf(false) }
+  var showEngineMenu by remember { mutableStateOf(false) }
 
   val activeMessages = uiState.activeThread?.messages.orEmpty()
 
@@ -171,143 +175,155 @@ fun AiWorkspaceScreen(
           .fillMaxSize()
           .widthIn(max = 600.dp),
       ) {
-        // Minimal Header: Active Engine Badge + Clean Chat Actions + Open Pengaturan AI
-        Surface(
-          color = colorScheme.surface.copy(alpha = 0.94f),
-          tonalElevation = 1.dp,
-          modifier = Modifier.fillMaxWidth(),
+        // Header ringkas: kembali, nama engine (ketuk untuk ganti Cloud/Lokal), obrolan baru, menu.
+        Row(
+          modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 4.dp, vertical = if (compact) 0.dp else 4.dp),
+          verticalAlignment = Alignment.CenterVertically,
         ) {
-          Row(
-            modifier = Modifier
-              .fillMaxWidth()
-              .padding(horizontal = 12.dp, vertical = if (compact) 2.dp else 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
+          IconButton(
+            onClick = onBack,
+            modifier = Modifier.testTag("ai_back_button"),
           ) {
-            IconButton(
-              onClick = onBack,
-              modifier = Modifier.testTag("ai_back_button"),
-            ) {
-              Icon(
-                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                contentDescription = "Kembali",
-                tint = colorScheme.onSurface,
-              )
-            }
+            Icon(
+              imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+              contentDescription = "Kembali",
+              tint = colorScheme.onSurface,
+            )
+          }
 
-            val engineReady = if (uiState.config.engineMode == AiEngineMode.CLOUD) {
-              uiState.hasActiveCloudApiKey()
-            } else {
-              uiState.localServerStatus.isRunning || uiState.config.localSelectedModelPath.isNotBlank()
-            }
-            Surface(
-              color = colorScheme.surfaceVariant,
-              shape = RoundedCornerShape(14.dp),
-              border = BorderStroke(1.dp, colorScheme.outline.copy(alpha = 0.55f)),
+          val engineReady = if (uiState.config.engineMode == AiEngineMode.CLOUD) {
+            uiState.hasActiveCloudApiKey()
+          } else {
+            uiState.localServerStatus.isRunning || uiState.config.localSelectedModelPath.isNotBlank()
+          }
+          Box(modifier = Modifier.weight(1f)) {
+            Row(
               modifier = Modifier
-                .weight(1f)
-                .padding(end = 4.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .clickable { controller.openAiSettings() }
+                .clip(RoundedCornerShape(20.dp))
+                .clickable { showEngineMenu = true }
+                .padding(horizontal = 10.dp, vertical = 8.dp)
                 .testTag("ai_engine_pill"),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-              Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = if (compact) 6.dp else 9.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-              ) {
-                Box(
-                  modifier = Modifier
-                    .size(8.dp)
-                    .clip(CircleShape)
-                    .background(if (engineReady) colorScheme.primary else colorScheme.error),
-                )
-                Column(modifier = Modifier.weight(1f)) {
-                  Text(
-                    text = uiState.activeEngineBadge(),
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                  )
-                  if (!compact) {
-                    Text(
-                      text = if (uiState.config.mcpToolsEnabled) {
-                        "MCP Aktif (${uiState.activeToolCount} tool)"
-                      } else {
-                        "Mode Chat Murni"
-                      },
-                      style = MaterialTheme.typography.labelSmall,
-                      color = colorScheme.onSurfaceVariant,
-                      maxLines = 1,
-                    )
+              Box(
+                modifier = Modifier
+                  .size(8.dp)
+                  .clip(CircleShape)
+                  .background(if (engineReady) colorScheme.primary else colorScheme.error),
+              )
+              Text(
+                text = uiState.activeEngineBadge(),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+              )
+              Icon(
+                imageVector = Icons.Rounded.KeyboardArrowDown,
+                contentDescription = null,
+                tint = colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp),
+              )
+            }
+            DropdownMenu(expanded = showEngineMenu, onDismissRequest = { showEngineMenu = false }) {
+              DropdownMenuItem(
+                text = { Text("Cloud · internet + API Key") },
+                trailingIcon = {
+                  if (uiState.config.engineMode == AiEngineMode.CLOUD) {
+                    Icon(Icons.Rounded.Check, contentDescription = null)
                   }
-                }
-              }
+                },
+                onClick = {
+                  showEngineMenu = false
+                  controller.setEngineMode(AiEngineMode.CLOUD)
+                },
+                modifier = Modifier.testTag("ai_engine_cloud"),
+              )
+              DropdownMenuItem(
+                text = { Text("Lokal · offline di HP") },
+                trailingIcon = {
+                  if (uiState.config.engineMode == AiEngineMode.LOCAL) {
+                    Icon(Icons.Rounded.Check, contentDescription = null)
+                  }
+                },
+                onClick = {
+                  showEngineMenu = false
+                  controller.setEngineMode(AiEngineMode.LOCAL)
+                },
+                modifier = Modifier.testTag("ai_engine_local"),
+              )
             }
+          }
 
+          IconButton(
+            onClick = { controller.createNewThread() },
+            modifier = Modifier.testTag("ai_new_thread_button"),
+          ) {
+            Icon(
+              imageVector = Icons.Rounded.AddComment,
+              contentDescription = "Obrolan AI Baru",
+              tint = colorScheme.onSurface,
+            )
+          }
+
+          Box {
             IconButton(
-              onClick = { controller.createNewThread() },
-              modifier = Modifier
-                .minimumInteractiveComponentSize()
-                .testTag("ai_new_thread_button"),
+              onClick = { showMenu = true },
+              modifier = Modifier.testTag("ai_more_button"),
             ) {
               Icon(
-                imageVector = Icons.Rounded.AddComment,
-                contentDescription = "Obrolan AI Baru",
+                imageVector = Icons.Rounded.MoreVert,
+                contentDescription = "Menu lainnya",
                 tint = colorScheme.onSurface,
               )
             }
-
-            IconButton(
-              onClick = { showThreadsSheet = true },
-              modifier = Modifier
-                .minimumInteractiveComponentSize()
-                .testTag("ai_threads_button"),
-            ) {
-              Icon(
-                imageVector = Icons.Rounded.Forum,
-                contentDescription = "Riwayat Sesi AI",
-                tint = colorScheme.onSurface,
+            DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+              DropdownMenuItem(
+                text = { Text("Riwayat Sesi") },
+                leadingIcon = { Icon(Icons.Rounded.Forum, contentDescription = null) },
+                onClick = {
+                  showMenu = false
+                  showThreadsSheet = true
+                },
+                modifier = Modifier.testTag("ai_threads_button"),
               )
-            }
-
-            Box {
-              IconButton(
-                onClick = { showMenu = true },
-                modifier = Modifier.testTag("ai_more_button"),
-              ) {
-                Icon(
-                  imageVector = Icons.Rounded.MoreVert,
-                  contentDescription = "Menu lainnya",
-                  tint = colorScheme.onSurface,
-                )
-              }
-              DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
-                DropdownMenuItem(
-                  text = { Text("AI Mengambang") },
-                  leadingIcon = { Icon(Icons.Rounded.PictureInPictureAlt, contentDescription = null) },
-                  onClick = {
-                    showMenu = false
-                    controller.openFloatingOverlay()
-                  },
-                  modifier = Modifier.testTag("ai_floating_button"),
-                )
-                DropdownMenuItem(
-                  text = { Text("Pengaturan AI") },
-                  leadingIcon = { Icon(Icons.Rounded.Settings, contentDescription = null) },
-                  onClick = {
-                    showMenu = false
-                    controller.openAiSettings()
-                  },
-                  modifier = Modifier.testTag("ai_settings_button"),
-                )
-              }
+              DropdownMenuItem(
+                text = { Text("AI Mengambang") },
+                leadingIcon = { Icon(Icons.Rounded.PictureInPictureAlt, contentDescription = null) },
+                onClick = {
+                  showMenu = false
+                  controller.openFloatingOverlay()
+                },
+                modifier = Modifier.testTag("ai_floating_button"),
+              )
+              DropdownMenuItem(
+                text = { Text("Pengaturan AI") },
+                leadingIcon = { Icon(Icons.Rounded.Settings, contentDescription = null) },
+                onClick = {
+                  showMenu = false
+                  controller.openAiSettings()
+                },
+                modifier = Modifier.testTag("ai_settings_button"),
+              )
+              HorizontalDivider(color = colorScheme.outline.copy(alpha = 0.45f))
+              Text(
+                text = if (uiState.config.mcpToolsEnabled) {
+                  "MCP aktif · ${uiState.activeToolCount} tool"
+                } else {
+                  "Mode chat murni"
+                },
+                style = MaterialTheme.typography.labelMedium,
+                color = colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+              )
             }
           }
         }
-        HorizontalDivider(color = colorScheme.outline.copy(alpha = 0.45f))
 
         // Active Progress Bar
         AnimatedVisibility(visible = uiState.isGenerating) {
@@ -338,7 +354,6 @@ fun AiWorkspaceScreen(
               uiState = uiState,
               selectedTheme = selectedTheme,
               onOpenSettings = { controller.openAiSettings() },
-              onOpenFloating = { controller.openFloatingOverlay() },
               onSelectStarter = { starter ->
                 promptInput = starter
               },
@@ -517,154 +532,117 @@ private fun AiEmptyWorkspaceView(
   uiState: AiUiState,
   selectedTheme: AppTheme,
   onOpenSettings: () -> Unit,
-  onOpenFloating: () -> Unit,
   onSelectStarter: (String) -> Unit,
 ) {
   val colorScheme = MaterialTheme.colorScheme
+  val cardShape = CyberShapes.card(selectedTheme)
   val needsSetup =
     (uiState.config.engineMode == AiEngineMode.CLOUD && !uiState.hasActiveCloudApiKey()) ||
       (uiState.config.engineMode == AiEngineMode.LOCAL && uiState.config.localSelectedModelPath.isBlank())
 
-  LazyColumn(
-    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 20.dp),
-    verticalArrangement = Arrangement.spacedBy(14.dp),
-    modifier = Modifier.fillMaxSize(),
-  ) {
-    item {
-      Column(
-        modifier = Modifier
-          .fillMaxWidth()
-          .padding(vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-      ) {
-        Row(
-          verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-          Surface(
-            color = colorScheme.primaryContainer,
-            shape = RoundedCornerShape(14.dp),
-            modifier = Modifier.size(44.dp),
-          ) {
-            Box(contentAlignment = Alignment.Center) {
-              Icon(
-                imageVector = Icons.Rounded.AutoAwesome,
-                contentDescription = null,
-                tint = colorScheme.onPrimaryContainer,
-              )
-            }
-          }
-          Column {
-            Text(
-              text = "Cyberorg AI",
-              style = MaterialTheme.typography.titleLarge,
-              fontWeight = FontWeight.Bold,
-            )
-            Text(
-              text = "Google Antigravity Cloud & Model Lokal .gguf",
-              style = MaterialTheme.typography.bodySmall,
-              color = colorScheme.onSurfaceVariant,
-            )
-          }
-        }
-      }
-    }
+  val starters = listOf(
+    "Cek RAM & penyimpanan lewat MCP" to "Cek info perangkat (RAM, baterai, penyimpanan) lewat tool MCP lalu beri saran model lokal.",
+    "Buat skrip webserver Python di ~/" to "Buatkan skrip Python webserver HTTP sederhana di ~/ dan jelaskan cara menjalankannya.",
+    "Periksa berkas di folder kerja" to "Periksa daftar file di folder kerja menggunakan tool MCP files.",
+  )
 
-    if (needsSetup) {
-      item {
+  Column(
+    modifier = Modifier
+      .fillMaxSize()
+      .verticalScroll(rememberScrollState())
+      .padding(horizontal = 24.dp, vertical = 16.dp),
+    horizontalAlignment = Alignment.CenterHorizontally,
+    verticalArrangement = Arrangement.Center,
+  ) {
+    Column(
+      modifier = Modifier
+        .widthIn(max = 420.dp)
+        .fillMaxWidth(),
+      horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+      if (needsSetup) {
         Surface(
-          color = colorScheme.surfaceVariant.copy(alpha = 0.9f),
-          shape = CyberShapes.card(selectedTheme),
+          color = colorScheme.surfaceVariant.copy(alpha = 0.8f),
+          shape = cardShape,
           border = BorderStroke(1.dp, colorScheme.primary.copy(alpha = 0.45f)),
-          modifier = Modifier.fillMaxWidth(),
+          modifier = Modifier
+            .fillMaxWidth()
+            .clip(cardShape)
+            .clickable(onClick = onOpenSettings),
         ) {
-          Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+          Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
           ) {
             Text(
               text = if (uiState.config.engineMode == AiEngineMode.CLOUD) {
-                "Masukkan API Key Google AI Studio di Pengaturan AI untuk mulai memakai Antigravity, atau aktifkan model lokal offline."
+                "Belum ada API Key · Atur"
               } else {
-                "Belum ada model lokal .gguf dipilih. Unduh atau impor model di Pengaturan AI."
+                "Belum ada model lokal · Atur"
               },
               style = MaterialTheme.typography.bodySmall,
               color = colorScheme.onSurface,
+              modifier = Modifier.weight(1f),
             )
-            Button(onClick = onOpenSettings) {
-              Icon(Icons.Rounded.Settings, contentDescription = null, modifier = Modifier.size(18.dp))
-              Spacer(Modifier.width(6.dp))
-              Text("Buka Pengaturan AI")
-            }
+            Icon(
+              imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+              contentDescription = null,
+              tint = colorScheme.primary,
+            )
           }
         }
+        Spacer(Modifier.height(20.dp))
       }
-    }
 
-    item {
-      Text(
-        text = "MULAI CEPAT",
-        style = MaterialTheme.typography.labelSmall,
-        fontWeight = FontWeight.Bold,
-        color = colorScheme.primary,
-        modifier = Modifier.padding(horizontal = 2.dp),
-      )
-    }
-
-    val starters = listOf(
-      "Cek RAM & penyimpanan lewat MCP" to "Cek info perangkat (RAM, baterai, penyimpanan) lewat tool MCP lalu beri saran model lokal.",
-      "Buat skrip webserver Python di ~/" to "Buatkan skrip Python webserver HTTP sederhana di ~/ dan jelaskan cara menjalankannya.",
-      "Periksa berkas di folder kerja" to "Periksa daftar file di folder kerja menggunakan tool MCP files.",
-    )
-
-    items(starters) { (shortTitle, fullPrompt) ->
       Surface(
-        color = colorScheme.surface.copy(alpha = 0.94f),
-        shape = CyberShapes.card(selectedTheme),
-        border = BorderStroke(1.dp, colorScheme.outline.copy(alpha = 0.55f)),
-        modifier = Modifier
-          .fillMaxWidth()
-          .heightIn(min = 52.dp)
-          .clip(CyberShapes.card(selectedTheme))
-          .clickable { onSelectStarter(fullPrompt) },
+        color = colorScheme.primaryContainer,
+        shape = CircleShape,
+        modifier = Modifier.size(48.dp),
       ) {
-        Row(
-          modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-          verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
+        Box(contentAlignment = Alignment.Center) {
           Icon(
-            imageVector = Icons.Rounded.Code,
+            imageVector = Icons.Rounded.AutoAwesome,
             contentDescription = null,
-            tint = colorScheme.primary,
-            modifier = Modifier.size(18.dp),
-          )
-          Text(
-            text = shortTitle,
-            style = MaterialTheme.typography.bodyMedium,
-            color = colorScheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-          )
-          Icon(
-            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-            contentDescription = null,
-            tint = colorScheme.onSurfaceVariant,
+            tint = colorScheme.onPrimaryContainer,
           )
         }
       }
-    }
+      Spacer(Modifier.height(16.dp))
+      Text(
+        text = "Ada yang bisa dibantu?",
+        style = MaterialTheme.typography.titleLarge,
+        fontWeight = FontWeight.SemiBold,
+        color = colorScheme.onSurface,
+        textAlign = TextAlign.Center,
+      )
+      Spacer(Modifier.height(20.dp))
 
-    item {
-      Spacer(Modifier.height(2.dp))
-      OutlinedButton(
-        onClick = onOpenFloating,
-        modifier = Modifier.fillMaxWidth(),
-      ) {
-        Icon(Icons.Rounded.PictureInPictureAlt, contentDescription = null, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(8.dp))
-        Text("Buka AI Mengambang di Luar APK")
+      starters.forEach { (shortTitle, fullPrompt) ->
+        Surface(
+          color = colorScheme.surface.copy(alpha = 0.7f),
+          shape = cardShape,
+          border = BorderStroke(1.dp, colorScheme.outline.copy(alpha = 0.35f)),
+          modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 44.dp)
+            .clip(cardShape)
+            .clickable { onSelectStarter(fullPrompt) },
+        ) {
+          Box(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+            contentAlignment = Alignment.CenterStart,
+          ) {
+            Text(
+              text = shortTitle,
+              style = MaterialTheme.typography.bodyMedium,
+              color = colorScheme.onSurface,
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
+            )
+          }
+        }
+        Spacer(Modifier.height(8.dp))
       }
     }
   }
