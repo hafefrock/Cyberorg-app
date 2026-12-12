@@ -213,22 +213,12 @@ public class TermuxDashboardController {
 
         View newSessionBtn = mActivity.findViewById(R.id.dashboard_new_session_button);
         if (newSessionBtn != null) {
-            newSessionBtn.setOnClickListener(v -> {
-                if (mActivity.getTermuxTerminalSessionClient() != null) {
-                    mActivity.getTermuxTerminalSessionClient().addNewSession(false, null);
-                    mActivity.switchToWorkspaceTab();
-                }
-            });
+            newSessionBtn.setOnClickListener(v -> mActivity.openNewSessionInWorkspace(false, null));
         }
 
         View failsafeBtn = mActivity.findViewById(R.id.dashboard_failsafe_session_button);
         if (failsafeBtn != null) {
-            failsafeBtn.setOnClickListener(v -> {
-                if (mActivity.getTermuxTerminalSessionClient() != null) {
-                    mActivity.getTermuxTerminalSessionClient().addNewSession(true, null);
-                    mActivity.switchToWorkspaceTab();
-                }
-            });
+            failsafeBtn.setOnClickListener(v -> mActivity.openNewSessionInWorkspace(true, null));
         }
 
         View addQuickCmdBtn = mActivity.findViewById(R.id.dashboard_add_quick_command_button);
@@ -270,9 +260,12 @@ public class TermuxDashboardController {
         if (serviceConnected) {
             mServiceBadge.setText(R.string.dashboard_service_active);
             mServiceBadge.setTextColor(TermuxAppThemeUtils.getThemeColor(mActivity, R.attr.consoleAccent, R.color.console_accent));
-        } else {
+        } else if (mActivity.isTermuxServiceConnecting()) {
             mServiceBadge.setText(R.string.dashboard_service_connecting);
             mServiceBadge.setTextColor(TermuxAppThemeUtils.getThemeColor(mActivity, R.attr.consoleWarning, R.color.console_warning));
+        } else {
+            mServiceBadge.setText(R.string.dashboard_service_standby);
+            mServiceBadge.setTextColor(TermuxAppThemeUtils.getThemeColor(mActivity, R.attr.consoleTextSecondary, R.color.console_text_secondary));
         }
 
         updateWakeLockButton(McpBaseRuntime.isWakeLockEnabled(mActivity));
@@ -833,23 +826,7 @@ public class TermuxDashboardController {
 
     private void runCommandInWorkspace(String command) {
         if (TextUtils.isEmpty(command)) return;
-
-        TerminalSession session = mActivity.getCurrentSession();
-        if (session == null || !session.isRunning()) {
-            if (mActivity.getTermuxTerminalSessionClient() != null) {
-                mActivity.getTermuxTerminalSessionClient().addNewSession(false, null);
-            }
-            mActivity.switchToWorkspaceTab();
-            mUiHandler.postDelayed(() -> {
-                TerminalSession newSession = mActivity.getCurrentSession();
-                if (newSession != null && newSession.isRunning()) {
-                    newSession.write(command + "\n");
-                }
-            }, 350);
-        } else {
-            mActivity.switchToWorkspaceTab();
-            session.write(command + "\n");
-        }
+        mActivity.runCommandInWorkspace(command);
     }
 
     private List<QuickCommand> loadCustomQuickCommands() {

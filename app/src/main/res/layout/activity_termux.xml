@@ -193,7 +193,16 @@
             </RelativeLayout>
         </LinearLayout>
 
-        <!-- Tab 2: MCP -->
+        <!-- Tab 2: AI -->
+        <FrameLayout
+            android:id="@+id/tab_ai_container"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clickable="true"
+            android:focusable="true"
+            android:visibility="gone" />
+
+        <!-- Tab 3: MCP -->
         <FrameLayout
             android:id="@+id/tab_mcp_container"
             android:layout_width="match_parent"

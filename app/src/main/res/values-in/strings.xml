@@ -178,6 +178,7 @@
     <string name="dashboard_header_subtitle">Lingkungan Terminal Linux &amp; Shell</string>
     <string name="dashboard_service_active">Layanan Aktif</string>
     <string name="dashboard_service_connecting">Menghubungkan…</string>
+    <string name="dashboard_service_standby">Siaga</string>
     <string name="dashboard_open_workspace">Buka Terminal</string>
     <string name="dashboard_wakelock_on">Kunci Bangun: Aktif</string>
     <string name="dashboard_wakelock_off">Kunci Bangun: Nonaktif</string>
@@ -530,5 +531,23 @@
     <string name="terminal_settings_overlay_perm_title">Izin Tampil di Atas Aplikasi</string>
     <string name="terminal_settings_overlay_perm_granted">Izin overlay aktif untuk terminal mengambang</string>
     <string name="terminal_settings_overlay_perm_missing">Diperlukan agar jendela mengambang dapat tampil</string>
+
+    <!-- Tab AI & AI Mengambang Luar APK -->
+    <string name="tab_ai">AI</string>
+    <string name="pref_ai_entry_title">AI</string>
+    <string name="pref_ai_entry_summary">Antigravity cloud, API key terenkripsi, model lokal .gguf &amp; AI Mengambang</string>
+    <string name="floating_ai_title">Cyberorg AI</string>
+    <string name="floating_ai_bubble_desc">Ketuk untuk membuka Cyberorg AI Mengambang</string>
+    <string name="floating_ai_expand_desc">Buka penuh di Tab AI</string>
+    <string name="floating_ai_minimize_desc">Perkecil AI ke Gelembung</string>
+    <string name="floating_ai_close_desc">Tutup AI Mengambang</string>
+    <string name="floating_ai_hint">Tanya AI di aplikasi apa saja (coding, shell, MCP)…</string>
+    <string name="floating_ai_send">Kirim</string>
+    <string name="floating_ai_stop">Stop</string>
+    <string name="floating_ai_new_chat">Baru</string>
+    <string name="floating_ai_allow">Izinkan</string>
+    <string name="floating_ai_deny">Tolak</string>
+    <string name="floating_ai_empty_msg">Tanya apa saja atau jalankan tool MCP saat Anda sedang membuka aplikasi lain.</string>
+    <string name="floating_ai_permission_message">Aktifkan izin \"Tampil di atas aplikasi lain\" untuk &TERMUX_APP_NAME; agar jendela Cyberorg AI dapat muncul di atas aplikasi apa pun.</string>
 
 </resources>

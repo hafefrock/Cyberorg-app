@@ -128,6 +128,11 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
         });
     }
 
+    public static boolean isRunning() {
+        TermuxService instance = sActiveInstance;
+        return instance != null && !instance.mWantsToStop;
+    }
+
     public static int getActiveSessionsCount() {
         TermuxService instance = sActiveInstance;
         return instance != null ? instance.getTermuxSessionsSize() : 0;

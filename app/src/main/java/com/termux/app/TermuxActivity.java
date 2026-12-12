@@ -38,6 +38,7 @@ import com.termux.app.activities.HelpActivity;
 import com.termux.app.activities.SettingsActivity;
 import com.termux.app.api.file.FileReceiverActivity;
 import com.termux.app.dashboard.TermuxDashboardController;
+import com.termux.app.floating.FloatingAiService;
 import com.termux.app.floating.FloatingTerminalService;
 import com.termux.app.terminal.TermuxActivityRootView;
 import com.termux.app.terminal.TermuxSessionsListViewController;
@@ -90,7 +91,12 @@ import androidx.preference.Preference;
 import androidx.preference.PreferenceFragmentCompat;
 import androidx.viewpager.widget.ViewPager;
 
+import android.os.Handler;
+import android.os.Looper;
+
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 
 import io.github.hafefrock.mcpbase.McpBaseRuntime;
 import io.github.hafefrock.mcpbase.McpDashboardSnapshot;
@@ -224,12 +230,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     public static final String EXTRA_OPEN_WORKSPACE_TAB = "com.termux.app.OPEN_WORKSPACE_TAB";
     public static final String EXTRA_OPEN_MCP_TAB = "com.termux.app.OPEN_MCP_TAB";
+    public static final String EXTRA_OPEN_AI_TAB = "com.termux.app.OPEN_AI_TAB";
+    public static final String EXTRA_OPEN_AI_SETTINGS = "com.termux.app.OPEN_AI_SETTINGS";
+    public static final String EXTRA_REQUEST_AI_OVERLAY_PERMISSION = "com.termux.app.REQUEST_AI_OVERLAY_PERMISSION";
     public static final String EXTRA_WIDGET_SCRIPT_PATH = "com.termux.app.WIDGET_SCRIPT_PATH";
 
     public static final int TAB_DASHBOARD = 0;
     public static final int TAB_WORKSPACE = 1;
     public static final int TAB_SETTINGS = 2;
     public static final int TAB_MCP = 3;
+    public static final int TAB_AI = 4;
 
     private int mCurrentTab = TAB_DASHBOARD;
     private boolean mTabsInitialized = false;
@@ -238,6 +248,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     private View mDashboardView;
     private View mWorkspaceContainer;
+    private FrameLayout mAiContainer;
+    private boolean mAiViewMounted = false;
     private FrameLayout mMcpContainer;
     private boolean mMcpViewMounted = false;
     private View mSettingsContainer;
@@ -251,6 +263,19 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private TermuxDashboardController mDashboardController;
     private String mAppliedAppTheme;
     private String mAppliedAppLanguage;
+
+    private boolean mIsServiceBound = false;
+    private boolean mIsServiceConnecting = false;
+    private boolean mBootstrapInProgress = false;
+    private boolean mPendingShortcutActionRun = false;
+    private boolean mPendingFailsafeSession = false;
+    private boolean mPendingAiOverlayPermissionPrompt = false;
+    private boolean mPendingOpenAiSettings = false;
+    @Nullable
+    private String mPendingWidgetScriptPath;
+    private final List<Runnable> mPendingServiceActions = new ArrayList<>();
+    private final List<Runnable> mPendingServiceFailureActions = new ArrayList<>();
+    private final Handler mUiHandler = new Handler(Looper.getMainLooper());
 
     private final ActivityResultLauncher<String> mMcpNotificationPermissionLauncher =
         registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
@@ -323,34 +348,50 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         setToggleKeyboardView();
 
+        captureInitialLaunchExtras(getIntent());
+
         setupThreeTabUi(savedInstanceState);
 
         registerForContextMenu(mTerminalView);
 
         FileReceiverActivity.updateFileReceiverActivityComponentsState(this);
 
-        try {
-            // Start the {@link TermuxService} and make it run regardless of who is bound to it
-            Intent serviceIntent = new Intent(this, TermuxService.class);
-            startService(serviceIntent);
-
-            // Attempt to bind to the service, this will call the {@link #onServiceConnected(ComponentName, IBinder)}
-            // callback if it succeeds.
-            if (!bindService(serviceIntent, this, 0))
-                throw new RuntimeException("bindService() failed");
-        } catch (Exception e) {
-            Logger.logStackTraceWithMessage(LOG_TAG,"TermuxActivity failed to start TermuxService", e);
-            Logger.showToast(this,
-                getString(e.getMessage() != null && e.getMessage().contains("app is in background") ?
-                    R.string.error_termux_service_start_failed_bg : R.string.error_termux_service_start_failed_general),
-                true);
-            mIsInvalidState = true;
-            return;
-        }
+        runStartupBootstrapAndMaybeConnect();
 
         // Send the {@link TermuxConstants#BROADCAST_TERMUX_OPENED} broadcast to notify apps that Termux
         // app has been opened.
         TermuxUtils.sendTermuxOpenedBroadcast(this);
+    }
+
+    private void captureInitialLaunchExtras(@Nullable Intent launchIntent) {
+        if (launchIntent == null) return;
+        mPendingShortcutActionRun = !mIsActivityRecreated && Intent.ACTION_RUN.equals(launchIntent.getAction());
+        mPendingFailsafeSession = launchIntent.getBooleanExtra(TERMUX_ACTIVITY.EXTRA_FAILSAFE_SESSION, false);
+        mPendingAiOverlayPermissionPrompt = launchIntent.getBooleanExtra(EXTRA_REQUEST_AI_OVERLAY_PERMISSION, false);
+        mPendingOpenAiSettings = launchIntent.getBooleanExtra(EXTRA_OPEN_AI_SETTINGS, false);
+        mPendingWidgetScriptPath = launchIntent.getStringExtra(EXTRA_WIDGET_SCRIPT_PATH);
+        setIntent(null);
+    }
+
+    private void runStartupBootstrapAndMaybeConnect() {
+        mBootstrapInProgress = true;
+        TermuxInstaller.setupBootstrapIfNeeded(this, () -> {
+            mBootstrapInProgress = false;
+            if (isFinishing() || isDestroyed()) return;
+
+            if (mDashboardController != null) {
+                mDashboardController.refresh();
+            }
+
+            boolean shouldConnectEagerly = TermuxService.isRunning()
+                || mCurrentTab == TAB_WORKSPACE
+                || mPendingShortcutActionRun
+                || !TextUtils.isEmpty(mPendingWidgetScriptPath);
+
+            if (shouldConnectEagerly) {
+                ensureTermuxServiceBound(null, null);
+            }
+        });
     }
 
     @Override
@@ -410,6 +451,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             FloatingTerminalService.hideOverlay(this);
         }
 
+        if (mPendingAiOverlayPermissionPrompt) {
+            mPendingAiOverlayPermissionPrompt = false;
+            launchFloatingAiFromUi();
+        }
+
         mIsOnResumeAfterOnCreate = false;
     }
 
@@ -455,17 +501,25 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         if (mIsInvalidState) return;
 
+        mUiHandler.removeCallbacksAndMessages(null);
+        mPendingServiceActions.clear();
+        mPendingServiceFailureActions.clear();
+
         if (mTermuxService != null) {
             // Do not leave service and session clients with references to activity.
             mTermuxService.unsetTermuxTerminalSessionClient();
             mTermuxService = null;
         }
 
-        try {
-            unbindService(this);
-        } catch (Exception e) {
-            // ignore.
+        if (mIsServiceBound) {
+            try {
+                unbindService(this);
+            } catch (Exception e) {
+                // ignore.
+            }
+            mIsServiceBound = false;
         }
+        mIsServiceConnecting = false;
     }
 
     @Override
@@ -482,65 +536,169 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
 
 
+    public boolean isTermuxServiceConnecting() {
+        return mIsServiceConnecting;
+    }
+
+    public void ensureTermuxServiceBound(@Nullable Runnable onReady) {
+        ensureTermuxServiceBound(onReady, null);
+    }
+
+    public void ensureTermuxServiceBound(@Nullable Runnable onReady, @Nullable Runnable onFailed) {
+        if (mIsInvalidState || isFinishing() || isDestroyed()) {
+            if (onFailed != null) onFailed.run();
+            return;
+        }
+
+        if (mTermuxService != null) {
+            if (onReady != null) onReady.run();
+            return;
+        }
+
+        if (onReady != null) {
+            mPendingServiceActions.add(onReady);
+        }
+        if (onFailed != null) {
+            mPendingServiceFailureActions.add(onFailed);
+        }
+
+        if (mIsServiceConnecting) {
+            if (mDashboardController != null) {
+                mDashboardController.refresh();
+            }
+            return;
+        }
+
+        try {
+            mIsServiceConnecting = true;
+            if (mDashboardController != null) {
+                mDashboardController.refresh();
+            }
+
+            // Start the {@link TermuxService} and make it run regardless of who is bound to it
+            Intent serviceIntent = new Intent(this, TermuxService.class);
+            startService(serviceIntent);
+
+            // Attempt to bind to the service, this will call the {@link #onServiceConnected(ComponentName, IBinder)}
+            // callback if it succeeds.
+            if (!bindService(serviceIntent, this, 0)) {
+                throw new RuntimeException("bindService() failed");
+            }
+            mIsServiceBound = true;
+        } catch (Exception e) {
+            mIsServiceConnecting = false;
+            mIsServiceBound = false;
+            mPendingServiceActions.clear();
+            List<Runnable> failureActions = new ArrayList<>(mPendingServiceFailureActions);
+            mPendingServiceFailureActions.clear();
+            Logger.logStackTraceWithMessage(LOG_TAG, "TermuxActivity failed to start TermuxService", e);
+            Logger.showToast(this,
+                getString(e.getMessage() != null && e.getMessage().contains("app is in background") ?
+                    R.string.error_termux_service_start_failed_bg : R.string.error_termux_service_start_failed_general),
+                true);
+            if (mDashboardController != null) {
+                mDashboardController.refresh();
+            }
+            for (Runnable failAction : failureActions) {
+                failAction.run();
+            }
+        }
+    }
+
+    public void openNewSessionInWorkspace(boolean isFailSafe, @Nullable String sessionName) {
+        ensureTermuxServiceBound(() -> {
+            if (mTermuxTerminalSessionActivityClient != null) {
+                mTermuxTerminalSessionActivityClient.addNewSession(isFailSafe, sessionName);
+            }
+            switchToWorkspaceTab();
+        }, null);
+    }
+
+    public void runCommandInWorkspace(@NonNull String command) {
+        if (TextUtils.isEmpty(command)) return;
+        ensureTermuxServiceBound(() -> {
+            TerminalSession session = getCurrentSession();
+            if (session == null || !session.isRunning()) {
+                if (mTermuxTerminalSessionActivityClient != null) {
+                    mTermuxTerminalSessionActivityClient.addNewSession(false, null);
+                }
+                switchToWorkspaceTab();
+                mUiHandler.postDelayed(() -> {
+                    TerminalSession newSession = getCurrentSession();
+                    if (newSession != null && newSession.isRunning()) {
+                        newSession.write(command + "\n");
+                    }
+                }, 350);
+            } else {
+                switchToWorkspaceTab();
+                session.write(command + "\n");
+            }
+        }, null);
+    }
+
     /**
      * Part of the {@link ServiceConnection} interface. The service is bound with
-     * {@link #bindService(Intent, ServiceConnection, int)} in {@link #onCreate(Bundle)} which will cause a call to this
-     * callback method.
+     * {@link #bindService(Intent, ServiceConnection, int)} on demand or at startup, which invokes
+     * this callback method.
      */
     @Override
     public void onServiceConnected(ComponentName componentName, IBinder service) {
         Logger.logDebug(LOG_TAG, "onServiceConnected");
 
+        mIsServiceConnecting = false;
         mTermuxService = ((TermuxService.LocalBinder) service).service;
+        mTermuxService.setTermuxTerminalSessionClient(mTermuxTerminalSessionActivityClient);
 
         setTermuxSessionsListView();
 
-        final Intent intent = getIntent();
-        setIntent(null);
-        final String widgetScriptPath = intent != null ? intent.getStringExtra(EXTRA_WIDGET_SCRIPT_PATH) : null;
+        final boolean shortcutActionRun = mPendingShortcutActionRun;
+        final boolean launchFailsafe = mPendingFailsafeSession;
+        final String widgetScriptPath = mPendingWidgetScriptPath;
+        mPendingShortcutActionRun = false;
+        mPendingFailsafeSession = false;
+        mPendingWidgetScriptPath = null;
 
-        if (mTermuxService.isTermuxSessionsEmpty()) {
-            if (mIsVisible) {
-                TermuxInstaller.setupBootstrapIfNeeded(TermuxActivity.this, () -> {
-                    if (mTermuxService == null) return; // Activity might have been destroyed.
-                    try {
-                        boolean launchFailsafe = false;
-                        if (intent != null && intent.getExtras() != null) {
-                            launchFailsafe = intent.getExtras().getBoolean(TERMUX_ACTIVITY.EXTRA_FAILSAFE_SESSION, false);
-                        }
-                        mTermuxTerminalSessionActivityClient.addNewSession(launchFailsafe, null);
-                        if (!TextUtils.isEmpty(widgetScriptPath)) {
-                            executeWidgetScriptInWorkspace(widgetScriptPath);
-                        }
-                        if (mDashboardController != null) {
-                            mDashboardController.runInitialHardwareScanIfNeeded();
-                        }
-                    } catch (WindowManager.BadTokenException e) {
-                        // Activity finished - ignore.
-                    }
-                });
-            } else {
-                // The service connected while not in foreground - just bail out.
-                finishActivityIfNotFinishing();
-            }
-        } else {
-            // If termux was started from launcher "New session" shortcut and activity is recreated,
-            // then the original intent will be re-delivered, resulting in a new session being re-added
-            // each time.
-            if (!mIsActivityRecreated && intent != null && Intent.ACTION_RUN.equals(intent.getAction())) {
-                // Android 7.1 app shortcut from res/xml/shortcuts.xml.
-                boolean isFailSafe = intent.getBooleanExtra(TERMUX_ACTIVITY.EXTRA_FAILSAFE_SESSION, false);
-                mTermuxTerminalSessionActivityClient.addNewSession(isFailSafe, null);
-            } else {
-                mTermuxTerminalSessionActivityClient.setCurrentSession(mTermuxTerminalSessionActivityClient.getCurrentStoredSessionOrLast());
-            }
-            if (!TextUtils.isEmpty(widgetScriptPath)) {
-                executeWidgetScriptInWorkspace(widgetScriptPath);
-            }
+        mPendingServiceFailureActions.clear();
+        List<Runnable> pendingActions = new ArrayList<>(mPendingServiceActions);
+        mPendingServiceActions.clear();
+        for (Runnable action : pendingActions) {
+            action.run();
         }
 
-        // Update the {@link TerminalSession} and {@link TerminalEmulator} clients.
-        mTermuxService.setTermuxTerminalSessionClient(mTermuxTerminalSessionActivityClient);
+        if (!TextUtils.isEmpty(widgetScriptPath)) {
+            executeWidgetScriptInWorkspace(widgetScriptPath);
+        } else if (shortcutActionRun) {
+            if (mTermuxTerminalSessionActivityClient != null) {
+                mTermuxTerminalSessionActivityClient.addNewSession(launchFailsafe, null);
+            }
+        } else if (mTermuxService.isTermuxSessionsEmpty()) {
+            if (mCurrentTab == TAB_WORKSPACE) {
+                if (mIsVisible) {
+                    TermuxInstaller.setupBootstrapIfNeeded(TermuxActivity.this, () -> {
+                        if (mTermuxService == null || isFinishing() || isDestroyed()) return; // Activity might have been destroyed.
+                        try {
+                            if (mTermuxService.isTermuxSessionsEmpty() && mTermuxTerminalSessionActivityClient != null) {
+                                mTermuxTerminalSessionActivityClient.addNewSession(launchFailsafe, null);
+                            }
+                            if (mDashboardController != null) {
+                                mDashboardController.runInitialHardwareScanIfNeeded();
+                            }
+                        } catch (WindowManager.BadTokenException e) {
+                            // Activity finished - ignore.
+                        }
+                    });
+                } else {
+                    // The service connected while not in foreground - just bail out.
+                    finishActivityIfNotFinishing();
+                }
+            }
+        } else {
+            mTermuxTerminalSessionActivityClient.setCurrentSession(mTermuxTerminalSessionActivityClient.getCurrentStoredSessionOrLast());
+        }
+
+        if (mCurrentTab == TAB_WORKSPACE && mTermuxTerminalViewClient != null) {
+            mTermuxTerminalViewClient.onWorkspaceTabShown();
+        }
 
         updateWorkspaceHeader();
         if (mDashboardController != null) {
@@ -721,6 +879,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void setupThreeTabUi(Bundle savedInstanceState) {
         mDashboardView = findViewById(R.id.tab_dashboard_container);
         mWorkspaceContainer = findViewById(R.id.tab_workspace_container);
+        mAiContainer = findViewById(R.id.tab_ai_container);
         mMcpContainer = findViewById(R.id.tab_mcp_container);
         mSettingsContainer = findViewById(R.id.tab_settings_container);
         mWorkspaceTopBar = findViewById(R.id.workspace_top_bar);
@@ -745,6 +904,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 return true;
             } else if (itemId == R.id.nav_workspace) {
                 switchTab(TAB_WORKSPACE, false);
+                return true;
+            } else if (itemId == R.id.nav_ai) {
+                switchTab(TAB_AI, false);
                 return true;
             } else if (itemId == R.id.nav_mcp) {
                 switchTab(TAB_MCP, false);
@@ -771,7 +933,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             boolean launchedFromShortcut = launchIntent != null && Intent.ACTION_RUN.equals(launchIntent.getAction());
             boolean openWorkspaceExtra = launchIntent != null && launchIntent.getBooleanExtra(EXTRA_OPEN_WORKSPACE_TAB, false);
             boolean openMcpExtra = launchIntent != null && launchIntent.getBooleanExtra(EXTRA_OPEN_MCP_TAB, false);
-            if (openMcpExtra) {
+            boolean openAiExtra = launchIntent != null && launchIntent.getBooleanExtra(EXTRA_OPEN_AI_TAB, false);
+            if (openAiExtra) {
+                initialTab = TAB_AI;
+            } else if (openMcpExtra) {
                 initialTab = TAB_MCP;
             } else if (launchedFromShortcut || openWorkspaceExtra || TERMUX_APP.VALUE_START_SCREEN_WORKSPACE.equals(mPreferences.getStartScreen())) {
                 initialTab = TAB_WORKSPACE;
@@ -783,6 +948,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         applyUiNavigationPreferences();
         switchTab(initialTab);
         mTabsInitialized = true;
+        if (mPendingOpenAiSettings) {
+            mPendingOpenAiSettings = false;
+            openAiSettingsInTab();
+        }
     }
 
     @SuppressLint("RtlHardcoded")
@@ -899,22 +1068,39 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         setIntent(intent);
         if (intent != null && Intent.ACTION_RUN.equals(intent.getAction())) {
             boolean isFailSafe = intent.getBooleanExtra(TERMUX_ACTIVITY.EXTRA_FAILSAFE_SESSION, false);
-            if (mTermuxTerminalSessionActivityClient != null) {
-                mTermuxTerminalSessionActivityClient.addNewSession(isFailSafe, null);
-            }
-            switchTab(TAB_WORKSPACE);
+            openNewSessionInWorkspace(isFailSafe, null);
         } else if (intent != null && intent.hasExtra(EXTRA_WIDGET_SCRIPT_PATH)) {
             String path = intent.getStringExtra(EXTRA_WIDGET_SCRIPT_PATH);
-            if (mTermuxService != null && !TextUtils.isEmpty(path)) {
-                executeWidgetScriptInWorkspace(path);
+            if (!TextUtils.isEmpty(path)) {
+                ensureTermuxServiceBound(() -> executeWidgetScriptInWorkspace(path), null);
             } else {
                 switchTab(TAB_WORKSPACE);
             }
         } else if (intent != null && intent.getBooleanExtra(EXTRA_OPEN_WORKSPACE_TAB, false)) {
             switchTab(TAB_WORKSPACE);
+        } else if (intent != null && intent.getBooleanExtra(EXTRA_OPEN_AI_TAB, false)) {
+            switchTab(TAB_AI);
+            if (intent.getBooleanExtra(EXTRA_REQUEST_AI_OVERLAY_PERMISSION, false)) {
+                launchFloatingAiFromUi();
+            }
+        } else if (intent != null && intent.getBooleanExtra(EXTRA_OPEN_AI_SETTINGS, false)) {
+            openAiSettingsInTab();
         } else if (intent != null && intent.getBooleanExtra(EXTRA_OPEN_MCP_TAB, false)) {
             switchTab(TAB_MCP);
         }
+    }
+
+    public void openAiSettingsInTab() {
+        switchTab(TAB_SETTINGS);
+        FragmentManager fm = getSupportFragmentManager();
+        if (fm.isStateSaved()) return;
+        Fragment existing = fm.findFragmentById(R.id.settings_container);
+        if (existing instanceof com.termux.app.ai.AiSettingsFragment) return;
+        fm.beginTransaction()
+            .replace(R.id.settings_container, new com.termux.app.ai.AiSettingsFragment())
+            .setBreadCrumbTitle(getString(R.string.pref_ai_entry_title))
+            .addToBackStack(null)
+            .commit();
     }
 
     public void executeWidgetScriptInWorkspace(@NonNull String scriptPath) {
@@ -943,8 +1129,22 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         switchTab(TAB_WORKSPACE);
     }
 
+    public void switchToAiTab() {
+        switchTab(TAB_AI);
+    }
+
     public void switchToMcpTab() {
         switchTab(TAB_MCP);
+    }
+
+    private void ensureAiViewMounted() {
+        if (mAiViewMounted || mAiContainer == null) return;
+        mAiViewMounted = true;
+        View aiComposeView = McpBaseRuntime.createAiTabComposeView(this);
+        mAiContainer.addView(aiComposeView, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT
+        ));
     }
 
     private void ensureMcpViewMounted() {
@@ -970,7 +1170,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             resetSettingsTabToRoot();
         }
 
-        if (tab == TAB_MCP) {
+        if (tab == TAB_AI) {
+            ensureAiViewMounted();
+        } else if (tab == TAB_MCP) {
             ensureMcpViewMounted();
         }
 
@@ -979,6 +1181,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         if (mWorkspaceContainer != null) {
             mWorkspaceContainer.setVisibility(tab == TAB_WORKSPACE ? View.VISIBLE : View.GONE);
+        }
+        if (mAiContainer != null) {
+            mAiContainer.setVisibility(tab == TAB_AI ? View.VISIBLE : View.GONE);
         }
         if (mMcpContainer != null) {
             mMcpContainer.setVisibility(tab == TAB_MCP ? View.VISIBLE : View.GONE);
@@ -989,8 +1194,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         if (updateBottomNav && mBottomNavigation != null) {
             int expectedMenuId = tab == TAB_WORKSPACE ? R.id.nav_workspace
+                : (tab == TAB_AI ? R.id.nav_ai
                 : (tab == TAB_MCP ? R.id.nav_mcp
-                : (tab == TAB_SETTINGS ? R.id.nav_settings : R.id.nav_dashboard));
+                : (tab == TAB_SETTINGS ? R.id.nav_settings : R.id.nav_dashboard)));
             if (mBottomNavigation.getSelectedItemId() != expectedMenuId) {
                 mIsUpdatingBottomNavSelection = true;
                 try {
@@ -1013,6 +1219,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
             if (mTermuxTerminalViewClient != null) {
                 mTermuxTerminalViewClient.onWorkspaceTabShown();
+            }
+            if (mTabsInitialized) {
+                if (mTermuxService == null) {
+                    if (!mBootstrapInProgress) {
+                        ensureTermuxServiceBound(null, null);
+                    }
+                } else if (mTermuxService.isTermuxSessionsEmpty() && mTermuxTerminalSessionActivityClient != null) {
+                    mTermuxTerminalSessionActivityClient.addNewSession(false, null);
+                }
             }
         }
 
@@ -1056,11 +1271,28 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 .show();
             return;
         }
-        if (mTermuxService != null && mTermuxService.isTermuxSessionsEmpty()
-            && mTermuxTerminalSessionActivityClient != null) {
-            mTermuxTerminalSessionActivityClient.addNewSession(false, null);
+        ensureTermuxServiceBound(() -> {
+            if (mTermuxService != null && mTermuxService.isTermuxSessionsEmpty()
+                && mTermuxTerminalSessionActivityClient != null) {
+                mTermuxTerminalSessionActivityClient.addNewSession(false, null);
+            }
+            FloatingTerminalService.showWindow(this);
+            moveTaskToBack(true);
+        }, null);
+    }
+
+    public void launchFloatingAiFromUi() {
+        if (!FloatingTerminalService.canDrawOverlays(this)) {
+            new AlertDialog.Builder(this)
+                .setTitle(R.string.floating_permission_title)
+                .setMessage(R.string.floating_ai_permission_message)
+                .setPositiveButton(R.string.floating_permission_open_settings, (d, w) ->
+                    FloatingTerminalService.openOverlayPermissionSettings(this))
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+            return;
         }
-        FloatingTerminalService.showWindow(this);
+        FloatingAiService.showWindow(this);
         moveTaskToBack(true);
     }
 

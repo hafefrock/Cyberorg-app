@@ -13,6 +13,8 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import io.github.hafefrock.mcpbase.ai.AiAgentController
+import io.github.hafefrock.mcpbase.ai.AiHostBridge
 import io.github.hafefrock.mcpbase.apps.FilesMcpApp
 import io.github.hafefrock.mcpbase.apps.TermuxHostBridge
 import io.github.hafefrock.mcpbase.apps.TermuxMcpApp
@@ -27,6 +29,8 @@ import io.github.hafefrock.mcpbase.ui.McpSettingsScreen
 import io.github.hafefrock.mcpbase.ui.TerminalSettingsCallbacks
 import io.github.hafefrock.mcpbase.ui.TerminalSettingsScreen
 import io.github.hafefrock.mcpbase.ui.TerminalSettingsStateHolder
+import io.github.hafefrock.mcpbase.ui.ai.AiSettingsScreen
+import io.github.hafefrock.mcpbase.ui.ai.AiWorkspaceScreen
 import io.github.hafefrock.mcpbase.ui.theme.AppTheme
 import io.github.hafefrock.mcpbase.ui.theme.McpBaseTheme
 import kotlinx.coroutines.CoroutineScope
@@ -74,6 +78,7 @@ object McpBaseRuntime {
   @Volatile private var launchActivityClass: Class<out Activity>? = null
   @Volatile private var launchIntentCustomizer: McpLaunchIntentCustomizer? = null
   @Volatile private var termuxHostBridge: TermuxHostBridge? = null
+  @Volatile private var aiHostBridge: AiHostBridge? = null
   @Volatile private var localeContextProvider: McpLocaleContextProvider? = null
   @Volatile private var cachedWakeLockEnabled: Boolean? = null
   @Volatile private var wakeLockSyncListener: WakeLockSyncListener? = null
@@ -124,10 +129,22 @@ object McpBaseRuntime {
         McpBaseContainer(
           context = context.applicationContext,
           termuxHostProvider = { termuxHostBridge },
+          aiHostProvider = { aiHostBridge },
         )
       containerInstance = created
       return created
     }
+  }
+
+  @JvmStatic
+  fun setAiHostBridge(context: Context, bridge: AiHostBridge?) {
+    aiHostBridge = bridge
+    containerInstance?.aiAgentController?.refreshEnvironment()
+  }
+
+  @JvmStatic
+  fun getAiController(context: Context): AiAgentController {
+    return getOrCreateContainer(context).aiAgentController
   }
 
   @JvmStatic
@@ -254,6 +271,52 @@ object McpBaseRuntime {
           contentWindowInsets = WindowInsets(0, 0, 0, 0),
           showSettingsTab = false,
         )
+      }
+    }
+  }
+
+  @JvmStatic
+  fun createAiTabComposeView(
+    context: Context,
+  ): View {
+    val container = getOrCreateContainer(context)
+    return ComposeView(context).apply {
+      setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
+      setContent {
+        val selectedTheme by
+          container.themePreferencesStore.selectedThemeFlow.collectAsStateWithLifecycle(
+            initialValue = container.themePreferencesStore.currentTheme,
+          )
+        McpBaseTheme(appTheme = selectedTheme) {
+          AiWorkspaceScreen(
+            controller = container.aiAgentController,
+            selectedTheme = selectedTheme,
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
+          )
+        }
+      }
+    }
+  }
+
+  @JvmStatic
+  fun createAiSettingsComposeView(
+    context: Context,
+  ): View {
+    val container = getOrCreateContainer(context)
+    return ComposeView(context).apply {
+      setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
+      setContent {
+        val selectedTheme by
+          container.themePreferencesStore.selectedThemeFlow.collectAsStateWithLifecycle(
+            initialValue = container.themePreferencesStore.currentTheme,
+          )
+        McpBaseTheme(appTheme = selectedTheme) {
+          AiSettingsScreen(
+            controller = container.aiAgentController,
+            selectedTheme = selectedTheme,
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
+          )
+        }
       }
     }
   }

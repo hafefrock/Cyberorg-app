@@ -442,8 +442,15 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
 
         int size = service.getTermuxSessionsSize();
         if (size == 0) {
-            // There are no sessions to show, so finish the activity.
-            mActivity.finishActivityIfNotFinishing();
+            if (mActivity.isWorkspaceTabActive()) {
+                // There are no sessions to show in terminal workspace, so finish the activity.
+                mActivity.finishActivityIfNotFinishing();
+            } else {
+                if (mActivity.getTerminalView() != null) {
+                    mActivity.getTerminalView().attachSession(null);
+                }
+                termuxSessionListNotifyUpdated();
+            }
         } else {
             if (index >= size) {
                 index = size - 1;

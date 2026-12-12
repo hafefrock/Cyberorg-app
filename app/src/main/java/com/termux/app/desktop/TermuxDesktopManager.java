@@ -237,23 +237,34 @@ public final class TermuxDesktopManager {
         File installScript = new File(getDesktopDir(), "install-desktop.sh");
         String cmd = "bash \"" + installScript.getAbsolutePath() + "\"";
 
-        if (activity.getTermuxTerminalSessionClient() != null) {
-            activity.getTermuxTerminalSessionClient().addNewSession(false, "Desktop Setup");
-        }
-        activity.switchToWorkspaceTab();
-        new Handler(Looper.getMainLooper()).postDelayed(() -> {
-            TerminalSession session = activity.getCurrentSession();
-            if (session != null && session.isRunning()) {
-                session.write(cmd + "\n");
+        activity.ensureTermuxServiceBound(() -> {
+            if (activity.getTermuxTerminalSessionClient() != null) {
+                activity.getTermuxTerminalSessionClient().addNewSession(false, "Desktop Setup");
             }
-        }, 400);
+            activity.switchToWorkspaceTab();
+            new Handler(Looper.getMainLooper()).postDelayed(() -> {
+                TerminalSession session = activity.getCurrentSession();
+                if (session != null && session.isRunning()) {
+                    session.write(cmd + "\n");
+                }
+            }, 400);
+        });
     }
 
     public static void startDesktop(@NonNull TermuxActivity activity,
                                     @NonNull DesktopProfile profile,
                                     @NonNull String resolution,
                                     @NonNull StartCallback callback) {
-        TermuxService service = activity.getTermuxService();
+        activity.ensureTermuxServiceBound(
+            () -> startDesktopWithService(activity.getTermuxService(), profile, resolution, callback),
+            () -> callback.onFailed("Termux service failed to start.")
+        );
+    }
+
+    private static void startDesktopWithService(TermuxService service,
+                                                @NonNull DesktopProfile profile,
+                                                @NonNull String resolution,
+                                                @NonNull StartCallback callback) {
         if (service == null) {
             callback.onFailed("Termux service is not ready yet.");
             return;
@@ -312,7 +323,13 @@ public final class TermuxDesktopManager {
     }
 
     public static void stopDesktop(@NonNull TermuxActivity activity, @NonNull Runnable onDone) {
-        TermuxService service = activity.getTermuxService();
+        activity.ensureTermuxServiceBound(
+            () -> stopDesktopWithService(activity.getTermuxService(), onDone),
+            onDone
+        );
+    }
+
+    private static void stopDesktopWithService(TermuxService service, @NonNull Runnable onDone) {
         if (service == null) {
             onDone.run();
             return;

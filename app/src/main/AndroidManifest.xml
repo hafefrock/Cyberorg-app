@@ -277,6 +277,10 @@
             android:exported="false" />
 
         <service
+            android:name=".app.floating.FloatingAiService"
+            android:exported="false" />
+
+        <service
             android:name=".app.widget.TermuxWidgetRemoteViewsService"
             android:exported="false"
             android:permission="android.permission.BIND_REMOTEVIEWS" />
