@@ -242,6 +242,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     public static final int TAB_AI = 4;
 
     private int mCurrentTab = TAB_DASHBOARD;
+    private int mTabBeforeAi = TAB_DASHBOARD;
+    private static final String ARG_TAB_BEFORE_AI = "tab_before_ai";
     private boolean mTabsInitialized = false;
     private boolean mIsSoftKeyboardVisible = false;
     private boolean mIsUpdatingBottomNavSelection = false;
@@ -530,6 +532,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         saveTerminalToolbarTextInput(savedInstanceState);
         savedInstanceState.putBoolean(ARG_ACTIVITY_RECREATED, true);
         savedInstanceState.putInt(ARG_CURRENT_TAB, mCurrentTab);
+        savedInstanceState.putInt(ARG_TAB_BEFORE_AI, mTabBeforeAi);
     }
 
 
@@ -947,6 +950,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         applyUiNavigationPreferences();
         switchTab(initialTab);
+        if (savedInstanceState != null) {
+            mTabBeforeAi = savedInstanceState.getInt(ARG_TAB_BEFORE_AI, TAB_DASHBOARD);
+        }
         mTabsInitialized = true;
         if (mPendingOpenAiSettings) {
             mPendingOpenAiSettings = false;
@@ -1140,7 +1146,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void ensureAiViewMounted() {
         if (mAiViewMounted || mAiContainer == null) return;
         mAiViewMounted = true;
-        View aiComposeView = McpBaseRuntime.createAiTabComposeView(this);
+        View aiComposeView = McpBaseRuntime.createAiTabComposeView(this, () -> switchTab(mTabBeforeAi));
         mAiContainer.addView(aiComposeView, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT
@@ -1164,6 +1170,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void switchTab(int tab, boolean updateBottomNav) {
         int previousTab = mCurrentTab;
         mCurrentTab = tab;
+        if (tab == TAB_AI && previousTab != TAB_AI) {
+            mTabBeforeAi = previousTab;
+        }
 
         if (mTabsInitialized && ((previousTab == TAB_SETTINGS && tab != TAB_SETTINGS)
             || (previousTab != TAB_SETTINGS && tab == TAB_SETTINGS))) {
@@ -1310,7 +1319,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             && mPreferences != null
             && mPreferences.isAutoHideBottomBarEnabled();
 
-        int targetVisibility = hideForKeyboard ? View.GONE : View.VISIBLE;
+        int targetVisibility = (mCurrentTab == TAB_AI || hideForKeyboard) ? View.GONE : View.VISIBLE;
         if (mBottomNavigation.getVisibility() != targetVisibility) {
             mBottomNavigation.setVisibility(targetVisibility);
             mBottomNavigationDivider.setVisibility(targetVisibility);
@@ -1342,6 +1351,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     public void onBackPressed() {
         if (getDrawer().isDrawerOpen(Gravity.LEFT)) {
             getDrawer().closeDrawers();
+        } else if (mCurrentTab == TAB_AI) {
+            switchTab(mTabBeforeAi);
         } else if (mCurrentTab == TAB_SETTINGS && getSupportFragmentManager().getBackStackEntryCount() > 0) {
             getSupportFragmentManager().popBackStack();
         } else if (mCurrentTab != TAB_DASHBOARD && mPreferences != null &&

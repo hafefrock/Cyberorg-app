@@ -278,6 +278,7 @@ object McpBaseRuntime {
   @JvmStatic
   fun createAiTabComposeView(
     context: Context,
+    onBack: Runnable,
   ): View {
     val container = getOrCreateContainer(context)
     return ComposeView(context).apply {
@@ -289,6 +290,7 @@ object McpBaseRuntime {
           )
         McpBaseTheme(appTheme = selectedTheme) {
           AiWorkspaceScreen(
+            onBack = { onBack.run() },
             controller = container.aiAgentController,
             selectedTheme = selectedTheme,
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
