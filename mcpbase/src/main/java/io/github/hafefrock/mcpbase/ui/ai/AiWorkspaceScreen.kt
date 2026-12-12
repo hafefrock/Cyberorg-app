@@ -34,6 +34,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.AddComment
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
@@ -362,7 +363,7 @@ fun AiWorkspaceScreen(
             LazyColumn(
               state = listState,
               contentPadding = PaddingValues(horizontal = 14.dp, vertical = 14.dp),
-              verticalArrangement = Arrangement.spacedBy(12.dp),
+              verticalArrangement = Arrangement.spacedBy(16.dp),
               modifier = Modifier.fillMaxSize(),
             ) {
               items(activeMessages, key = { it.id }) { msg ->
@@ -656,174 +657,263 @@ private fun AiMessageBubble(
 ) {
   val colorScheme = MaterialTheme.colorScheme
   val isUser = message.role == AiMessageRole.USER
-  val alignment = if (isUser) Alignment.CenterEnd else Alignment.CenterStart
 
-  Box(modifier = Modifier.fillMaxWidth(), contentAlignment = alignment) {
-    Card(
-      colors = CardDefaults.cardColors(
-        containerColor = when {
-          message.isError -> colorScheme.errorContainer
-          isUser -> colorScheme.primaryContainer
-          else -> colorScheme.surface.copy(alpha = 0.96f)
-        },
-      ),
-      border = if (isUser) null else BorderStroke(1.dp, colorScheme.outline.copy(alpha = 0.55f)),
-      shape = RoundedCornerShape(18.dp),
-      modifier = Modifier.widthIn(max = 560.dp),
-    ) {
-      Column(
-        modifier = Modifier.padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+  if (isUser) {
+    // Pesan pengguna: gelembung di kanan, tanpa label.
+    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+      Surface(
+        color = colorScheme.primaryContainer,
+        shape = RoundedCornerShape(20.dp),
+        modifier = Modifier.widthIn(max = 480.dp),
       ) {
-        Row(
-          modifier = Modifier.fillMaxWidth(),
-          horizontalArrangement = Arrangement.SpaceBetween,
-          verticalAlignment = Alignment.CenterVertically,
+        Column(
+          modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+          verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-          Text(
-            text = when {
-              isUser -> "Anda"
-              message.engineLabel.isNotBlank() -> message.engineLabel
-              else -> "Cyberorg AI"
-            },
-            style = MaterialTheme.typography.labelSmall,
-            color = when {
-              message.isError -> colorScheme.onErrorContainer
-              isUser -> colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
-              else -> colorScheme.primary
-            },
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
+          AiMessageBlocks(
+            message = message,
+            isUser = true,
+            onCopyText = onCopyText,
+            onRunShellCode = onRunShellCode,
           )
-          IconButton(
-            onClick = { onCopyText(message.text) },
-            modifier = Modifier.size(32.dp),
+        }
+      }
+    }
+  } else {
+    // Jawaban AI: teks polos selebar layar tanpa kartu dan label, seperti aplikasi AI umumnya.
+    Column(
+      modifier = Modifier.fillMaxWidth(),
+      verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+      AiToolTraceSummary(message = message)
+
+      if (message.isError) {
+        Surface(
+          color = colorScheme.errorContainer,
+          shape = RoundedCornerShape(14.dp),
+          modifier = Modifier.fillMaxWidth(),
+        ) {
+          Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
           ) {
-            Icon(
-              imageVector = Icons.Rounded.ContentCopy,
-              contentDescription = "Salin Pesan",
-              modifier = Modifier.size(16.dp),
-              tint = colorScheme.onSurfaceVariant,
+            AiMessageBlocks(
+              message = message,
+              isUser = false,
+              onCopyText = onCopyText,
+              onRunShellCode = onRunShellCode,
             )
           }
         }
+      } else {
+        AiMessageBlocks(
+          message = message,
+          isUser = false,
+          onCopyText = onCopyText,
+          onRunShellCode = onRunShellCode,
+        )
+      }
 
-        if (message.toolTraces.isNotEmpty()) {
-          Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            message.toolTraces.forEach { trace ->
-              Surface(
-                color = colorScheme.surfaceVariant,
-                shape = RoundedCornerShape(10.dp),
-                modifier = Modifier.fillMaxWidth(),
+      Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+      ) {
+        IconButton(
+          onClick = { onCopyText(message.text) },
+          modifier = Modifier.size(32.dp),
+        ) {
+          Icon(
+            imageVector = Icons.Rounded.ContentCopy,
+            contentDescription = "Salin Pesan",
+            modifier = Modifier.size(16.dp),
+            tint = colorScheme.onSurfaceVariant,
+          )
+        }
+        if (message.engineLabel.isNotBlank()) {
+          Text(
+            text = message.engineLabel,
+            style = MaterialTheme.typography.labelSmall,
+            color = colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+          )
+        }
+      }
+    }
+  }
+}
+
+// Hasil tool MCP dilipat jadi satu baris "Memakai N tool"; ketuk untuk melihat rinciannya.
+@Composable
+private fun AiToolTraceSummary(message: AiMessage) {
+  if (message.toolTraces.isNotEmpty()) {
+    val colorScheme = MaterialTheme.colorScheme
+    var expanded by remember(message.id) { mutableStateOf(false) }
+    val hasError = message.toolTraces.any { it.isError }
+
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+      Row(
+        modifier = Modifier
+          .clip(RoundedCornerShape(12.dp))
+          .clickable { expanded = !expanded }
+          .padding(horizontal = 4.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+      ) {
+        Icon(
+          imageVector = Icons.Rounded.Build,
+          contentDescription = null,
+          tint = if (hasError) colorScheme.error else colorScheme.onSurfaceVariant,
+          modifier = Modifier.size(14.dp),
+        )
+        Text(
+          text = if (hasError) {
+            "Memakai ${message.toolTraces.size} tool · ada error"
+          } else {
+            "Memakai ${message.toolTraces.size} tool"
+          },
+          style = MaterialTheme.typography.labelMedium,
+          color = colorScheme.onSurfaceVariant,
+        )
+        Icon(
+          imageVector = if (expanded) {
+            Icons.Rounded.KeyboardArrowDown
+          } else {
+            Icons.AutoMirrored.Rounded.KeyboardArrowRight
+          },
+          contentDescription = null,
+          tint = colorScheme.onSurfaceVariant,
+          modifier = Modifier.size(16.dp),
+        )
+      }
+
+      AnimatedVisibility(visible = expanded) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+          message.toolTraces.forEach { trace ->
+            Surface(
+              color = colorScheme.surfaceVariant,
+              shape = RoundedCornerShape(10.dp),
+              modifier = Modifier.fillMaxWidth(),
+            ) {
+              Row(
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
               ) {
-                Row(
-                  modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                  verticalAlignment = Alignment.CenterVertically,
-                  horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                  Icon(
-                    imageVector = if (trace.isError) Icons.Rounded.ErrorOutline else Icons.Rounded.CheckCircle,
-                    contentDescription = null,
-                    tint = if (trace.isError) colorScheme.error else colorScheme.primary,
-                    modifier = Modifier.size(14.dp),
-                  )
-                  Text(
-                    text = "${trace.toolName}: ${trace.outputSummary}",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontFamily = JetBrainsMonoFontFamily,
-                    color = colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                  )
-                }
+                Icon(
+                  imageVector = if (trace.isError) Icons.Rounded.ErrorOutline else Icons.Rounded.CheckCircle,
+                  contentDescription = null,
+                  tint = if (trace.isError) colorScheme.error else colorScheme.primary,
+                  modifier = Modifier.size(14.dp),
+                )
+                Text(
+                  text = "${trace.toolName}: ${trace.outputSummary}",
+                  style = MaterialTheme.typography.labelSmall,
+                  fontFamily = JetBrainsMonoFontFamily,
+                  color = colorScheme.onSurfaceVariant,
+                  maxLines = 2,
+                  overflow = TextOverflow.Ellipsis,
+                )
               }
             }
           }
         }
+      }
+    }
+  }
+}
 
-        val blocks = remember(message.text) { parseMarkdownCodeBlocks(message.text) }
-        blocks.forEach { block ->
-          when (block) {
-            is ParsedBlock.Text -> {
-              if (block.content.isNotBlank()) {
-                Text(
-                  text = block.content,
-                  style = MaterialTheme.typography.bodyMedium,
-                  color = when {
-                    message.isError -> colorScheme.onErrorContainer
-                    isUser -> colorScheme.onPrimaryContainer
-                    else -> colorScheme.onSurface
-                  },
-                )
-              }
-            }
-            is ParsedBlock.Code -> {
-              Surface(
-                color = colorScheme.background,
-                shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(1.dp, colorScheme.outline),
-                modifier = Modifier.fillMaxWidth(),
+// Isi pesan: teks biasa dan blok kode. Dipakai oleh gelembung pengguna dan jawaban AI.
+@Composable
+private fun AiMessageBlocks(
+  message: AiMessage,
+  isUser: Boolean,
+  onCopyText: (String) -> Unit,
+  onRunShellCode: (String) -> Unit,
+) {
+  val colorScheme = MaterialTheme.colorScheme
+  val blocks = remember(message.text) { parseMarkdownCodeBlocks(message.text) }
+  blocks.forEach { block ->
+    when (block) {
+      is ParsedBlock.Text -> {
+        if (block.content.isNotBlank()) {
+          Text(
+            text = block.content,
+            style = MaterialTheme.typography.bodyMedium,
+            color = when {
+              message.isError -> colorScheme.onErrorContainer
+              isUser -> colorScheme.onPrimaryContainer
+              else -> colorScheme.onSurface
+            },
+          )
+        }
+      }
+      is ParsedBlock.Code -> {
+        Surface(
+          color = colorScheme.background,
+          shape = RoundedCornerShape(12.dp),
+          border = BorderStroke(1.dp, colorScheme.outline.copy(alpha = 0.5f)),
+          modifier = Modifier.fillMaxWidth(),
+        ) {
+          Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+              modifier = Modifier
+                .fillMaxWidth()
+                .background(colorScheme.surfaceVariant.copy(alpha = 0.6f))
+                .padding(horizontal = 10.dp, vertical = 2.dp),
+              horizontalArrangement = Arrangement.SpaceBetween,
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              Text(
+                text = block.language.ifBlank { "code" },
+                style = MaterialTheme.typography.labelSmall,
+                fontFamily = JetBrainsMonoFontFamily,
+                color = colorScheme.primary,
+              )
+              Row(
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
               ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                  Row(
-                    modifier = Modifier
-                      .fillMaxWidth()
-                      .background(colorScheme.surfaceVariant)
-                      .padding(horizontal = 10.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+                IconButton(
+                  onClick = { onCopyText(block.code) },
+                  modifier = Modifier.size(28.dp),
+                ) {
+                  Icon(
+                    imageVector = Icons.Rounded.ContentCopy,
+                    contentDescription = "Salin Kode",
+                    modifier = Modifier.size(14.dp),
+                    tint = colorScheme.onSurface,
+                  )
+                }
+                if (isRunnableShellBlock(block.language, block.code)) {
+                  FilledTonalButton(
+                    onClick = { onRunShellCode(block.code) },
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                    modifier = Modifier.height(26.dp),
                   ) {
-                    Text(
-                      text = block.language.ifBlank { "code" },
-                      style = MaterialTheme.typography.labelSmall,
-                      fontFamily = JetBrainsMonoFontFamily,
-                      color = colorScheme.primary,
+                    Icon(
+                      imageVector = Icons.Rounded.Terminal,
+                      contentDescription = null,
+                      modifier = Modifier.size(14.dp),
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                      IconButton(
-                        onClick = { onCopyText(block.code) },
-                        modifier = Modifier.size(32.dp),
-                      ) {
-                        Icon(
-                          imageVector = Icons.Rounded.ContentCopy,
-                          contentDescription = "Salin Kode",
-                          modifier = Modifier.size(16.dp),
-                          tint = colorScheme.onSurface,
-                        )
-                      }
-                      if (isRunnableShellBlock(block.language, block.code)) {
-                        FilledTonalButton(
-                          onClick = { onRunShellCode(block.code) },
-                          contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
-                          modifier = Modifier.height(30.dp),
-                        ) {
-                          Icon(
-                            imageVector = Icons.Rounded.Terminal,
-                            contentDescription = null,
-                            modifier = Modifier.size(14.dp),
-                          )
-                          Spacer(Modifier.width(4.dp))
-                          Text("Jalankan", style = MaterialTheme.typography.labelSmall)
-                        }
-                      }
-                    }
-                  }
-                  Box(
-                    modifier = Modifier
-                      .fillMaxWidth()
-                      .horizontalScroll(rememberScrollState())
-                      .padding(10.dp),
-                  ) {
-                    Text(
-                      text = block.code,
-                      style = MaterialTheme.typography.bodySmall,
-                      fontFamily = JetBrainsMonoFontFamily,
-                      color = colorScheme.onBackground,
-                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text("Jalankan", style = MaterialTheme.typography.labelSmall)
                   }
                 }
               }
+            }
+            Box(
+              modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(10.dp),
+            ) {
+              Text(
+                text = block.code,
+                style = MaterialTheme.typography.bodySmall,
+                fontFamily = JetBrainsMonoFontFamily,
+                color = colorScheme.onBackground,
+              )
             }
           }
         }
