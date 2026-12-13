@@ -256,7 +256,7 @@ class AiAgentController(
       it.copy(
         localServerStatus = it.localServerStatus.copy(
           isBusy = true,
-          statusMessage = "Memasang llama.cpp di latar belakang. Bisa beberapa menit; aplikasi boleh ditinggal.",
+          statusMessage = "Memasang llama.cpp. Prosesnya tampil di tab Terminal; kalau perlu compile bisa lebih dari satu jam.",
         ),
       )
     }
