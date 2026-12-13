@@ -93,10 +93,11 @@ public final class TermuxAiHostBridge implements AiHostBridge {
     }
 
     /**
-     * Memasang llama.cpp di latar belakang (tanpa membuka terminal), sehingga tidak butuh izin
-     * "Tampil di atas aplikasi lain". Skrip menulis log ke ~/.cyberorg-ai/install-llama.log dan, saat
-     * selesai, menulis kode keluarnya ke ~/.cyberorg-ai/install-llama.done. Callback dipanggil setelah
-     * file itu muncul.
+     * Memasang llama.cpp di sesi terminal yang bisa dilihat prosesnya. Sesi dibuat tanpa membuka
+     * layar terminal dari layanan (aksi DONT_OPEN_ACTIVITY), jadi tidak butuh izin "Tampil di atas
+     * aplikasi lain"; aplikasi sendiri yang pindah ke tab terminal. Skrip menulis log ke
+     * ~/.cyberorg-ai/install-llama.log dan, saat selesai, menulis kode keluarnya ke
+     * ~/.cyberorg-ai/install-llama.done. Callback dipanggil setelah file itu muncul.
      */
     @Override
     public void installLlamaServer(@NonNull AiOperationCallback callback) {
@@ -115,7 +116,7 @@ public final class TermuxAiHostBridge implements AiHostBridge {
                 return;
             }
 
-            String dispatchErr = executeTermuxCommand(buildLlamaInstallScript(), true, "Cyberorg AI Pasang llama.cpp");
+            String dispatchErr = executeTermuxCommand(buildLlamaInstallScript(), false, "Cyberorg AI Pasang llama.cpp");
             if (dispatchErr != null) {
                 postResult(callback, false, "Gagal memulai pemasangan llama.cpp: " + dispatchErr);
                 return;
@@ -145,7 +146,10 @@ public final class TermuxAiHostBridge implements AiHostBridge {
         });
     }
 
-    /** Skrip pemasangan non-interaktif; seluruh keluarannya masuk ke install-llama.log. */
+    /**
+     * Skrip pemasangan non-interaktif. Keluarannya tampil di terminal dan juga disalin ke
+     * install-llama.log lewat tee. Sesi dibiarkan terbuka di akhir supaya hasilnya bisa dibaca.
+     */
     @NonNull
     private static String buildLlamaInstallScript() {
         return
@@ -160,7 +164,7 @@ public final class TermuxAiHostBridge implements AiHostBridge {
                 "    apt-get $APT_OPTS install libandroid-spawn || return 1\n" +
                 "  fi\n" +
                 "  if [ ! -d \"$LLAMA_DIR\" ]; then\n" +
-                "    git clone --depth 1 https://github.com/ggml-org/llama.cpp \"$LLAMA_DIR\" || return 1\n" +
+                "    git clone --depth 1 --progress https://github.com/ggml-org/llama.cpp \"$LLAMA_DIR\" || return 1\n" +
                 "  fi\n" +
                 "  cd \"$LLAMA_DIR\" || return 1\n" +
                 "\n" +
@@ -203,10 +207,17 @@ public final class TermuxAiHostBridge implements AiHostBridge {
                 "      build_from_source\n" +
                 "    fi\n" +
                 "  }\n" +
-                "} > \"$HOME/.cyberorg-ai/install-llama.log\" 2>&1\n" +
-                "rc=$?\n" +
+                "} 2>&1 | tee \"$HOME/.cyberorg-ai/install-llama.log\"\n" +
+                "rc=${PIPESTATUS[0]}\n" +
                 "(command -v termux-wake-unlock >/dev/null 2>&1 && timeout 10 termux-wake-unlock) || true\n" +
-                "echo $rc > \"$HOME/.cyberorg-ai/install-llama.done\"\n";
+                "echo $rc > \"$HOME/.cyberorg-ai/install-llama.done\"\n" +
+                "echo\n" +
+                "if [ \"$rc\" -eq 0 ]; then\n" +
+                "  echo '[Cyberorg AI] Selesai. Kembali ke tab AI lalu ketuk Jalankan Server.'\n" +
+                "else\n" +
+                "  echo \"[Cyberorg AI] Gagal (kode $rc). Log: ~/.cyberorg-ai/install-llama.log\"\n" +
+                "fi\n" +
+                "exec bash\n";
     }
 
     /**
@@ -390,17 +401,35 @@ public final class TermuxAiHostBridge implements AiHostBridge {
         );
         serviceIntent.putExtra(TERMUX_SERVICE.EXTRA_COMMAND_LABEL, label);
         if (!background) {
+            // Jangan minta layanan membuka TermuxActivity: dari latar belakang itu butuh izin "Tampil di
+            // atas aplikasi lain" di Android 10+. Sesi cukup dibuat dan dijadikan sesi aktif; tab
+            // terminal dibuka dari sisi aplikasi (showTerminalTab) saat aplikasi sedang di depan.
             serviceIntent.putExtra(
                 TERMUX_SERVICE.EXTRA_SESSION_ACTION,
-                String.valueOf(TERMUX_SERVICE.VALUE_EXTRA_SESSION_ACTION_SWITCH_TO_NEW_SESSION_AND_OPEN_ACTIVITY)
+                String.valueOf(TERMUX_SERVICE.VALUE_EXTRA_SESSION_ACTION_SWITCH_TO_NEW_SESSION_AND_DONT_OPEN_ACTIVITY)
             );
         }
 
         try {
             ContextCompat.startForegroundService(mContext, serviceIntent);
-            return null;
         } catch (Exception e) {
             return e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
+        }
+        if (!background) {
+            showTerminalTab();
+        }
+        return null;
+    }
+
+    /** Memindahkan layar aplikasi ke tab terminal (TermuxActivity sudah punya penanganannya). */
+    private void showTerminalTab() {
+        Intent intent = new Intent(mContext, TermuxActivity.class);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
+        intent.putExtra(TermuxActivity.EXTRA_OPEN_WORKSPACE_TAB, true);
+        try {
+            mContext.startActivity(intent);
+        } catch (Exception ignored) {
+            // Sesi tetap berjalan; pengguna bisa membuka tab terminal sendiri.
         }
     }
 
