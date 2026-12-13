@@ -3,6 +3,7 @@ package io.github.hafefrock.mcpbase.ui.ai
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,6 +28,8 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -53,6 +56,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -83,6 +87,10 @@ import io.github.hafefrock.mcpbase.ui.theme.themeAtmosphereBackground
 import java.util.Locale
 
 private val CompactButtonPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+
+// Tab daftar model lokal: yang sudah terpasang atau katalog unduhan.
+private const val MODEL_TAB_INSTALLED = 0
+private const val MODEL_TAB_CATALOG = 1
 
 // Tipografi khusus layar pengaturan AI: sedikit lebih kecil agar tombol, chip, dan keterangan
 // tidak saling tumpang tindih. Hanya berlaku di layar ini, bukan di seluruh aplikasi.
@@ -129,6 +137,12 @@ private fun AiSettingsContent(
   var customUrlInput by remember(cfg.customBaseUrl) { mutableStateOf(cfg.customBaseUrl) }
   var apiKeyDraft by remember(preset) { mutableStateOf("") }
   var revealKey by remember { mutableStateOf(false) }
+  // Bagian "Lanjutan" tertutup secara bawaan; untuk penyedia Custom langsung terbuka karena Base URL wajib diisi.
+  var cloudAdvancedOpen by remember(preset) { mutableStateOf(preset == AiProviderPreset.CUSTOM) }
+  var localAdvancedOpen by remember { mutableStateOf(false) }
+  // null = belum memilih tab: otomatis ke "Terpasang" bila sudah ada model, selain itu ke "Katalog".
+  var modelTabChoice by remember { mutableStateOf<Int?>(null) }
+  var showAllCatalog by remember { mutableStateOf(false) }
 
   val ggufPickerLauncher = rememberLauncherForActivityResult(
     contract = ActivityResultContracts.OpenDocument(),
@@ -154,6 +168,13 @@ private fun AiSettingsContent(
     if (uiState.deviceRamMb > 0) String.format(Locale.US, "%.1f GB", uiState.deviceRamMb / 1024.0) else "—"
   val freeGb =
     if (uiState.availableStorageMb > 0) String.format(Locale.US, "%.1f GB", uiState.availableStorageMb / 1024.0) else "—"
+
+  val installedCount = uiState.installedModels.size
+  val modelTab = modelTabChoice ?: if (installedCount > 0) MODEL_TAB_INSTALLED else MODEL_TAB_CATALOG
+  // Katalog hanya menampilkan model yang cukup untuk RAM perangkat, kecuali pengguna minta semuanya.
+  val fittingCatalog = uiState.catalogModels.filter { it.evaluateRamFit(uiState.deviceRamMb) != AiRamFit.HEAVY }
+  val visibleCatalog = if (showAllCatalog || fittingCatalog.isEmpty()) uiState.catalogModels else fittingCatalog
+  val hiddenCatalogCount = uiState.catalogModels.size - visibleCatalog.size
 
   Scaffold(
     containerColor = colorScheme.background,
@@ -270,56 +291,6 @@ private fun AiSettingsContent(
                   )
                 }
 
-                if (preset == AiProviderPreset.CUSTOM) {
-                  OutlinedTextField(
-                    value = customUrlInput,
-                    onValueChange = {
-                      customUrlInput = it
-                      controller.setCustomBaseUrl(it)
-                    },
-                    label = { Text("Base URL OpenAI-Compatible") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                  )
-                }
-
-                OutlinedTextField(
-                  value = modelInput,
-                  onValueChange = {
-                    modelInput = it
-                    controller.setCloudModel(preset, it)
-                  },
-                  label = {
-                    Text(if (preset == AiProviderPreset.ANTIGRAVITY) "ID Agent Antigravity" else "ID Model")
-                  },
-                  singleLine = true,
-                  modifier = Modifier.fillMaxWidth(),
-                )
-
-                FlowRow(
-                  horizontalArrangement = Arrangement.spacedBy(6.dp),
-                  verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                  preset.suggestedModels.forEach { suggested ->
-                    AssistChip(
-                      onClick = {
-                        modelInput = suggested
-                        controller.setCloudModel(preset, suggested)
-                      },
-                      label = {
-                        Text(
-                          suggested,
-                          style = MaterialTheme.typography.labelSmall,
-                          maxLines = 1,
-                          overflow = TextOverflow.Ellipsis,
-                        )
-                      },
-                    )
-                  }
-                }
-
-                HorizontalDivider(color = colorScheme.outline.copy(alpha = 0.35f))
-
                 val masked = uiState.apiKeyMaskedByProvider[preset.id].orEmpty()
                 val sharedGeminiMasked =
                   if (preset == AiProviderPreset.ANTIGRAVITY && masked.isBlank()) {
@@ -328,24 +299,35 @@ private fun AiSettingsContent(
                     ""
                   }
 
-                Text(
-                  text = when {
-                    masked.isNotBlank() -> "API Key Terenkripsi (AES-256): $masked"
-                    sharedGeminiMasked.isNotBlank() -> "Memakai API Key Google AI Studio tersimpan: $sharedGeminiMasked"
-                    else -> "API Key belum disimpan untuk ${preset.displayName}"
-                  },
-                  style = MaterialTheme.typography.labelMedium,
-                  color = if (masked.isNotBlank() || sharedGeminiMasked.isNotBlank()) {
-                    colorScheme.primary
-                  } else {
-                    colorScheme.onSurfaceVariant
-                  },
-                )
+                val hasKey = masked.isNotBlank() || sharedGeminiMasked.isNotBlank()
+
+                Row(
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                  if (hasKey) {
+                    Icon(
+                      imageVector = Icons.Rounded.CheckCircle,
+                      contentDescription = null,
+                      tint = colorScheme.primary,
+                      modifier = Modifier.size(16.dp),
+                    )
+                  }
+                  Text(
+                    text = when {
+                      masked.isNotBlank() -> "API Key tersimpan (terenkripsi) · $masked"
+                      sharedGeminiMasked.isNotBlank() -> "Memakai API Key Google AI Studio · $sharedGeminiMasked"
+                      else -> "API Key belum disimpan untuk ${preset.displayName}"
+                    },
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (hasKey) colorScheme.primary else colorScheme.onSurfaceVariant,
+                  )
+                }
 
                 OutlinedTextField(
                   value = apiKeyDraft,
                   onValueChange = { apiKeyDraft = it },
-                  label = { Text("API Key", maxLines = 1) },
+                  label = { Text(if (masked.isNotBlank()) "Ganti API Key" else "API Key", maxLines = 1) },
                   supportingText = { Text("Format: ${preset.keyHint}") },
                   singleLine = true,
                   visualTransformation = if (revealKey) VisualTransformation.None else PasswordVisualTransformation(),
@@ -411,6 +393,62 @@ private fun AiSettingsContent(
                     )
                   }
                 }
+
+                HorizontalDivider(color = colorScheme.outline.copy(alpha = 0.35f))
+                AdvancedToggleRow(
+                  expanded = cloudAdvancedOpen,
+                  onToggle = { cloudAdvancedOpen = !cloudAdvancedOpen },
+                  summary = if (modelInput.isNotBlank()) "Model: $modelInput" else null,
+                )
+                if (cloudAdvancedOpen) {
+                  if (preset == AiProviderPreset.CUSTOM) {
+                    OutlinedTextField(
+                      value = customUrlInput,
+                      onValueChange = {
+                        customUrlInput = it
+                        controller.setCustomBaseUrl(it)
+                      },
+                      label = { Text("Base URL OpenAI-Compatible") },
+                      singleLine = true,
+                      modifier = Modifier.fillMaxWidth(),
+                    )
+                  }
+
+                  OutlinedTextField(
+                    value = modelInput,
+                    onValueChange = {
+                      modelInput = it
+                      controller.setCloudModel(preset, it)
+                    },
+                    label = {
+                      Text(if (preset == AiProviderPreset.ANTIGRAVITY) "ID Agent Antigravity" else "ID Model")
+                    },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                  )
+
+                  FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                  ) {
+                    preset.suggestedModels.forEach { suggested ->
+                      AssistChip(
+                        onClick = {
+                          modelInput = suggested
+                          controller.setCloudModel(preset, suggested)
+                        },
+                        label = {
+                          Text(
+                            suggested,
+                            style = MaterialTheme.typography.labelSmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                          )
+                        },
+                      )
+                    }
+                  }
+                }
               }
             }
           }
@@ -432,15 +470,15 @@ private fun AiSettingsContent(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
               ) {
                 Text(
-                  text = "Sisa ruang penyimpanan: $freeGb",
+                  text = "RAM $ramGb · Sisa penyimpanan $freeGb",
                   style = MaterialTheme.typography.labelMedium,
                   color = colorScheme.onSurfaceVariant,
                 )
                 Text(
                   text = when {
-                    uiState.deviceRamMb in 1..3400 -> "Saran untuk RAM $ramGb: model 0.6B–1B (Qwen3 0.6B / Llama 3.2 1B)"
-                    uiState.deviceRamMb in 3401..6400 -> "Saran untuk RAM $ramGb: model 1.5B–3B (Qwen2.5-Coder 1.5B)"
-                    else -> "RAM $ramGb mendukung model 3B & Gemma 4 E2B lokal"
+                    uiState.deviceRamMb in 1..3400 -> "Saran: model 0.6B–1B (Qwen3 0.6B / Llama 3.2 1B)"
+                    uiState.deviceRamMb in 3401..6400 -> "Saran: model 1.5B–3B (Qwen2.5-Coder 1.5B)"
+                    else -> "RAM cukup untuk model 3B & Gemma 4 E2B lokal"
                   },
                   style = MaterialTheme.typography.bodySmall,
                   color = colorScheme.primary,
@@ -503,21 +541,29 @@ private fun AiSettingsContent(
                   }
                 }
 
-                Text(
-                  text = "Ukuran konteks (token)",
-                  style = MaterialTheme.typography.labelMedium,
-                  color = colorScheme.onSurfaceVariant,
+                HorizontalDivider(color = colorScheme.outline.copy(alpha = 0.35f))
+                AdvancedToggleRow(
+                  expanded = localAdvancedOpen,
+                  onToggle = { localAdvancedOpen = !localAdvancedOpen },
+                  summary = "Konteks ${cfg.localContextSize} token",
                 )
-                FlowRow(
-                  horizontalArrangement = Arrangement.spacedBy(8.dp),
-                  verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                  listOf(2048, 4096, 8192).forEach { ctx ->
-                    FilterChip(
-                      selected = cfg.localContextSize == ctx,
-                      onClick = { controller.setLocalContextSize(ctx) },
-                      label = { Text("$ctx") },
-                    )
+                if (localAdvancedOpen) {
+                  Text(
+                    text = "Ukuran konteks (token)",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = colorScheme.onSurfaceVariant,
+                  )
+                  FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                  ) {
+                    listOf(2048, 4096, 8192).forEach { ctx ->
+                      FilterChip(
+                        selected = cfg.localContextSize == ctx,
+                        onClick = { controller.setLocalContextSize(ctx) },
+                        label = { Text("$ctx") },
+                      )
+                    }
                   }
                 }
               }
@@ -618,45 +664,83 @@ private fun AiSettingsContent(
             }
           }
 
-          // Installed Models
-          if (uiState.installedModels.isNotEmpty()) {
-            item {
-              SettingsSectionLabel("Model terpasang")
-            }
-            items(uiState.installedModels, key = { it.filePath }) { installed ->
-              InstalledModelRowCard(
-                model = installed,
-                isSelected = installed.filePath == cfg.localSelectedModelPath,
-                onSelect = { controller.setLocalModelPath(installed.filePath) },
-                onDelete = { controller.deleteInstalledModel(installed) },
+          // Model lokal: dua tab, "Terpasang" dan "Katalog".
+          item {
+            Row(
+              modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp),
+              horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+              FilterChip(
+                selected = modelTab == MODEL_TAB_INSTALLED,
+                onClick = { modelTabChoice = MODEL_TAB_INSTALLED },
+                label = { Text("Terpasang ($installedCount)", maxLines = 1) },
+                modifier = Modifier.testTag("ai_settings_models_installed"),
+              )
+              FilterChip(
+                selected = modelTab == MODEL_TAB_CATALOG,
+                onClick = { modelTabChoice = MODEL_TAB_CATALOG },
+                label = { Text("Katalog", maxLines = 1) },
+                modifier = Modifier.testTag("ai_settings_models_catalog"),
               )
             }
           }
 
-          // Curated Catalog
-          item {
-            SettingsSectionLabel("Katalog model (.gguf)")
-          }
-
-          items(uiState.catalogModels, key = { it.id }) { spec ->
-            val installedMatch = uiState.installedModels.firstOrNull {
-              it.fileName.equals(spec.fileName, ignoreCase = true)
+          if (modelTab == MODEL_TAB_INSTALLED) {
+            if (uiState.installedModels.isEmpty()) {
+              item {
+                Text(
+                  text = "Belum ada model terpasang. Unduh dari tab Katalog atau impor file .gguf.",
+                  style = MaterialTheme.typography.bodySmall,
+                  color = colorScheme.onSurfaceVariant,
+                  modifier = Modifier.padding(horizontal = 4.dp),
+                )
+              }
+            } else {
+              items(uiState.installedModels, key = { it.filePath }) { installed ->
+                InstalledModelRowCard(
+                  model = installed,
+                  isSelected = installed.filePath == cfg.localSelectedModelPath,
+                  onSelect = { controller.setLocalModelPath(installed.filePath) },
+                  onDelete = { controller.deleteInstalledModel(installed) },
+                )
+              }
             }
-            CatalogModelRowCard(
-              spec = spec,
-              deviceRamMb = uiState.deviceRamMb,
-              isInstalled = installedMatch != null,
-              isSelected = installedMatch != null && installedMatch.filePath == cfg.localSelectedModelPath,
-              isDownloadingThis = uiState.downloadProgress?.catalogId == spec.id,
-              isAnyDownloadActive = uiState.downloadProgress != null,
-              onDownload = { controller.downloadModel(spec) },
-              onUseInstalled = {
-                if (installedMatch != null) {
-                  controller.setLocalModelPath(installedMatch.filePath)
-                  controller.setEngineMode(AiEngineMode.LOCAL)
+          } else {
+            items(visibleCatalog, key = { it.id }) { spec ->
+              val installedMatch = uiState.installedModels.firstOrNull {
+                it.fileName.equals(spec.fileName, ignoreCase = true)
+              }
+              CatalogModelRowCard(
+                spec = spec,
+                deviceRamMb = uiState.deviceRamMb,
+                isInstalled = installedMatch != null,
+                isSelected = installedMatch != null && installedMatch.filePath == cfg.localSelectedModelPath,
+                isDownloadingThis = uiState.downloadProgress?.catalogId == spec.id,
+                isAnyDownloadActive = uiState.downloadProgress != null,
+                onDownload = { controller.downloadModel(spec) },
+                onUseInstalled = {
+                  if (installedMatch != null) {
+                    controller.setLocalModelPath(installedMatch.filePath)
+                    controller.setEngineMode(AiEngineMode.LOCAL)
+                  }
+                },
+              )
+            }
+            if (hiddenCatalogCount > 0) {
+              item {
+                TextButton(onClick = { showAllCatalog = true }) {
+                  Text("Tampilkan semua ($hiddenCatalogCount model lagi, butuh RAM lebih besar)")
                 }
-              },
-            )
+              }
+            } else if (showAllCatalog && fittingCatalog.isNotEmpty() && fittingCatalog.size < uiState.catalogModels.size) {
+              item {
+                TextButton(onClick = { showAllCatalog = false }) {
+                  Text("Hanya tampilkan yang cocok untuk RAM $ramGb")
+                }
+              }
+            }
           }
         }
       }
@@ -673,6 +757,48 @@ private fun SettingsSectionLabel(text: String) {
     color = MaterialTheme.colorScheme.onSurface,
     modifier = Modifier.padding(horizontal = 4.dp),
   )
+}
+
+/** Baris pembuka/penutup bagian "Lanjutan"; [summary] menampilkan nilai saat ini ketika bagian tertutup. */
+@Composable
+private fun AdvancedToggleRow(
+  expanded: Boolean,
+  onToggle: () -> Unit,
+  summary: String? = null,
+) {
+  val colorScheme = MaterialTheme.colorScheme
+  Row(
+    modifier = Modifier
+      .fillMaxWidth()
+      .clickable(onClick = onToggle)
+      .padding(vertical = 4.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(8.dp),
+  ) {
+    Column(modifier = Modifier.weight(1f)) {
+      Text(
+        text = "Lanjutan",
+        style = MaterialTheme.typography.labelLarge,
+        fontWeight = FontWeight.SemiBold,
+        color = colorScheme.onSurface,
+      )
+      if (!expanded && !summary.isNullOrBlank()) {
+        Text(
+          text = summary,
+          style = MaterialTheme.typography.bodySmall,
+          color = colorScheme.onSurfaceVariant,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+        )
+      }
+    }
+    Icon(
+      imageVector = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+      contentDescription = if (expanded) "Tutup Lanjutan" else "Buka Lanjutan",
+      tint = colorScheme.onSurfaceVariant,
+      modifier = Modifier.size(22.dp),
+    )
+  }
 }
 
 @Composable
