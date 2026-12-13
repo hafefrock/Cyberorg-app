@@ -24,6 +24,7 @@ import java.io.RandomAccessFile;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -33,7 +34,7 @@ import io.github.hafefrock.mcpbase.ai.AiOperationCallback;
 public final class TermuxAiHostBridge implements AiHostBridge {
 
     /** Batas tunggu pemasangan llama.cpp; compile dari sumber di HP bisa lama. */
-    private static final long LLAMA_INSTALL_TIMEOUT_MS = 90L * 60L * 1000L;
+    private static final long LLAMA_INSTALL_TIMEOUT_MS = 180L * 60L * 1000L;
 
     private final Context mContext;
     private final Handler mMainHandler = new Handler(Looper.getMainLooper());
@@ -140,52 +141,101 @@ public final class TermuxAiHostBridge implements AiHostBridge {
                     break;
                 }
             }
-            postResult(callback, false, "Pemasangan llama.cpp belum selesai setelah 90 menit. Periksa ~/.cyberorg-ai/install-llama.log");
+            postResult(callback, false, "Pemasangan llama.cpp belum selesai setelah 3 jam. Periksa ~/.cyberorg-ai/install-llama.log");
         });
     }
 
     /** Skrip pemasangan non-interaktif; seluruh keluarannya masuk ke install-llama.log. */
     @NonNull
     private static String buildLlamaInstallScript() {
-        String aptOpts = "-y -o Dpkg::Options::=--force-confold -o Dpkg::Options::=--force-confdef";
         return
-            "export DEBIAN_FRONTEND=noninteractive; " +
-                "mkdir -p \"$HOME/.cyberorg-ai\"; " +
-                "{ " +
-                "(command -v termux-wake-lock >/dev/null 2>&1 && timeout 10 termux-wake-lock) || true; " +
-                "echo '[Cyberorg AI] Memperbarui daftar paket...'; " +
-                "apt-get update && " +
-                "apt-get " + aptOpts + " full-upgrade && " +
-                "if apt-cache show llama-cpp >/dev/null 2>&1; then " +
-                "echo '[Cyberorg AI] Memasang paket llama-cpp...'; " +
-                "apt-get " + aptOpts + " install llama-cpp; " +
-                "else " +
-                "echo '[Cyberorg AI] Paket llama-cpp tidak ada, compile dari sumber...'; " +
-                "apt-get " + aptOpts + " install git cmake clang ninja && " +
-                "{ [ -d \"$HOME/.cyberorg-ai/llama.cpp\" ] || " +
-                "git clone --depth 1 https://github.com/ggml-org/llama.cpp \"$HOME/.cyberorg-ai/llama.cpp\"; } && " +
-                "cd \"$HOME/.cyberorg-ai/llama.cpp\" && " +
-                "cmake -B build -G Ninja -DLLAMA_CURL=OFF && " +
-                "cmake --build build --target llama-server -j\"$(nproc)\"; " +
-                "fi; " +
-                "} > \"$HOME/.cyberorg-ai/install-llama.log\" 2>&1; " +
-                "rc=$?; " +
-                "(command -v termux-wake-unlock >/dev/null 2>&1 && timeout 10 termux-wake-unlock) || true; " +
-                "echo $rc > \"$HOME/.cyberorg-ai/install-llama.done\"";
+                "export DEBIAN_FRONTEND=noninteractive\n" +
+                "mkdir -p \"$HOME/.cyberorg-ai\"\n" +
+                "APT_OPTS=\"-y -o Dpkg::Options::=--force-confold -o Dpkg::Options::=--force-confdef\"\n" +
+                "LLAMA_DIR=\"$HOME/.cyberorg-ai/llama.cpp\"\n" +
+                "\n" +
+                "build_from_source() {\n" +
+                "  apt-get $APT_OPTS install git cmake clang ninja || return 1\n" +
+                "  if apt-cache show libandroid-spawn >/dev/null 2>&1; then\n" +
+                "    apt-get $APT_OPTS install libandroid-spawn || return 1\n" +
+                "  fi\n" +
+                "  if [ ! -d \"$LLAMA_DIR\" ]; then\n" +
+                "    git clone --depth 1 https://github.com/ggml-org/llama.cpp \"$LLAMA_DIR\" || return 1\n" +
+                "  fi\n" +
+                "  cd \"$LLAMA_DIR\" || return 1\n" +
+                "\n" +
+                "  # HP ARM 32-bit (armv7l/armv8l): clang baru sudah punya vcvtnq_s32_f32, sedangkan ggml mendefinisikannya\n" +
+                "  # lagi sehingga muncul \"redefinition of vcvtnq_s32_f32\". Definisi milik ggml diberi nama lain.\n" +
+                "  case \"$(uname -m)\" in\n" +
+                "    armv7*|armv8l|arm)\n" +
+                "      hdr=\"ggml/src/ggml-cpu/ggml-cpu-impl.h\"\n" +
+                "      if [ -f \"$hdr\" ] && ! grep -q 'ggml_vcvtnq_s32_f32' \"$hdr\"; then\n" +
+                "        sed -i 's|inline static int32x4_t vcvtnq_s32_f32(float32x4_t v) {|#define vcvtnq_s32_f32 ggml_vcvtnq_s32_f32\\n&|' \"$hdr\"\n" +
+                "      fi\n" +
+                "      ;;\n" +
+                "  esac\n" +
+                "\n" +
+                "  # Jumlah proses paralel mengikuti RAM (kira-kira 1,5 GB per proses) supaya tidak dimatikan sistem.\n" +
+                "  mem_kb=$(awk '/MemTotal/ {print $2}' /proc/meminfo 2>/dev/null)\n" +
+                "  jobs=$(( ${mem_kb:-4000000} / 1500000 ))\n" +
+                "  cores=$(nproc 2>/dev/null || echo 2)\n" +
+                "  [ \"$jobs\" -gt \"$cores\" ] && jobs=$cores\n" +
+                "  [ \"$jobs\" -lt 1 ] && jobs=1\n" +
+                "  echo \"[Cyberorg AI] Compile dengan $jobs proses paralel...\"\n" +
+                "\n" +
+                "  cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DLLAMA_CURL=OFF || return 1\n" +
+                "  if ! cmake --build build --target llama-server -j\"$jobs\"; then\n" +
+                "    echo \"[Cyberorg AI] Compile gagal, mencoba ulang tanpa optimasi khusus CPU (GGML_NATIVE=OFF)...\"\n" +
+                "    cmake -B build -DGGML_NATIVE=OFF || return 1\n" +
+                "    cmake --build build --target llama-server -j\"$jobs\" || return 1\n" +
+                "  fi\n" +
+                "}\n" +
+                "\n" +
+                "{\n" +
+                "  (command -v termux-wake-lock >/dev/null 2>&1 && timeout 10 termux-wake-lock) || true\n" +
+                "  echo '[Cyberorg AI] Memperbarui daftar paket...'\n" +
+                "  apt-get update && apt-get $APT_OPTS full-upgrade && {\n" +
+                "    if apt-cache show llama-cpp >/dev/null 2>&1; then\n" +
+                "      echo '[Cyberorg AI] Memasang paket llama-cpp...'\n" +
+                "      apt-get $APT_OPTS install llama-cpp\n" +
+                "    else\n" +
+                "      echo '[Cyberorg AI] Paket llama-cpp tidak ada di repo ini, compile dari sumber (bisa lebih dari satu jam)...'\n" +
+                "      build_from_source\n" +
+                "    fi\n" +
+                "  }\n" +
+                "} > \"$HOME/.cyberorg-ai/install-llama.log\" 2>&1\n" +
+                "rc=$?\n" +
+                "(command -v termux-wake-unlock >/dev/null 2>&1 && timeout 10 termux-wake-unlock) || true\n" +
+                "echo $rc > \"$HOME/.cyberorg-ai/install-llama.done\"\n";
     }
 
-    /** Baris terakhir yang tidak kosong dari log (dipangkas), untuk pesan gagal. */
+    /**
+     * Baris log yang paling berguna untuk pesan gagal: baris "error" terakhir (dimulai dari kata
+     * "error", tanpa path panjang di depannya), kalau tidak ada maka baris terakhir yang tidak kosong.
+     */
     @NonNull
     private static String lastLogLine(@NonNull File logFile) {
-        String tail = readTail(logFile, 1200);
+        String tail = readTail(logFile, 6000);
         String[] lines = tail.split("\n");
         for (int i = lines.length - 1; i >= 0; i--) {
             String line = lines[i].trim();
+            int idx = line.toLowerCase(Locale.ROOT).indexOf("error");
+            if (idx >= 0) {
+                return shorten(line.substring(idx));
+            }
+        }
+        for (int i = lines.length - 1; i >= 0; i--) {
+            String line = lines[i].trim();
             if (!line.isEmpty()) {
-                return line.length() > 120 ? line.substring(0, 120) + "…" : line;
+                return shorten(line);
             }
         }
         return "";
+    }
+
+    @NonNull
+    private static String shorten(@NonNull String line) {
+        return line.length() > 120 ? line.substring(0, 120) + "…" : line;
     }
 
     @NonNull
