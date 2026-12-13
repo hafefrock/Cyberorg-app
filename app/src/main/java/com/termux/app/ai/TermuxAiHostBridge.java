@@ -20,8 +20,10 @@ import com.termux.shared.termux.TermuxConstants;
 import com.termux.shared.termux.TermuxConstants.TERMUX_APP.TERMUX_SERVICE;
 
 import java.io.File;
+import java.io.RandomAccessFile;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -29,6 +31,9 @@ import io.github.hafefrock.mcpbase.ai.AiHostBridge;
 import io.github.hafefrock.mcpbase.ai.AiOperationCallback;
 
 public final class TermuxAiHostBridge implements AiHostBridge {
+
+    /** Batas tunggu pemasangan llama.cpp; compile dari sumber di HP bisa lama. */
+    private static final long LLAMA_INSTALL_TIMEOUT_MS = 90L * 60L * 1000L;
 
     private final Context mContext;
     private final Handler mMainHandler = new Handler(Looper.getMainLooper());
@@ -86,24 +91,115 @@ public final class TermuxAiHostBridge implements AiHostBridge {
         }
     }
 
+    /**
+     * Memasang llama.cpp di latar belakang (tanpa membuka terminal), sehingga tidak butuh izin
+     * "Tampil di atas aplikasi lain". Skrip menulis log ke ~/.cyberorg-ai/install-llama.log dan, saat
+     * selesai, menulis kode keluarnya ke ~/.cyberorg-ai/install-llama.done. Callback dipanggil setelah
+     * file itu muncul.
+     */
     @Override
     public void installLlamaServer(@NonNull AiOperationCallback callback) {
-        String installScript =
-            "mkdir -p \"$HOME/.cyberorg-ai\" && " +
-                "pkg update -y && " +
+        mExecutor.execute(() -> {
+            if (findLlamaServerBinary() != null) {
+                postResult(callback, true, "llama-server sudah terpasang.");
+                return;
+            }
+
+            File aiDir = new File(TermuxConstants.TERMUX_HOME_DIR_PATH, ".cyberorg-ai");
+            File doneFile = new File(aiDir, "install-llama.done");
+            File logFile = new File(aiDir, "install-llama.log");
+            // Hapus penanda lama supaya hasil pemasangan sebelumnya tidak terbaca sebagai hasil yang ini.
+            if (doneFile.exists() && !doneFile.delete()) {
+                postResult(callback, false, "Tidak bisa menghapus penanda pemasangan lama: " + doneFile.getAbsolutePath());
+                return;
+            }
+
+            String dispatchErr = executeTermuxCommand(buildLlamaInstallScript(), true, "Cyberorg AI Pasang llama.cpp");
+            if (dispatchErr != null) {
+                postResult(callback, false, "Gagal memulai pemasangan llama.cpp: " + dispatchErr);
+                return;
+            }
+
+            long deadline = System.currentTimeMillis() + LLAMA_INSTALL_TIMEOUT_MS;
+            while (System.currentTimeMillis() < deadline) {
+                if (doneFile.exists()) {
+                    String code = readTail(doneFile, 32).trim();
+                    if ("0".equals(code) && findLlamaServerBinary() != null) {
+                        postResult(callback, true, "llama.cpp berhasil dipasang. Ketuk Jalankan Server.");
+                    } else {
+                        postResult(callback, false, "Pemasangan llama.cpp gagal"
+                            + (code.isEmpty() ? "" : " (kode " + code + ")")
+                            + ". " + lastLogLine(logFile) + " Log: ~/.cyberorg-ai/install-llama.log");
+                    }
+                    return;
+                }
+                try {
+                    Thread.sleep(2000L);
+                } catch (InterruptedException ie) {
+                    Thread.currentThread().interrupt();
+                    break;
+                }
+            }
+            postResult(callback, false, "Pemasangan llama.cpp belum selesai setelah 90 menit. Periksa ~/.cyberorg-ai/install-llama.log");
+        });
+    }
+
+    /** Skrip pemasangan non-interaktif; seluruh keluarannya masuk ke install-llama.log. */
+    @NonNull
+    private static String buildLlamaInstallScript() {
+        String aptOpts = "-y -o Dpkg::Options::=--force-confold -o Dpkg::Options::=--force-confdef";
+        return
+            "export DEBIAN_FRONTEND=noninteractive; " +
+                "mkdir -p \"$HOME/.cyberorg-ai\"; " +
+                "{ " +
+                "(command -v termux-wake-lock >/dev/null 2>&1 && timeout 10 termux-wake-lock) || true; " +
+                "echo '[Cyberorg AI] Memperbarui daftar paket...'; " +
+                "apt-get update && " +
+                "apt-get " + aptOpts + " full-upgrade && " +
                 "if apt-cache show llama-cpp >/dev/null 2>&1; then " +
-                "pkg install -y llama-cpp; " +
+                "echo '[Cyberorg AI] Memasang paket llama-cpp...'; " +
+                "apt-get " + aptOpts + " install llama-cpp; " +
                 "else " +
-                "pkg install -y git cmake clang ninja && " +
-                "if [ ! -d \"$HOME/.cyberorg-ai/llama.cpp\" ]; then " +
-                "git clone --depth 1 https://github.com/ggml-org/llama.cpp \"$HOME/.cyberorg-ai/llama.cpp\"; " +
-                "fi && " +
+                "echo '[Cyberorg AI] Paket llama-cpp tidak ada, compile dari sumber...'; " +
+                "apt-get " + aptOpts + " install git cmake clang ninja && " +
+                "{ [ -d \"$HOME/.cyberorg-ai/llama.cpp\" ] || " +
+                "git clone --depth 1 https://github.com/ggml-org/llama.cpp \"$HOME/.cyberorg-ai/llama.cpp\"; } && " +
                 "cd \"$HOME/.cyberorg-ai/llama.cpp\" && " +
                 "cmake -B build -G Ninja -DLLAMA_CURL=OFF && " +
                 "cmake --build build --target llama-server -j\"$(nproc)\"; " +
-                "fi && echo '[Cyberorg AI] llama-server siap!'";
-        runCommandInTerminal(installScript);
-        postResult(callback, true, "Proses pemasangan llama.cpp dijalankan di Terminal. Setelah selesai, ketuk Jalankan Server.");
+                "fi; " +
+                "} > \"$HOME/.cyberorg-ai/install-llama.log\" 2>&1; " +
+                "rc=$?; " +
+                "(command -v termux-wake-unlock >/dev/null 2>&1 && timeout 10 termux-wake-unlock) || true; " +
+                "echo $rc > \"$HOME/.cyberorg-ai/install-llama.done\"";
+    }
+
+    /** Baris terakhir yang tidak kosong dari log (dipangkas), untuk pesan gagal. */
+    @NonNull
+    private static String lastLogLine(@NonNull File logFile) {
+        String tail = readTail(logFile, 1200);
+        String[] lines = tail.split("\n");
+        for (int i = lines.length - 1; i >= 0; i--) {
+            String line = lines[i].trim();
+            if (!line.isEmpty()) {
+                return line.length() > 120 ? line.substring(0, 120) + "…" : line;
+            }
+        }
+        return "";
+    }
+
+    @NonNull
+    private static String readTail(@NonNull File file, int maxBytes) {
+        try (RandomAccessFile raf = new RandomAccessFile(file, "r")) {
+            long length = raf.length();
+            int toRead = (int) Math.min(length, (long) maxBytes);
+            raf.seek(length - toRead);
+            byte[] buffer = new byte[toRead];
+            raf.readFully(buffer);
+            return new String(buffer, StandardCharsets.UTF_8);
+        } catch (Exception e) {
+            return "";
+        }
     }
 
     @Override
