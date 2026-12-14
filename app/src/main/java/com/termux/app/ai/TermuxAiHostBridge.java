@@ -20,8 +20,11 @@ import com.termux.shared.termux.TermuxConstants;
 import com.termux.shared.termux.TermuxConstants.TERMUX_APP.TERMUX_SERVICE;
 
 import java.io.File;
+import java.io.RandomAccessFile;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -29,6 +32,9 @@ import io.github.hafefrock.mcpbase.ai.AiHostBridge;
 import io.github.hafefrock.mcpbase.ai.AiOperationCallback;
 
 public final class TermuxAiHostBridge implements AiHostBridge {
+
+    /** Batas tunggu pemasangan llama.cpp; compile dari sumber di HP bisa lama. */
+    private static final long LLAMA_INSTALL_TIMEOUT_MS = 180L * 60L * 1000L;
 
     private final Context mContext;
     private final Handler mMainHandler = new Handler(Looper.getMainLooper());
@@ -86,24 +92,175 @@ public final class TermuxAiHostBridge implements AiHostBridge {
         }
     }
 
+    /**
+     * Memasang llama.cpp di sesi terminal yang bisa dilihat prosesnya. Sesi dibuat tanpa membuka
+     * layar terminal dari layanan (aksi DONT_OPEN_ACTIVITY), jadi tidak butuh izin "Tampil di atas
+     * aplikasi lain"; aplikasi sendiri yang pindah ke tab terminal. Skrip menulis log ke
+     * ~/.cyberorg-ai/install-llama.log dan, saat selesai, menulis kode keluarnya ke
+     * ~/.cyberorg-ai/install-llama.done. Callback dipanggil setelah file itu muncul.
+     */
     @Override
     public void installLlamaServer(@NonNull AiOperationCallback callback) {
-        String installScript =
-            "mkdir -p \"$HOME/.cyberorg-ai\" && " +
-                "pkg update -y && " +
-                "if apt-cache show llama-cpp >/dev/null 2>&1; then " +
-                "pkg install -y llama-cpp; " +
-                "else " +
-                "pkg install -y git cmake clang ninja && " +
-                "if [ ! -d \"$HOME/.cyberorg-ai/llama.cpp\" ]; then " +
-                "git clone --depth 1 https://github.com/ggml-org/llama.cpp \"$HOME/.cyberorg-ai/llama.cpp\"; " +
-                "fi && " +
-                "cd \"$HOME/.cyberorg-ai/llama.cpp\" && " +
-                "cmake -B build -G Ninja -DLLAMA_CURL=OFF && " +
-                "cmake --build build --target llama-server -j\"$(nproc)\"; " +
-                "fi && echo '[Cyberorg AI] llama-server siap!'";
-        runCommandInTerminal(installScript);
-        postResult(callback, true, "Proses pemasangan llama.cpp dijalankan di Terminal. Setelah selesai, ketuk Jalankan Server.");
+        mExecutor.execute(() -> {
+            if (findLlamaServerBinary() != null) {
+                postResult(callback, true, "llama-server sudah terpasang.");
+                return;
+            }
+
+            File aiDir = new File(TermuxConstants.TERMUX_HOME_DIR_PATH, ".cyberorg-ai");
+            File doneFile = new File(aiDir, "install-llama.done");
+            File logFile = new File(aiDir, "install-llama.log");
+            // Hapus penanda lama supaya hasil pemasangan sebelumnya tidak terbaca sebagai hasil yang ini.
+            if (doneFile.exists() && !doneFile.delete()) {
+                postResult(callback, false, "Tidak bisa menghapus penanda pemasangan lama: " + doneFile.getAbsolutePath());
+                return;
+            }
+
+            String dispatchErr = executeTermuxCommand(buildLlamaInstallScript(), false, "Cyberorg AI Pasang llama.cpp");
+            if (dispatchErr != null) {
+                postResult(callback, false, "Gagal memulai pemasangan llama.cpp: " + dispatchErr);
+                return;
+            }
+
+            long deadline = System.currentTimeMillis() + LLAMA_INSTALL_TIMEOUT_MS;
+            while (System.currentTimeMillis() < deadline) {
+                if (doneFile.exists()) {
+                    String code = readTail(doneFile, 32).trim();
+                    if ("0".equals(code) && findLlamaServerBinary() != null) {
+                        postResult(callback, true, "llama.cpp berhasil dipasang. Ketuk Jalankan Server.");
+                    } else {
+                        postResult(callback, false, "Pemasangan llama.cpp gagal"
+                            + (code.isEmpty() ? "" : " (kode " + code + ")")
+                            + ". " + lastLogLine(logFile) + " Log: ~/.cyberorg-ai/install-llama.log");
+                    }
+                    return;
+                }
+                try {
+                    Thread.sleep(2000L);
+                } catch (InterruptedException ie) {
+                    Thread.currentThread().interrupt();
+                    break;
+                }
+            }
+            postResult(callback, false, "Pemasangan llama.cpp belum selesai setelah 3 jam. Periksa ~/.cyberorg-ai/install-llama.log");
+        });
+    }
+
+    /**
+     * Skrip pemasangan non-interaktif. Keluarannya tampil di terminal dan juga disalin ke
+     * install-llama.log lewat tee. Sesi dibiarkan terbuka di akhir supaya hasilnya bisa dibaca.
+     */
+    @NonNull
+    private static String buildLlamaInstallScript() {
+        return
+                "export DEBIAN_FRONTEND=noninteractive\n" +
+                "mkdir -p \"$HOME/.cyberorg-ai\"\n" +
+                "APT_OPTS=\"-y -o Dpkg::Options::=--force-confold -o Dpkg::Options::=--force-confdef\"\n" +
+                "LLAMA_DIR=\"$HOME/.cyberorg-ai/llama.cpp\"\n" +
+                "\n" +
+                "build_from_source() {\n" +
+                "  apt-get $APT_OPTS install git cmake clang ninja || return 1\n" +
+                "  if apt-cache show libandroid-spawn >/dev/null 2>&1; then\n" +
+                "    apt-get $APT_OPTS install libandroid-spawn || return 1\n" +
+                "  fi\n" +
+                "  if [ ! -d \"$LLAMA_DIR\" ]; then\n" +
+                "    git clone --depth 1 --progress https://github.com/ggml-org/llama.cpp \"$LLAMA_DIR\" || return 1\n" +
+                "  fi\n" +
+                "  cd \"$LLAMA_DIR\" || return 1\n" +
+                "\n" +
+                "  # HP ARM 32-bit (armv7l/armv8l): clang baru sudah punya vcvtnq_s32_f32, sedangkan ggml mendefinisikannya\n" +
+                "  # lagi sehingga muncul \"redefinition of vcvtnq_s32_f32\". Definisi milik ggml diberi nama lain.\n" +
+                "  case \"$(uname -m)\" in\n" +
+                "    armv7*|armv8l|arm)\n" +
+                "      hdr=\"ggml/src/ggml-cpu/ggml-cpu-impl.h\"\n" +
+                "      if [ -f \"$hdr\" ] && ! grep -q 'ggml_vcvtnq_s32_f32' \"$hdr\"; then\n" +
+                "        sed -i 's|inline static int32x4_t vcvtnq_s32_f32(float32x4_t v) {|#define vcvtnq_s32_f32 ggml_vcvtnq_s32_f32\\n&|' \"$hdr\"\n" +
+                "      fi\n" +
+                "      ;;\n" +
+                "  esac\n" +
+                "\n" +
+                "  # Jumlah proses paralel mengikuti RAM (kira-kira 1,5 GB per proses) supaya tidak dimatikan sistem.\n" +
+                "  mem_kb=$(awk '/MemTotal/ {print $2}' /proc/meminfo 2>/dev/null)\n" +
+                "  jobs=$(( ${mem_kb:-4000000} / 1500000 ))\n" +
+                "  cores=$(nproc 2>/dev/null || echo 2)\n" +
+                "  [ \"$jobs\" -gt \"$cores\" ] && jobs=$cores\n" +
+                "  [ \"$jobs\" -lt 1 ] && jobs=1\n" +
+                "  echo \"[Cyberorg AI] Compile dengan $jobs proses paralel...\"\n" +
+                "\n" +
+                "  cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DLLAMA_CURL=OFF || return 1\n" +
+                "  if ! cmake --build build --target llama-server -j\"$jobs\"; then\n" +
+                "    echo \"[Cyberorg AI] Compile gagal, mencoba ulang tanpa optimasi khusus CPU (GGML_NATIVE=OFF)...\"\n" +
+                "    cmake -B build -DGGML_NATIVE=OFF || return 1\n" +
+                "    cmake --build build --target llama-server -j\"$jobs\" || return 1\n" +
+                "  fi\n" +
+                "}\n" +
+                "\n" +
+                "{\n" +
+                "  (command -v termux-wake-lock >/dev/null 2>&1 && timeout 10 termux-wake-lock) || true\n" +
+                "  echo '[Cyberorg AI] Memperbarui daftar paket...'\n" +
+                "  apt-get update && apt-get $APT_OPTS full-upgrade && {\n" +
+                "    if apt-cache show llama-cpp >/dev/null 2>&1; then\n" +
+                "      echo '[Cyberorg AI] Memasang paket llama-cpp...'\n" +
+                "      apt-get $APT_OPTS install llama-cpp\n" +
+                "    else\n" +
+                "      echo '[Cyberorg AI] Paket llama-cpp tidak ada di repo ini, compile dari sumber (bisa lebih dari satu jam)...'\n" +
+                "      build_from_source\n" +
+                "    fi\n" +
+                "  }\n" +
+                "} 2>&1 | tee \"$HOME/.cyberorg-ai/install-llama.log\"\n" +
+                "rc=${PIPESTATUS[0]}\n" +
+                "(command -v termux-wake-unlock >/dev/null 2>&1 && timeout 10 termux-wake-unlock) || true\n" +
+                "echo $rc > \"$HOME/.cyberorg-ai/install-llama.done\"\n" +
+                "echo\n" +
+                "if [ \"$rc\" -eq 0 ]; then\n" +
+                "  echo '[Cyberorg AI] Selesai. Kembali ke tab AI lalu ketuk Jalankan Server.'\n" +
+                "else\n" +
+                "  echo \"[Cyberorg AI] Gagal (kode $rc). Log: ~/.cyberorg-ai/install-llama.log\"\n" +
+                "fi\n" +
+                "exec bash\n";
+    }
+
+    /**
+     * Baris log yang paling berguna untuk pesan gagal: baris "error" terakhir (dimulai dari kata
+     * "error", tanpa path panjang di depannya), kalau tidak ada maka baris terakhir yang tidak kosong.
+     */
+    @NonNull
+    private static String lastLogLine(@NonNull File logFile) {
+        String tail = readTail(logFile, 6000);
+        String[] lines = tail.split("\n");
+        for (int i = lines.length - 1; i >= 0; i--) {
+            String line = lines[i].trim();
+            int idx = line.toLowerCase(Locale.ROOT).indexOf("error");
+            if (idx >= 0) {
+                return shorten(line.substring(idx));
+            }
+        }
+        for (int i = lines.length - 1; i >= 0; i--) {
+            String line = lines[i].trim();
+            if (!line.isEmpty()) {
+                return shorten(line);
+            }
+        }
+        return "";
+    }
+
+    @NonNull
+    private static String shorten(@NonNull String line) {
+        return line.length() > 120 ? line.substring(0, 120) + "…" : line;
+    }
+
+    @NonNull
+    private static String readTail(@NonNull File file, int maxBytes) {
+        try (RandomAccessFile raf = new RandomAccessFile(file, "r")) {
+            long length = raf.length();
+            int toRead = (int) Math.min(length, (long) maxBytes);
+            raf.seek(length - toRead);
+            byte[] buffer = new byte[toRead];
+            raf.readFully(buffer);
+            return new String(buffer, StandardCharsets.UTF_8);
+        } catch (Exception e) {
+            return "";
+        }
     }
 
     @Override
@@ -244,17 +401,35 @@ public final class TermuxAiHostBridge implements AiHostBridge {
         );
         serviceIntent.putExtra(TERMUX_SERVICE.EXTRA_COMMAND_LABEL, label);
         if (!background) {
+            // Jangan minta layanan membuka TermuxActivity: dari latar belakang itu butuh izin "Tampil di
+            // atas aplikasi lain" di Android 10+. Sesi cukup dibuat dan dijadikan sesi aktif; tab
+            // terminal dibuka dari sisi aplikasi (showTerminalTab) saat aplikasi sedang di depan.
             serviceIntent.putExtra(
                 TERMUX_SERVICE.EXTRA_SESSION_ACTION,
-                String.valueOf(TERMUX_SERVICE.VALUE_EXTRA_SESSION_ACTION_SWITCH_TO_NEW_SESSION_AND_OPEN_ACTIVITY)
+                String.valueOf(TERMUX_SERVICE.VALUE_EXTRA_SESSION_ACTION_SWITCH_TO_NEW_SESSION_AND_DONT_OPEN_ACTIVITY)
             );
         }
 
         try {
             ContextCompat.startForegroundService(mContext, serviceIntent);
-            return null;
         } catch (Exception e) {
             return e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
+        }
+        if (!background) {
+            showTerminalTab();
+        }
+        return null;
+    }
+
+    /** Memindahkan layar aplikasi ke tab terminal (TermuxActivity sudah punya penanganannya). */
+    private void showTerminalTab() {
+        Intent intent = new Intent(mContext, TermuxActivity.class);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
+        intent.putExtra(TermuxActivity.EXTRA_OPEN_WORKSPACE_TAB, true);
+        try {
+            mContext.startActivity(intent);
+        } catch (Exception ignored) {
+            // Sesi tetap berjalan; pengguna bisa membuka tab terminal sendiri.
         }
     }
 
