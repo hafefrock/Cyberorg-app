@@ -249,9 +249,12 @@ fun AplikasiScreen(
         }
 
         item(key = "external_discovery") {
+          val approvedConnectorIds =
+            remember(apps) { apps.filter { it.isExternal && it.isTrusted }.map { it.id }.toSet() }
           CollapsibleExternalConnectorsSection(
             state = externalConnectorDiscoveryUiState,
             theme = theme,
+            approvedConnectorIds = approvedConnectorIds,
             onReviewCandidate = { candidateForConsent = it },
             onRejectCandidate = onRejectExternalConnector,
           )
