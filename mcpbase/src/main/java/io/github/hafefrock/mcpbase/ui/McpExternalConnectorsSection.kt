@@ -49,12 +49,18 @@ import java.util.Date
 internal fun CollapsibleExternalConnectorsSection(
   state: ExternalConnectorDiscoveryUiState,
   theme: AppTheme,
+  approvedConnectorIds: Set<String> = emptySet(),
   onReviewCandidate: (ExternalConnectorCandidate) -> Unit,
   onRejectCandidate: (ExternalConnectorCandidate) -> Unit,
 ) {
   val colorScheme = MaterialTheme.colorScheme
   val isStylized = theme != AppTheme.DEFAULT
   val result = state.result
+  // Hasil pindai selalu memuat semua connector yang ditemukan, termasuk yang sudah disetujui.
+  // Kartu "Tinjau/Tolak" hanya untuk yang belum disetujui; yang sudah disetujui diurus lewat
+  // daftar aplikasi (saklar dan cabut persetujuan).
+  val pendingCandidates =
+    result?.candidates.orEmpty().filterNot { it.connectorId in approvedConnectorIds }
   val hasImmediateItems =
     state.isScanning ||
       (result != null && (result.candidates.isNotEmpty() || result.issues.isNotEmpty()))
@@ -87,8 +93,8 @@ internal fun CollapsibleExternalConnectorsSection(
       }
     }
 
-    result?.candidates?.forEach { candidate ->
-      val issueReason = result.issues.firstOrNull {
+    pendingCandidates.forEach { candidate ->
+      val issueReason = result?.issues?.firstOrNull {
         it.packageName == candidate.packageName || it.connectorId == candidate.connectorId
       }?.reason
       val capsText = candidate.capabilities.sorted().joinToString().ifBlank { noneCapabilitiesLabel }
