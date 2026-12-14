@@ -36,6 +36,12 @@ public final class TermuxAiHostBridge implements AiHostBridge {
     /** Batas tunggu pemasangan llama.cpp; compile dari sumber di HP bisa lama. */
     private static final long LLAMA_INSTALL_TIMEOUT_MS = 180L * 60L * 1000L;
 
+    /**
+     * Batas tunggu llama-server siap melayani. Memuat model di HP lambat (apalagi ARM 32-bit) bisa
+     * lebih dari 30 detik; selama proses server masih hidup, aplikasi terus menunggu sampai batas ini.
+     */
+    private static final long LLAMA_START_TIMEOUT_MS = 5L * 60L * 1000L;
+
     private final Context mContext;
     private final Handler mMainHandler = new Handler(Looper.getMainLooper());
     private final ExecutorService mExecutor = Executors.newCachedThreadPool();
@@ -131,7 +137,7 @@ public final class TermuxAiHostBridge implements AiHostBridge {
                     } else {
                         postResult(callback, false, "Pemasangan llama.cpp gagal"
                             + (code.isEmpty() ? "" : " (kode " + code + ")")
-                            + ". " + lastLogLine(logFile) + " Log: ~/.cyberorg-ai/install-llama.log");
+                            + ". " + lastLogLine(logFile, true) + " Log: ~/.cyberorg-ai/install-llama.log");
                     }
                     return;
                 }
@@ -221,14 +227,15 @@ public final class TermuxAiHostBridge implements AiHostBridge {
     }
 
     /**
-     * Baris log yang paling berguna untuk pesan gagal: baris "error" terakhir (dimulai dari kata
-     * "error", tanpa path panjang di depannya), kalau tidak ada maka baris terakhir yang tidak kosong.
+     * Baris log yang paling berguna untuk pesan gagal. Dengan preferError: baris "error" terakhir
+     * (dimulai dari kata "error", tanpa path panjang di depannya). Kalau tidak ada, atau preferError
+     * false, baris terakhir yang tidak kosong.
      */
     @NonNull
-    private static String lastLogLine(@NonNull File logFile) {
+    private static String lastLogLine(@NonNull File logFile, boolean preferError) {
         String tail = readTail(logFile, 6000);
         String[] lines = tail.split("\n");
-        for (int i = lines.length - 1; i >= 0; i--) {
+        for (int i = lines.length - 1; preferError && i >= 0; i--) {
             String line = lines[i].trim();
             int idx = line.toLowerCase(Locale.ROOT).indexOf("error");
             if (idx >= 0) {
@@ -287,15 +294,31 @@ public final class TermuxAiHostBridge implements AiHostBridge {
                 return;
             }
 
+            File aiDir = new File(TermuxConstants.TERMUX_HOME_DIR_PATH, ".cyberorg-ai");
+            File exitFile = new File(aiDir, "llama-server.exit");
+            File logFile = new File(aiDir, "llama-server.log");
+            // Penanda lama dihapus supaya kode keluar server sebelumnya tidak terbaca sebagai hasil kali ini.
+            if (exitFile.exists() && !exitFile.delete()) {
+                postResult(callback, false, "Tidak bisa menghapus penanda lama: " + exitFile.getAbsolutePath());
+                return;
+            }
+
+            // Server dijalankan di dalam subshell yang menulis kode keluarnya ke llama-server.exit begitu
+            // server berhenti. Dengan begitu "masih memuat model" (server hidup, belum siap) bisa dibedakan
+            // dari "server mati" tanpa perlu membaca /proc. pkill -x mematikan server lama yang masih nyangkut
+            // supaya port tidak bentrok; rm -f menghapus penanda yang mungkin baru ditulis server lama itu.
             String cmd =
-                "mkdir -p \"$HOME/.cyberorg-ai\" && " +
-                    "(if [ -f \"$HOME/.cyberorg-ai/llama-server.pid\" ]; then kill \"$(cat \"$HOME/.cyberorg-ai/llama-server.pid\")\" 2>/dev/null || true; fi) && " +
-                    "nohup " + shellQuote(bin.getAbsolutePath()) +
+                "mkdir -p \"$HOME/.cyberorg-ai\"; " +
+                    "(pkill -x llama-server 2>/dev/null && sleep 1 || true) && " +
+                    "rm -f \"$HOME/.cyberorg-ai/llama-server.exit\" && " +
+                    "( nohup " + shellQuote(bin.getAbsolutePath()) +
                     " -m " + shellQuote(modelPath) +
                     " --host 127.0.0.1 --port " + port +
                     " -c " + contextSize +
                     " -t " + threads +
-                    " > \"$HOME/.cyberorg-ai/llama-server.log\" 2>&1 & echo $! > \"$HOME/.cyberorg-ai/llama-server.pid\"";
+                    " > \"$HOME/.cyberorg-ai/llama-server.log\" 2>&1;" +
+                    " echo $? > \"$HOME/.cyberorg-ai/llama-server.exit\" ) & " +
+                    "echo $! > \"$HOME/.cyberorg-ai/llama-server.pid\"";
 
             String dispatchErr = executeTermuxCommand(cmd, true, "Cyberorg AI Server");
             if (dispatchErr != null) {
@@ -303,10 +326,16 @@ public final class TermuxAiHostBridge implements AiHostBridge {
                 return;
             }
 
-            long deadline = System.currentTimeMillis() + 30_000L;
+            long deadline = System.currentTimeMillis() + LLAMA_START_TIMEOUT_MS;
             while (System.currentTimeMillis() < deadline) {
                 if (probeLocalServer(port)) {
                     postResult(callback, true, "llama-server aktif di port " + port + " (" + modelFile.getName() + ")");
+                    return;
+                }
+                if (exitFile.exists()) {
+                    String code = readTail(exitFile, 32).trim();
+                    postResult(callback, false, "llama-server berhenti" + describeExitCode(code)
+                        + ". " + lastLogLine(logFile, true) + " Log: ~/.cyberorg-ai/llama-server.log");
                     return;
                 }
                 try {
@@ -316,8 +345,29 @@ public final class TermuxAiHostBridge implements AiHostBridge {
                     break;
                 }
             }
-            postResult(callback, false, "llama-server belum merespons setelah 30 detik. Periksa ~/.cyberorg-ai/llama-server.log atau kurangi ctxSize.");
+            postResult(callback, false, "llama-server belum siap setelah 5 menit; model mungkin terlalu besar untuk HP ini, "
+                + "coba model lebih kecil atau konteks lebih kecil. " + lastLogLine(logFile, false)
+                + " Log: ~/.cyberorg-ai/llama-server.log");
         });
+    }
+
+    /** Arti kode keluar yang umum bagi proses yang mati karena sinyal (128 + nomor sinyal). */
+    @NonNull
+    private static String describeExitCode(@NonNull String code) {
+        switch (code) {
+            case "":
+                return "";
+            case "132":
+                return " (kode 132: instruksi CPU tidak didukung)";
+            case "134":
+                return " (kode 134: dibatalkan, mungkin kehabisan memori)";
+            case "137":
+                return " (kode 137: dimatikan sistem, mungkin kehabisan RAM)";
+            case "139":
+                return " (kode 139: crash)";
+            default:
+                return " (kode " + code + ")";
+        }
     }
 
     @Override
