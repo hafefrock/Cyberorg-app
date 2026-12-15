@@ -52,6 +52,15 @@ data class AiCompletionResponse(
   val environmentId: String = "",
 )
 
+/**
+ * Batas token jawaban untuk server lokal. Di HP lambat (sekitar 2–3 token per detik) 512 token masih
+ * selesai di bawah [LOCAL_READ_TIMEOUT_MS]; jawaban yang lebih panjang dipotong dan diberi catatan.
+ */
+private const val LOCAL_MAX_TOKENS = 512
+
+/** Batas tunggu satu respons server lokal (belum streaming): membaca prompt lalu menulis jawaban di CPU HP. */
+private const val LOCAL_READ_TIMEOUT_MS = 300_000
+
 class AiHttpClient {
   private val json = Json { ignoreUnknownKeys = true }
 
@@ -629,6 +638,9 @@ class AiHttpClient {
       put("model", model.ifBlank { "local-model" })
       put("messages", messagesArray)
       put("temperature", if (isLocalServer) 0.4 else 0.3)
+      if (isLocalServer) {
+        put("max_tokens", LOCAL_MAX_TOKENS)
+      }
       if (tools.isNotEmpty()) {
         put(
           "tools",
@@ -663,14 +675,21 @@ class AiHttpClient {
       url = endpoint,
       headers = headers,
       jsonBody = json.encodeToString(JsonObject.serializer(), bodyObj),
-      readTimeoutMs = if (isLocalServer) 180_000 else 90_000,
+      readTimeoutMs = if (isLocalServer) LOCAL_READ_TIMEOUT_MS else 90_000,
     )
     val root = json.parseToJsonElement(raw).jsonObject
     val choices = root["choices"] as? JsonArray
     val firstChoice = choices?.firstOrNull() as? JsonObject
       ?: throw AiHttpException(500, "Respons API tidak memiliki choices.")
     val msg = firstChoice["message"] as? JsonObject ?: JsonObject(emptyMap())
-    val contentText = (msg["content"] as? JsonPrimitive)?.contentOrNull.orEmpty()
+    val rawContentText = (msg["content"] as? JsonPrimitive)?.contentOrNull.orEmpty()
+    val finishReason = (firstChoice["finish_reason"] as? JsonPrimitive)?.contentOrNull
+    val contentText = if (isLocalServer && finishReason == "length") {
+      rawContentText.trimEnd() +
+        "\n\n_(Jawaban dipotong karena batas panjang untuk model lokal. Ketik “lanjutkan” untuk meneruskan.)_"
+    } else {
+      rawContentText
+    }
     val rawCalls = msg["tool_calls"] as? JsonArray ?: JsonArray(emptyList())
 
     val calls = rawCalls.mapIndexedNotNull { idx, callElem ->
