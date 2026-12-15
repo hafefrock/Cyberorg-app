@@ -21,6 +21,13 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+/**
+ * Jumlah pesan terakhir yang ikut dikirim sebagai riwayat. Server lokal membaca prompt sangat lambat
+ * di HP (sekitar 5 token per detik pada CPU kelas bawah), jadi riwayatnya dibuat pendek.
+ */
+private const val LOCAL_HISTORY_MESSAGES = 6
+private const val CLOUD_HISTORY_MESSAGES = 14
+
 class AiAgentController(
   private val context: Context,
   private val appRegistry: AppRegistry,
@@ -545,11 +552,16 @@ class AiAgentController(
           }
         }
 
+        // Mode ringan untuk model lokal: daftar alat MCP tidak dikirim. Definisi alat membuat prompt
+        // jauh lebih panjang (dibaca lambat di HP), dan model kecil tidak andal memanggil alat.
         val activeTools: List<McpToolDefinition> =
-          if (cfg.mcpToolsEnabled) appRegistry.listActiveTools() else emptyList()
+          if (cfg.mcpToolsEnabled && !isLocal) appRegistry.listActiveTools() else emptyList()
 
         val systemPrompt = buildSystemPrompt(cfg, activeTools)
-        val turns = buildInitialTurns(updatedThread.messages)
+        val turns = buildInitialTurns(
+          updatedThread.messages,
+          if (isLocal) LOCAL_HISTORY_MESSAGES else CLOUD_HISTORY_MESSAGES,
+        )
         val executedTraces = mutableListOf<AiToolExecutionTrace>()
 
         val engineStyle = if (isLocal) AiApiStyle.OPENAI_COMPAT else cfg.cloudPreset.apiStyle
@@ -794,8 +806,13 @@ class AiAgentController(
     messages = emptyList(),
   )
 
-  private fun buildInitialTurns(messages: List<AiMessage>): MutableList<AiConversationTurn> {
-    val recent = messages.filter { !it.isError }.takeLast(14)
+  private fun buildInitialTurns(messages: List<AiMessage>, maxMessages: Int): MutableList<AiConversationTurn> {
+    // Riwayat dipotong dari belakang; pesan asisten di awal dibuang karena beberapa template chat
+    // (misalnya Gemma) mewajibkan percakapan dimulai dari pengguna.
+    val recent = messages
+      .filter { !it.isError }
+      .takeLast(maxMessages)
+      .dropWhile { it.role != AiMessageRole.USER }
     return recent.mapNotNull { msg ->
       when (msg.role) {
         AiMessageRole.USER -> AiConversationTurn.User(msg.text)
