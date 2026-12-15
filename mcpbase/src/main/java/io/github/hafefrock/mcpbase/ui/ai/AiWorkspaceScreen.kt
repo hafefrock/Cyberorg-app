@@ -114,6 +114,7 @@ fun AiWorkspaceScreen(
   onBack: () -> Unit = {},
 ) {
   val uiState by controller.uiState.collectAsStateWithLifecycle()
+  val streamingText by controller.streamingText.collectAsStateWithLifecycle()
   val clipboardManager = LocalClipboardManager.current
   val snackbarHostState = remember { SnackbarHostState() }
   val scope = rememberCoroutineScope()
@@ -137,6 +138,19 @@ fun AiWorkspaceScreen(
     if (!msg.isNullOrBlank()) {
       snackbarHostState.showSnackbar(msg)
       controller.dismissStatusBanner()
+    }
+  }
+
+  // Layar AI baru dibuat saat tabnya dibuka. Untuk mesin lokal, nyalakan llama-server sekarang
+  // supaya model sudah dimuat sebelum pesan pertama dikirim.
+  LaunchedEffect(uiState.config.engineMode) {
+    controller.warmUpLocalServerIfNeeded()
+  }
+
+  // Gelembung jawaban yang sedang ditulis model muncul di bawah pesan terakhir; tampilkan saat mulai.
+  LaunchedEffect(streamingText.isNotBlank()) {
+    if (streamingText.isNotBlank()) {
+      listState.scrollToItem(activeMessages.size)
     }
   }
 
@@ -313,10 +327,10 @@ fun AiWorkspaceScreen(
               )
               HorizontalDivider(color = colorScheme.outline.copy(alpha = 0.45f))
               Text(
-                text = if (uiState.config.mcpToolsEnabled) {
-                  "MCP aktif · ${uiState.activeToolCount} tool"
-                } else {
-                  "Mode chat murni"
+                text = when {
+                  uiState.config.engineMode == AiEngineMode.LOCAL -> "Mode lokal ringan · tanpa tool MCP"
+                  uiState.config.mcpToolsEnabled -> "MCP aktif · ${uiState.activeToolCount} tool"
+                  else -> "Mode chat murni"
                 },
                 style = MaterialTheme.typography.labelMedium,
                 color = colorScheme.onSurfaceVariant,
@@ -377,6 +391,25 @@ fun AiWorkspaceScreen(
                     controller.runShellCodeInTerminal(code)
                   },
                 )
+              }
+              if (uiState.isGenerating && streamingText.isNotBlank()) {
+                item(key = "ai_streaming_message") {
+                  AiMessageBubble(
+                    message = AiMessage(
+                      id = "ai_streaming_message",
+                      role = AiMessageRole.ASSISTANT,
+                      text = streamingText,
+                      timestampMs = 0L,
+                    ),
+                    onCopyText = { textToCopy ->
+                      clipboardManager.setText(AnnotatedString(textToCopy))
+                      scope.launch { snackbarHostState.showSnackbar("Disalin ke papan klip") }
+                    },
+                    onRunShellCode = { code ->
+                      controller.runShellCodeInTerminal(code)
+                    },
+                  )
+                }
               }
             }
           }

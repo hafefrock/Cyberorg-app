@@ -9,6 +9,7 @@ import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -50,10 +51,45 @@ data class AiCompletionResponse(
   val toolCalls: List<AiToolRequest>,
   val interactionId: String = "",
   val environmentId: String = "",
+  /** Kecepatan menulis jawaban menurut server lokal (token per detik); 0 bila tidak dilaporkan. */
+  val tokensPerSecond: Double = 0.0,
+  /** Jumlah token jawaban yang dihasilkan server lokal; 0 bila tidak diketahui. */
+  val generatedTokens: Int = 0,
 )
+
+/** Kemajuan jawaban yang sedang ditulis server lokal (streaming): teks sejauh ini dan jumlah token. */
+data class AiStreamUpdate(val text: String, val tokens: Int)
+
+/** Catatan yang ditambahkan ke jawaban lokal yang terpotong oleh batas panjang. */
+private const val LOCAL_TRUNCATED_NOTE =
+  "\n\n_(Jawaban dipotong karena batas panjang untuk model lokal. Ketik “lanjutkan” untuk meneruskan.)_"
+
+/**
+ * Batas token jawaban untuk server lokal. Di HP lambat (sekitar 2–3 token per detik) 512 token masih
+ * selesai di bawah [LOCAL_READ_TIMEOUT_MS]; jawaban yang lebih panjang dipotong dan diberi catatan.
+ */
+private const val LOCAL_MAX_TOKENS = 512
+
+/**
+ * Batas tunggu data dari server lokal. Pada streaming batas ini berlaku per potongan data, tetapi
+ * potongan pertama baru datang setelah prompt selesai dibaca (lambat di CPU HP kelas bawah).
+ */
+private const val LOCAL_READ_TIMEOUT_MS = 300_000
 
 class AiHttpClient {
   private val json = Json { ignoreUnknownKeys = true }
+
+  /** Koneksi streaming yang sedang berjalan, supaya bisa diputus dari thread lain. */
+  @Volatile
+  private var activeConnection: HttpURLConnection? = null
+
+  /**
+   * Memutus permintaan streaming yang sedang berjalan. Saat koneksi putus, llama-server berhenti
+   * menghitung jawaban, jadi tombol Hentikan benar-benar melepas CPU. Panggil dari thread latar belakang.
+   */
+  fun cancelActiveRequest() {
+    activeConnection?.disconnect()
+  }
 
   suspend fun generateCompletion(
     style: AiApiStyle,
@@ -67,6 +103,7 @@ class AiHttpClient {
     previousInteractionId: String = "",
     environmentId: String = "",
     onStatusUpdate: (String) -> Unit = {},
+    onStream: ((AiStreamUpdate) -> Unit)? = null,
   ): AiCompletionResponse = withContext(Dispatchers.IO) {
     when (style) {
       AiApiStyle.ANTIGRAVITY -> callAntigravityInteractions(
@@ -82,11 +119,12 @@ class AiHttpClient {
       )
       AiApiStyle.GEMINI -> callGemini(baseUrl, apiKey, model, systemPrompt, turns, tools)
       AiApiStyle.OPENAI_COMPAT -> {
+        val cancelled = { !isActive }
         try {
-          callOpenAiCompat(baseUrl, apiKey, model, systemPrompt, turns, tools, isLocalServer)
+          callOpenAiCompat(baseUrl, apiKey, model, systemPrompt, turns, tools, isLocalServer, cancelled, onStream)
         } catch (ex: AiHttpException) {
           if (isLocalServer && tools.isNotEmpty() && ex.statusCode in listOf(400, 422, 500, 501)) {
-            callOpenAiCompat(baseUrl, apiKey, model, systemPrompt, turns, emptyList(), isLocalServer)
+            callOpenAiCompat(baseUrl, apiKey, model, systemPrompt, turns, emptyList(), isLocalServer, cancelled, onStream)
           } else {
             throw ex
           }
@@ -562,9 +600,13 @@ class AiHttpClient {
     turns: List<AiConversationTurn>,
     tools: List<McpToolDefinition>,
     isLocalServer: Boolean,
+    isCancelled: () -> Boolean = { false },
+    onStream: ((AiStreamUpdate) -> Unit)? = null,
   ): AiCompletionResponse {
     val cleanBase = baseUrl.trimEnd('/')
     val endpoint = if (cleanBase.endsWith("/chat/completions")) cleanBase else "$cleanBase/chat/completions"
+    // Streaming hanya untuk server lokal tanpa alat: delta pemanggilan alat tidak dirakit di sini.
+    val useStream = isLocalServer && tools.isEmpty()
 
     val messagesArray = buildJsonArray {
       if (systemPrompt.isNotBlank()) {
@@ -629,6 +671,17 @@ class AiHttpClient {
       put("model", model.ifBlank { "local-model" })
       put("messages", messagesArray)
       put("temperature", if (isLocalServer) 0.4 else 0.3)
+      if (isLocalServer) {
+        put("max_tokens", LOCAL_MAX_TOKENS)
+        // Model yang "berpikir" dulu (misalnya Qwen3) membuang token dan waktu di HP; matikan.
+        // Model tanpa pengaturan ini mengabaikannya.
+        putJsonObject("chat_template_kwargs") {
+          put("enable_thinking", false)
+        }
+      }
+      if (useStream) {
+        put("stream", true)
+      }
       if (tools.isNotEmpty()) {
         put(
           "tools",
@@ -659,18 +712,34 @@ class AiHttpClient {
         put("X-Title", "Cyberorg AI")
       }
     }
+    if (useStream) {
+      return streamChatCompletion(
+        url = endpoint,
+        headers = headers,
+        jsonBody = json.encodeToString(JsonObject.serializer(), bodyObj),
+        readTimeoutMs = LOCAL_READ_TIMEOUT_MS,
+        isCancelled = isCancelled,
+        onUpdate = onStream,
+      )
+    }
     val raw = postJson(
       url = endpoint,
       headers = headers,
       jsonBody = json.encodeToString(JsonObject.serializer(), bodyObj),
-      readTimeoutMs = if (isLocalServer) 180_000 else 90_000,
+      readTimeoutMs = if (isLocalServer) LOCAL_READ_TIMEOUT_MS else 90_000,
     )
     val root = json.parseToJsonElement(raw).jsonObject
     val choices = root["choices"] as? JsonArray
     val firstChoice = choices?.firstOrNull() as? JsonObject
       ?: throw AiHttpException(500, "Respons API tidak memiliki choices.")
     val msg = firstChoice["message"] as? JsonObject ?: JsonObject(emptyMap())
-    val contentText = (msg["content"] as? JsonPrimitive)?.contentOrNull.orEmpty()
+    val rawContentText = (msg["content"] as? JsonPrimitive)?.contentOrNull.orEmpty()
+    val finishReason = (firstChoice["finish_reason"] as? JsonPrimitive)?.contentOrNull
+    val contentText = if (isLocalServer && finishReason == "length") {
+      rawContentText.trimEnd() + LOCAL_TRUNCATED_NOTE
+    } else {
+      rawContentText
+    }
     val rawCalls = msg["tool_calls"] as? JsonArray ?: JsonArray(emptyList())
 
     val calls = rawCalls.mapIndexedNotNull { idx, callElem ->
@@ -691,6 +760,107 @@ class AiHttpClient {
     }
 
     return AiCompletionResponse(contentText, calls)
+  }
+
+  /**
+   * Memanggil /chat/completions dengan stream=true (SSE) dan merangkai jawabannya. Batas tunggu
+   * berlaku per potongan data, jadi jawaban panjang yang terus mengalir tidak terpotong. Koneksi
+   * disimpan di [activeConnection] supaya [cancelActiveRequest] bisa memutusnya.
+   */
+  private fun streamChatCompletion(
+    url: String,
+    headers: Map<String, String>,
+    jsonBody: String,
+    readTimeoutMs: Int,
+    isCancelled: () -> Boolean,
+    onUpdate: ((AiStreamUpdate) -> Unit)?,
+  ): AiCompletionResponse {
+    val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+      requestMethod = "POST"
+      connectTimeout = 20_000
+      readTimeout = readTimeoutMs
+      doOutput = true
+      setRequestProperty("Content-Type", "application/json; charset=utf-8")
+      setRequestProperty("Accept", "text/event-stream")
+      headers.forEach { (k, v) -> setRequestProperty(k, v) }
+    }
+    activeConnection = conn
+    return try {
+      conn.outputStream.use { os ->
+        os.write(jsonBody.toByteArray(Charsets.UTF_8))
+      }
+      val code = conn.responseCode
+      if (code !in 200..299) {
+        val errorText = conn.errorStream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+        throw AiHttpException(code, formatHttpError(code, errorText))
+      }
+
+      val text = StringBuilder()
+      var events = 0
+      var finishReason: String? = null
+      var serverTokensPerSecond = 0.0
+      var serverTokens = 0
+      conn.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
+        while (!isCancelled()) {
+          val line = reader.readLine() ?: break
+          if (!line.startsWith("data:")) continue
+          val payload = line.removePrefix("data:").trim()
+          if (payload.isEmpty()) continue
+          if (payload == "[DONE]") break
+          val event = runCatching { json.parseToJsonElement(payload).jsonObject }.getOrNull() ?: continue
+
+          val errorObj = event["error"] as? JsonObject
+          if (errorObj != null) {
+            throw AiHttpException(
+              500,
+              (errorObj["message"] as? JsonPrimitive)?.contentOrNull ?: "Server lokal mengirim error.",
+            )
+          }
+
+          val choice = (event["choices"] as? JsonArray)?.firstOrNull() as? JsonObject
+          if (choice != null) {
+            val delta = choice["delta"] as? JsonObject
+            val piece = (delta?.get("content") as? JsonPrimitive)?.contentOrNull.orEmpty()
+            val thought = (delta?.get("reasoning_content") as? JsonPrimitive)?.contentOrNull.orEmpty()
+            if (piece.isNotEmpty() || thought.isNotEmpty()) {
+              events++
+              text.append(piece)
+              onUpdate?.invoke(AiStreamUpdate(text.toString(), events))
+            }
+            val reason = (choice["finish_reason"] as? JsonPrimitive)?.contentOrNull
+            if (!reason.isNullOrBlank()) finishReason = reason
+          }
+
+          val timings = event["timings"] as? JsonObject
+          if (timings != null) {
+            serverTokensPerSecond =
+              (timings["predicted_per_second"] as? JsonPrimitive)?.contentOrNull?.toDoubleOrNull()
+                ?: serverTokensPerSecond
+            serverTokens =
+              (timings["predicted_n"] as? JsonPrimitive)?.contentOrNull?.toIntOrNull() ?: serverTokens
+          }
+        }
+      }
+
+      val rawText = text.toString()
+      AiCompletionResponse(
+        text = if (finishReason == "length") rawText.trimEnd() + LOCAL_TRUNCATED_NOTE else rawText,
+        toolCalls = emptyList(),
+        tokensPerSecond = serverTokensPerSecond,
+        generatedTokens = if (serverTokens > 0) serverTokens else events,
+      )
+    } catch (timeout: java.net.SocketTimeoutException) {
+      throw AiHttpException(
+        0,
+        "Server lokal tidak mengirim data selama ${readTimeoutMs / 60_000} menit. " +
+          "Model mungkin terlalu berat untuk perangkat ini; coba model yang lebih kecil.",
+      )
+    } catch (ioe: IOException) {
+      throw AiHttpException(0, "Gagal terhubung ke server AI: ${ioe.message ?: "jaringan tidak tersedia"}")
+    } finally {
+      if (activeConnection === conn) activeConnection = null
+      conn.disconnect()
+    }
   }
 
   private fun getJson(url: String, headers: Map<String, String>): String {
