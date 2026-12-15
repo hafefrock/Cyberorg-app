@@ -6,19 +6,24 @@ import io.github.hafefrock.mcpbase.apps.AppRegistry
 import io.github.hafefrock.mcpbase.apps.McpToolDefinition
 import io.github.hafefrock.mcpbase.apps.ToolDispatchResult
 import java.io.File
+import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
@@ -27,6 +32,15 @@ import kotlinx.coroutines.launch
  */
 private const val LOCAL_HISTORY_MESSAGES = 6
 private const val CLOUD_HISTORY_MESSAGES = 14
+
+/** Teks streaming dikirim ke layar paling sering sekali per interval ini agar tampilan tidak boros. */
+private const val STREAM_UI_INTERVAL_MS = 120L
+
+/** Di bawah kecepatan ini (token per detik) jawaban terasa lambat dan pengguna disarankan mengubah model. */
+private const val SLOW_TOKENS_PER_SECOND = 4.0
+
+/** Saran kecepatan baru muncul bila jawaban cukup panjang, supaya ukurannya bisa dipercaya. */
+private const val SLOW_HINT_MIN_TOKENS = 16
 
 class AiAgentController(
   private val context: Context,
@@ -44,8 +58,20 @@ class AiAgentController(
   private var downloadJob: Job? = null
   private var pendingApprovalDeferred: CompletableDeferred<Boolean>? = null
 
+  // Proses menyalakan llama-server yang sedang berjalan; tombol Jalankan, penyalaan awal, dan pesan
+  // pertama berbagi satu proses supaya server yang sedang memuat model tidak dimatikan lalu dimulai ulang.
+  private var serverStart: CompletableDeferred<Pair<Boolean, String>>? = null
+  private var serverStartModelPath = ""
+  private var warmUpAttemptedForModel = ""
+  private var lastSpeedHintKey = ""
+
   private val _uiState = MutableStateFlow(AiUiState())
   val uiState: StateFlow<AiUiState> = _uiState.asStateFlow()
+
+  // Teks jawaban yang sedang ditulis model lokal. Dipisah dari uiState agar pembaruan sering ini
+  // tidak ikut disebarkan ke semua listener state.
+  private val _streamingText = MutableStateFlow("")
+  val streamingText: StateFlow<String> = _streamingText.asStateFlow()
   private val stateListeners = CopyOnWriteArrayList<AiUiStateListener>()
 
   init {
@@ -300,12 +326,9 @@ class AiAgentController(
         ),
       )
     }
-    bridge.startLlamaServer(
-      modelPath = modelPath,
-      port = cfg.localServerPort,
-      contextSize = cfg.localContextSize,
-      threads = cfg.localThreads,
-    ) { ok, msg ->
+    val pending = requestServerStart(bridge, cfg)
+    scope.launch {
+      val (ok, msg) = pending.await()
       _uiState.update {
         it.copy(
           localServerStatus = it.localServerStatus.copy(
@@ -319,6 +342,100 @@ class AiAgentController(
         )
       }
     }
+  }
+
+  /**
+   * Menyalakan server lokal saat layar AI dibuka (mesin lokal, model sudah dipilih, llama-server
+   * terpasang, server belum hidup), supaya memuat model sudah berjalan sebelum pesan pertama dikirim.
+   * Dicoba sekali per model selama aplikasi hidup.
+   */
+  fun warmUpLocalServerIfNeeded() {
+    val bridge = hostBridgeProvider() ?: return
+    val state = _uiState.value
+    val cfg = state.config
+    if (cfg.engineMode != AiEngineMode.LOCAL || state.isGenerating || state.localServerStatus.isBusy) return
+    val modelPath = cfg.localSelectedModelPath
+    if (modelPath.isBlank() || modelPath == warmUpAttemptedForModel) return
+    scope.launch {
+      val needsStart = kotlinx.coroutines.withContext(Dispatchers.IO) {
+        File(modelPath).exists() &&
+          bridge.isLlamaServerInstalled() &&
+          !bridge.probeLocalServer(cfg.localServerPort)
+      }
+      val latest = _uiState.value
+      if (!needsStart || latest.isGenerating || latest.localServerStatus.isBusy) return@launch
+      warmUpAttemptedForModel = modelPath
+      startLocalServer()
+    }
+  }
+
+  /** Memulai llama-server, atau memakai proses start yang sedang berjalan untuk model yang sama. */
+  private fun requestServerStart(
+    bridge: AiHostBridge,
+    cfg: AiConfig,
+  ): CompletableDeferred<Pair<Boolean, String>> {
+    serverStart?.let { running ->
+      if (running.isActive && serverStartModelPath == cfg.localSelectedModelPath) return running
+    }
+    val deferred = CompletableDeferred<Pair<Boolean, String>>()
+    serverStart = deferred
+    serverStartModelPath = cfg.localSelectedModelPath
+    bridge.startLlamaServer(
+      modelPath = cfg.localSelectedModelPath,
+      port = cfg.localServerPort,
+      contextSize = cfg.localContextSize,
+      threads = cfg.localThreads,
+    ) { ok, msg ->
+      deferred.complete(ok to msg)
+    }
+    return deferred
+  }
+
+  /** Memperbarui teks status tiap detik dengan lama menunggu, supaya terlihat prosesnya masih jalan. */
+  private fun CoroutineScope.launchStatusTicker(render: (Long) -> String): Job = launch {
+    val startedAt = System.currentTimeMillis()
+    while (isActive) {
+      delay(1000L)
+      val seconds = (System.currentTimeMillis() - startedAt) / 1000L
+      val text = render(seconds)
+      _uiState.update { it.copy(generationStatusText = text) }
+    }
+  }
+
+  private fun formatSpeed(tokensPerSecond: Double): String =
+    String.format(Locale.forLanguageTag("id-ID"), "%.1f", tokensPerSecond)
+
+  /**
+   * Bila model lokal terukur lambat, tampilkan saran sekali per model: model katalog yang lebih
+   * kecil dan jumlah thread yang cocok dengan CPU perangkat. Rekomendasi katalog hanya memakai RAM,
+   * padahal kecepatan ditentukan CPU, jadi ukuran nyata dipakai untuk mengoreksinya.
+   */
+  private fun maybeSuggestFasterModel(tokensPerSecond: Double, tokens: Int, cfg: AiConfig) {
+    if (tokens < SLOW_HINT_MIN_TOKENS || tokensPerSecond <= 0.0 || tokensPerSecond >= SLOW_TOKENS_PER_SECOND) return
+    val fileName = File(cfg.localSelectedModelPath).name
+    if (fileName.isEmpty() || fileName == lastSpeedHintKey) return
+    lastSpeedHintKey = fileName
+
+    val current = AiLocalModelCatalog.findByFileName(fileName)
+    val suggestion = if (current != null) {
+      AiLocalModelCatalog.MODELS
+        .filter { it.approxSizeMb < current.approxSizeMb }
+        .maxByOrNull { it.approxSizeMb }
+    } else {
+      AiLocalModelCatalog.MODELS.minByOrNull { it.approxSizeMb }
+    }
+    val recommendedThreads = AiDeviceProfile.recommendedThreads()
+
+    val parts = mutableListOf(
+      "Model lokal berjalan sekitar ${formatSpeed(tokensPerSecond)} token/detik di perangkat ini (lambat).",
+    )
+    if (suggestion != null) {
+      parts += "Coba model lebih kecil, misalnya ${suggestion.displayName} (±${suggestion.approxSizeMb} MB), di Pengaturan AI."
+    }
+    if (recommendedThreads != cfg.localThreads) {
+      parts += "Jumlah thread yang disarankan: $recommendedThreads (sekarang ${cfg.localThreads})."
+    }
+    _uiState.update { it.copy(statusBanner = parts.joinToString(" ")) }
   }
 
   fun stopLocalServer() {
@@ -454,6 +571,10 @@ class AiAgentController(
     pendingApprovalDeferred = null
     generationJob?.cancel()
     generationJob = null
+    // Putuskan koneksi ke server lokal supaya llama-server berhenti menghitung. Dijalankan di thread
+    // latar belakang karena menutup koneksi tidak boleh dilakukan di thread utama.
+    scope.launch(Dispatchers.IO) { httpClient.cancelActiveRequest() }
+    _streamingText.value = ""
     _uiState.update {
       it.copy(
         isGenerating = false,
@@ -535,19 +656,18 @@ class AiAgentController(
               error("Model lokal .gguf belum dipilih. Unduh atau pilih model di Pengaturan AI.")
             }
             _uiState.update { it.copy(generationStatusText = "Menyalakan llama-server lokal…") }
-            val startDeferred = CompletableDeferred<Pair<Boolean, String>>()
             if (bridge == null) {
               error("Host bridge Termux tidak tersedia.")
             }
-            bridge.startLlamaServer(
-              modelPath = cfg.localSelectedModelPath,
-              port = cfg.localServerPort,
-              contextSize = cfg.localContextSize,
-              threads = cfg.localThreads,
-            ) { ok, msg ->
-              startDeferred.complete(ok to msg)
+            val startPending = requestServerStart(bridge, cfg)
+            val startTicker = launchStatusTicker { seconds ->
+              "Menyalakan llama-server lokal (memuat model)… $seconds dtk"
             }
-            val (ok, msg) = startDeferred.await()
+            val (ok, msg) = try {
+              startPending.await()
+            } finally {
+              startTicker.cancel()
+            }
             if (!ok) error(msg)
           }
         }
@@ -593,21 +713,73 @@ class AiAgentController(
         var hops = 0
         while (hops < 6) {
           hops++
-          val response = httpClient.generateCompletion(
-            style = engineStyle,
-            baseUrl = baseUrl,
-            apiKey = apiKey,
-            model = modelName,
-            systemPrompt = systemPrompt,
-            turns = turns,
-            tools = activeTools,
-            isLocalServer = isLocal,
-            previousInteractionId = prevInteractionId,
-            environmentId = currentEnvId,
-            onStatusUpdate = { statusMsg ->
-              _uiState.update { it.copy(generationStatusText = statusMsg) }
-            },
-          )
+
+          // Pemantauan jawaban model lokal: jumlah token, waktu token pertama/terakhir, dan kapan
+          // teks terakhir dikirim ke layar. Callback streaming berjalan di thread lain, jadi atomik.
+          val streamedTokens = AtomicInteger(0)
+          val firstTokenAtMs = AtomicLong(0L)
+          val lastTokenAtMs = AtomicLong(0L)
+          val lastPushAtMs = AtomicLong(0L)
+          val onStream: (AiStreamUpdate) -> Unit = { update ->
+            val now = System.currentTimeMillis()
+            streamedTokens.set(update.tokens)
+            firstTokenAtMs.compareAndSet(0L, now)
+            lastTokenAtMs.set(now)
+            if (now - lastPushAtMs.get() >= STREAM_UI_INTERVAL_MS) {
+              lastPushAtMs.set(now)
+              _streamingText.value = update.text
+            }
+          }
+          val generationTicker: Job? = if (isLocal) {
+            launchStatusTicker { seconds ->
+              val tokens = streamedTokens.get()
+              if (tokens == 0) {
+                "Membaca prompt… $seconds dtk"
+              } else {
+                val writingSeconds = (System.currentTimeMillis() - firstTokenAtMs.get()) / 1000.0
+                val speed = if (tokens >= 3 && writingSeconds > 0.5) {
+                  " · ${formatSpeed(tokens / writingSeconds)} token/dtk"
+                } else {
+                  ""
+                }
+                "Menulis jawaban… $tokens token$speed"
+              }
+            }
+          } else {
+            null
+          }
+
+          val response = try {
+            httpClient.generateCompletion(
+              style = engineStyle,
+              baseUrl = baseUrl,
+              apiKey = apiKey,
+              model = modelName,
+              systemPrompt = systemPrompt,
+              turns = turns,
+              tools = activeTools,
+              isLocalServer = isLocal,
+              previousInteractionId = prevInteractionId,
+              environmentId = currentEnvId,
+              onStatusUpdate = { statusMsg ->
+                _uiState.update { it.copy(generationStatusText = statusMsg) }
+              },
+              onStream = if (isLocal) onStream else null,
+            )
+          } finally {
+            generationTicker?.cancel()
+          }
+
+          if (isLocal) {
+            val ownTokens = streamedTokens.get()
+            val writingMs = lastTokenAtMs.get() - firstTokenAtMs.get()
+            val ownSpeed = if (ownTokens >= 5 && writingMs > 500L) (ownTokens - 1) * 1000.0 / writingMs else 0.0
+            maybeSuggestFasterModel(
+              tokensPerSecond = if (response.tokensPerSecond > 0.0) response.tokensPerSecond else ownSpeed,
+              tokens = if (response.generatedTokens > 0) response.generatedTokens else ownTokens,
+              cfg = cfg,
+            )
+          }
           if (response.interactionId.isNotBlank()) {
             prevInteractionId = response.interactionId
           }
@@ -727,9 +899,13 @@ class AiAgentController(
       } catch (ce: CancellationException) {
         throw ce
       } catch (t: Throwable) {
-        appendErrorMessage(t.message ?: "Terjadi kesalahan saat memproses permintaan AI.")
+        // Setelah Hentikan, koneksi diputus dan muncul error jaringan; itu bukan kesalahan yang perlu dilaporkan.
+        if (isActive) {
+          appendErrorMessage(t.message ?: "Terjadi kesalahan saat memproses permintaan AI.")
+        }
       } finally {
         pendingApprovalDeferred = null
+        _streamingText.value = ""
         _uiState.update {
           it.copy(
             isGenerating = false,
