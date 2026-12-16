@@ -3,6 +3,7 @@ package com.termux.app.ai;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 
@@ -41,6 +42,16 @@ public final class TermuxAiHostBridge implements AiHostBridge {
      * lebih dari 30 detik; selama proses server masih hidup, aplikasi terus menunggu sampai batas ini.
      */
     private static final long LLAMA_START_TIMEOUT_MS = 5L * 60L * 1000L;
+
+    /**
+     * Release berisi llama-server siap pakai (dibuat workflow "Build llama-server (Android)"):
+     * llama-server-arm64-base, -arm64-dotprod, -arm64-i8mm, -arm32-neon, dan SHA256SUMS.
+     */
+    private static final String LLAMA_PREBUILT_BASE_URL =
+        "https://github.com/hafefrock/Cyberorg-app/releases/download/llama-server";
+
+    /** Level API Android terendah yang dipakai saat membuat biner siap pakai (ANDROID_API_LEVEL di ci/build-llama-server.sh). */
+    private static final int LLAMA_PREBUILT_MIN_API = 24;
 
     private final Context mContext;
     private final Handler mMainHandler = new Handler(Looper.getMainLooper());
@@ -163,6 +174,91 @@ public final class TermuxAiHostBridge implements AiHostBridge {
                 "mkdir -p \"$HOME/.cyberorg-ai\"\n" +
                 "APT_OPTS=\"-y -o Dpkg::Options::=--force-confold -o Dpkg::Options::=--force-confdef\"\n" +
                 "LLAMA_DIR=\"$HOME/.cyberorg-ai/llama.cpp\"\n" +
+                "SDK_INT=" + Build.VERSION.SDK_INT + "\n" +
+                "MIN_API=" + LLAMA_PREBUILT_MIN_API + "\n" +
+                "PREBUILT_BASE='" + LLAMA_PREBUILT_BASE_URL + "'\n" +
+                "\n" +
+                "# Hitung core yang punya SEMUA flag CPU yang diminta (satu baris \"Features\" per core di /proc/cpuinfo).\n" +
+                "cores_with() {\n" +
+                "  awk -v want=\"$*\" 'BEGIN { n = split(want, w, \" \") }\n" +
+                "    /^Features/ {\n" +
+                "      ok = 1\n" +
+                "      for (i = 1; i <= n; i++) if (!index(\" \" $0 \" \", \" \" w[i] \" \")) ok = 0\n" +
+                "      if (ok) c++\n" +
+                "    }\n" +
+                "    END { print c + 0 }' /proc/cpuinfo 2>/dev/null\n" +
+                "}\n" +
+                "\n" +
+                "# Pilih varian biner yang aman di SEMUA core. Satu core yang tidak mendukung instruksi sudah cukup\n" +
+                "# membuat server crash (SIGILL) begitu thread-nya berpindah ke core itu, jadi varian yang lebih tinggi\n" +
+                "# hanya dipilih kalau semua core mendukungnya.\n" +
+                "pick_variant() {\n" +
+                "  local arch total\n" +
+                "  arch=$(uname -m)\n" +
+                "  total=$(grep -c '^Features' /proc/cpuinfo 2>/dev/null)\n" +
+                "  case \"$arch\" in\n" +
+                "    aarch64|arm64)\n" +
+                "      if [ \"${total:-0}\" -ge 1 ]; then\n" +
+                "        if [ \"$(cores_with asimdhp asimddp i8mm bf16)\" -eq \"$total\" ]; then echo arm64-i8mm; return 0; fi\n" +
+                "        if [ \"$(cores_with asimdhp asimddp)\" -eq \"$total\" ]; then echo arm64-dotprod; return 0; fi\n" +
+                "      fi\n" +
+                "      echo arm64-base\n" +
+                "      ;;\n" +
+                "    armv7*|armv8l|arm*)\n" +
+                "      [ \"${total:-0}\" -ge 1 ] && [ \"$(cores_with neon)\" -eq \"$total\" ] || return 1\n" +
+                "      echo arm32-neon\n" +
+                "      ;;\n" +
+                "    *)\n" +
+                "      return 1\n" +
+                "      ;;\n" +
+                "  esac\n" +
+                "}\n" +
+                "\n" +
+                "# Unduh llama-server siap pakai dari release, cek sha256, uji jalan, lalu taruh di ~/.cyberorg-ai/bin.\n" +
+                "# Kembali 0 kalau berhasil. Gagal di langkah mana pun kembali 1 dan pemasangan lanjut ke cara lama.\n" +
+                "install_prebuilt() {\n" +
+                "  local variant tmp want got ok\n" +
+                "  if [ -e \"$HOME/.cyberorg-ai/no-prebuilt\" ]; then\n" +
+                "    echo \"[Cyberorg AI] Biner siap pakai dimatikan (ada ~/.cyberorg-ai/no-prebuilt).\"\n" +
+                "    return 1\n" +
+                "  fi\n" +
+                "  if [ -n \"$SDK_INT\" ] && [ \"$SDK_INT\" -lt \"$MIN_API\" ]; then\n" +
+                "    echo \"[Cyberorg AI] Biner siap pakai butuh Android API $MIN_API ke atas (HP ini API $SDK_INT).\"\n" +
+                "    return 1\n" +
+                "  fi\n" +
+                "  variant=$(pick_variant) || {\n" +
+                "    echo \"[Cyberorg AI] Jenis CPU ini ($(uname -m)) belum punya biner siap pakai.\"\n" +
+                "    return 1\n" +
+                "  }\n" +
+                "  if ! command -v curl >/dev/null 2>&1; then\n" +
+                "    echo \"[Cyberorg AI] Memasang curl untuk mengunduh...\"\n" +
+                "    apt-get $APT_OPTS install curl >/dev/null 2>&1 || true\n" +
+                "    command -v curl >/dev/null 2>&1 || { echo \"[Cyberorg AI] curl tidak tersedia.\"; return 1; }\n" +
+                "  fi\n" +
+                "  tmp=$(mktemp -d \"$HOME/.cyberorg-ai/unduh.XXXXXX\") || return 1\n" +
+                "  ok=0\n" +
+                "  echo \"[Cyberorg AI] CPU terdeteksi: varian $variant. Mengunduh llama-server siap pakai (sekitar 10-14 MB)...\"\n" +
+                "  if curl -fL --retry 3 --connect-timeout 20 --max-time 900 --progress-bar -o \"$tmp/llama-server\" \"$PREBUILT_BASE/llama-server-$variant\" &&\n" +
+                "     curl -fsSL --retry 3 --connect-timeout 20 --max-time 60 -o \"$tmp/SHA256SUMS\" \"$PREBUILT_BASE/SHA256SUMS\"; then\n" +
+                "    want=$(awk -v f=\"llama-server-$variant\" '$2 == f { print $1 }' \"$tmp/SHA256SUMS\")\n" +
+                "    got=$(sha256sum \"$tmp/llama-server\" | awk '{ print $1 }')\n" +
+                "    if [ -z \"$want\" ] || [ \"$want\" != \"$got\" ]; then\n" +
+                "      echo \"[Cyberorg AI] Checksum unduhan tidak cocok, biner tidak dipakai.\"\n" +
+                "    else\n" +
+                "      chmod 755 \"$tmp/llama-server\"\n" +
+                "      if \"$tmp/llama-server\" --version >/dev/null 2>&1; then\n" +
+                "        mkdir -p \"$HOME/.cyberorg-ai/bin\" && mv -f \"$tmp/llama-server\" \"$HOME/.cyberorg-ai/bin/llama-server\" && ok=1\n" +
+                "      else\n" +
+                "        echo \"[Cyberorg AI] Biner hasil unduhan tidak bisa dijalankan di HP ini.\"\n" +
+                "      fi\n" +
+                "    fi\n" +
+                "  else\n" +
+                "    echo \"[Cyberorg AI] Unduhan gagal (cek koneksi internet).\"\n" +
+                "  fi\n" +
+                "  rm -f \"$tmp/llama-server\" \"$tmp/SHA256SUMS\"\n" +
+                "  rmdir \"$tmp\" 2>/dev/null || true\n" +
+                "  [ \"$ok\" -eq 1 ]\n" +
+                "}\n" +
                 "\n" +
                 "build_from_source() {\n" +
                 "  apt-get $APT_OPTS install git cmake clang ninja || return 1\n" +
@@ -203,16 +299,21 @@ public final class TermuxAiHostBridge implements AiHostBridge {
                 "\n" +
                 "{\n" +
                 "  (command -v termux-wake-lock >/dev/null 2>&1 && timeout 10 termux-wake-lock) || true\n" +
-                "  echo '[Cyberorg AI] Memperbarui daftar paket...'\n" +
-                "  apt-get update && apt-get $APT_OPTS full-upgrade && {\n" +
-                "    if apt-cache show llama-cpp >/dev/null 2>&1; then\n" +
-                "      echo '[Cyberorg AI] Memasang paket llama-cpp...'\n" +
-                "      apt-get $APT_OPTS install llama-cpp\n" +
-                "    else\n" +
-                "      echo '[Cyberorg AI] Paket llama-cpp tidak ada di repo ini, compile dari sumber (bisa lebih dari satu jam)...'\n" +
-                "      build_from_source\n" +
-                "    fi\n" +
-                "  }\n" +
+                "  if install_prebuilt; then\n" +
+                "    echo '[Cyberorg AI] llama-server siap dipakai.'\n" +
+                "  else\n" +
+                "    echo '[Cyberorg AI] Memakai cara pemasangan biasa (paket atau compile).'\n" +
+                "    echo '[Cyberorg AI] Memperbarui daftar paket...'\n" +
+                "    apt-get update && apt-get $APT_OPTS full-upgrade && {\n" +
+                "      if apt-cache show llama-cpp >/dev/null 2>&1; then\n" +
+                "        echo '[Cyberorg AI] Memasang paket llama-cpp...'\n" +
+                "        apt-get $APT_OPTS install llama-cpp\n" +
+                "      else\n" +
+                "        echo '[Cyberorg AI] Paket llama-cpp tidak ada di repo ini, compile dari sumber (bisa lebih dari satu jam)...'\n" +
+                "        build_from_source\n" +
+                "      fi\n" +
+                "    }\n" +
+                "  fi\n" +
                 "} 2>&1 | tee \"$HOME/.cyberorg-ai/install-llama.log\"\n" +
                 "rc=${PIPESTATUS[0]}\n" +
                 "(command -v termux-wake-unlock >/dev/null 2>&1 && timeout 10 termux-wake-unlock) || true\n" +
@@ -334,6 +435,12 @@ public final class TermuxAiHostBridge implements AiHostBridge {
                 }
                 if (exitFile.exists()) {
                     String code = readTail(exitFile, 32).trim();
+                    if ("132".equals(code) && discardPrebuiltLlamaServer(bin)) {
+                        postResult(callback, false, "Biner siap pakai ternyata tidak cocok dengan CPU HP ini (kode 132: "
+                            + "instruksi CPU tidak didukung), jadi sudah dihapus. Ketuk Pasang llama.cpp lagi untuk "
+                            + "memasang lewat paket atau compile.");
+                        return;
+                    }
                     postResult(callback, false, "llama-server berhenti" + describeExitCode(code)
                         + ". " + lastLogLine(logFile, true) + " Log: ~/.cyberorg-ai/llama-server.log");
                     return;
@@ -412,12 +519,40 @@ public final class TermuxAiHostBridge implements AiHostBridge {
         mContext.startActivity(intent);
     }
 
+    @NonNull
+    private static File prebuiltLlamaServerFile() {
+        return new File(TermuxConstants.TERMUX_HOME_DIR_PATH, ".cyberorg-ai/bin/llama-server");
+    }
+
+    /**
+     * Kalau biner yang crash dengan SIGILL (kode 132) adalah biner siap pakai hasil unduhan, hapus biner itu
+     * dan buat penanda ~/.cyberorg-ai/no-prebuilt supaya pemasangan berikutnya memakai cara lama (paket atau
+     * compile) dan tidak mengunduh biner yang sama lagi. Mengembalikan true kalau itu yang terjadi.
+     */
+    private static boolean discardPrebuiltLlamaServer(@NonNull File bin) {
+        File prebuilt = prebuiltLlamaServerFile();
+        if (!bin.getAbsolutePath().equals(prebuilt.getAbsolutePath())) {
+            return false;
+        }
+        File marker = new File(TermuxConstants.TERMUX_HOME_DIR_PATH, ".cyberorg-ai/no-prebuilt");
+        try {
+            //noinspection ResultOfMethodCallIgnored
+            marker.createNewFile();
+        } catch (Exception ignored) {
+            // Tanpa penanda, pemasangan berikutnya hanya akan mencoba unduhan itu lagi.
+        }
+        return prebuilt.delete();
+    }
+
     @Nullable
     private File findLlamaServerBinary() {
         File[] candidates = new File[] {
             new File(TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH, "llama-server"),
             new File(TermuxConstants.TERMUX_HOME_DIR_PATH, ".cyberorg-ai/llama.cpp/build/bin/llama-server"),
             new File(TermuxConstants.TERMUX_HOME_DIR_PATH, ".local/bin/llama-server"),
+            // Biner siap pakai hasil unduhan. Sengaja paling akhir: build sendiri/paket yang sudah ada
+            // (mungkin dioptimasi untuk CPU ini) tetap diprioritaskan.
+            prebuiltLlamaServerFile(),
         };
         for (File candidate : candidates) {
             if (candidate.exists() && candidate.canExecute()) {
