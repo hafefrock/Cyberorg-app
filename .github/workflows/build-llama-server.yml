@@ -1,0 +1,83 @@
+name: Build llama-server (Android)
+
+# Logika build ada di ci/build-llama-server.sh dan ci/publish-llama-server.sh (varian CPU dijelaskan di sana).
+# Hasil diterbitkan ke release "llama-server" hanya dari push ke master atau pemicu manual;
+# pull request hanya membangun dan memeriksa hasil.
+
+on:
+  workflow_dispatch:
+    inputs:
+      llama_cpp_tag:
+        description: Tag rilis llama.cpp (github.com/ggml-org/llama.cpp/releases), contoh b13357
+        required: true
+        default: "b13357"
+        type: string
+  push:
+    branches:
+      - main
+      - master
+    paths:
+      - ".github/workflows/build-llama-server.yml"
+      - "ci/*llama-server.sh"
+  pull_request:
+    paths:
+      - ".github/workflows/build-llama-server.yml"
+      - "ci/*llama-server.sh"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-llama-server-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # Nilai bawaan untuk push dan pull request (input hanya ada pada pemicu manual); samakan dengan default di atas.
+  LLAMA_CPP_TAG: ${{ inputs.llama_cpp_tag || 'b13357' }}
+
+jobs:
+  build:
+    name: Build (${{ matrix.variant }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [arm64-base, arm64-dotprod, arm64-i8mm, arm32-neon]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build
+        run: bash ci/build-llama-server.sh "${{ matrix.variant }}"
+
+      - name: Upload hasil sementara
+        uses: actions/upload-artifact@v4
+        with:
+          name: llama-server-${{ matrix.variant }}
+          path: llama-server-${{ matrix.variant }}
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    name: Publish ke release llama-server
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Ambil hasil build
+        uses: actions/download-artifact@v4
+        with:
+          pattern: llama-server-*
+          merge-multiple: true
+          path: out
+
+      - name: Publish
+        run: bash ci/publish-llama-server.sh
+        
