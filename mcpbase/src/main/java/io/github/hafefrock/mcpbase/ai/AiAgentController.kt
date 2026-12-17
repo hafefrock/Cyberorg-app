@@ -764,7 +764,8 @@ class AiAgentController(
               onStatusUpdate = { statusMsg ->
                 _uiState.update { it.copy(generationStatusText = statusMsg) }
               },
-              onStream = if (isLocal) onStream else null,
+              // Streaming: model lokal dan agen Antigravity (teks muncul bertahap di layar).
+              onStream = if (isLocal || cfg.cloudPreset == AiProviderPreset.ANTIGRAVITY) onStream else null,
             )
           } finally {
             generationTicker?.cancel()
@@ -792,6 +793,8 @@ class AiAgentController(
             break
           }
 
+          // Teks yang sempat tampil bertahap adalah catatan sebelum memanggil alat, bukan jawaban akhir.
+          _streamingText.value = ""
           turns.add(AiConversationTurn.Assistant(response.text, response.toolCalls))
 
           for (call in response.toolCalls) {

@@ -5,10 +5,7 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
-import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -83,6 +80,13 @@ class AiHttpClient {
   @Volatile
   private var activeConnection: HttpURLConnection? = null
 
+  /** Klien agen terkelola Antigravity (Interactions API). Koneksi streaming-nya ikut bisa diputus lewat [cancelActiveRequest]. */
+  private val antigravity = AiAntigravityClient(
+    json = json,
+    formatError = { status, body -> formatHttpError(status, body) },
+    trackConnection = { activeConnection = it },
+  )
+
   /**
    * Memutus permintaan streaming yang sedang berjalan. Saat koneksi putus, llama-server berhenti
    * menghitung jawaban, jadi tombol Hentikan benar-benar melepas CPU. Panggil dari thread latar belakang.
@@ -106,7 +110,7 @@ class AiHttpClient {
     onStream: ((AiStreamUpdate) -> Unit)? = null,
   ): AiCompletionResponse = withContext(Dispatchers.IO) {
     when (style) {
-      AiApiStyle.ANTIGRAVITY -> callAntigravityInteractions(
+      AiApiStyle.ANTIGRAVITY -> antigravity.complete(
         baseUrl = baseUrl,
         apiKey = apiKey,
         agentOrModel = model,
@@ -116,6 +120,7 @@ class AiHttpClient {
         previousInteractionId = previousInteractionId,
         environmentId = environmentId,
         onStatusUpdate = onStatusUpdate,
+        onStream = onStream,
       )
       AiApiStyle.GEMINI -> callGemini(baseUrl, apiKey, model, systemPrompt, turns, tools)
       AiApiStyle.OPENAI_COMPAT -> {
@@ -140,6 +145,9 @@ class AiHttpClient {
     model: String,
     isLocalServer: Boolean = false,
   ): AiConnectionTestResult {
+    if (style == AiApiStyle.ANTIGRAVITY) {
+      return withContext(Dispatchers.IO) { antigravity.testKey(baseUrl, apiKey, model) }
+    }
     return try {
       val response = generateCompletion(
         style = style,
@@ -156,292 +164,6 @@ class AiHttpClient {
     } catch (t: Throwable) {
       AiConnectionTestResult(false, t.message ?: "Gagal terhubung ke server AI.")
     }
-  }
-
-  private suspend fun callAntigravityInteractions(
-    baseUrl: String,
-    apiKey: String,
-    agentOrModel: String,
-    systemPrompt: String,
-    turns: List<AiConversationTurn>,
-    tools: List<McpToolDefinition>,
-    previousInteractionId: String,
-    environmentId: String,
-    onStatusUpdate: (String) -> Unit,
-  ): AiCompletionResponse {
-    val cleanBase = baseUrl.trimEnd('/')
-    val endpoint = "$cleanBase/interactions"
-    val targetId = agentOrModel.trim().ifEmpty { "antigravity-preview-09-2026" }
-    val isManagedAgent = targetId.contains("antigravity", ignoreCase = true)
-
-    val trailingToolResults = collectTrailingToolResults(turns)
-    val latestUserText = turns.lastOrNull { it is AiConversationTurn.User }?.let {
-      (it as AiConversationTurn.User).text
-    }.orEmpty()
-
-    val bodyObj = buildAntigravityPayload(
-      targetId = targetId,
-      isManagedAgent = isManagedAgent,
-      systemPrompt = systemPrompt,
-      latestUserText = latestUserText,
-      trailingToolResults = trailingToolResults,
-      tools = tools,
-      previousInteractionId = previousInteractionId,
-      environmentId = environmentId,
-      includeTools = tools.isNotEmpty(),
-    )
-
-    val headers = buildMap {
-      if (apiKey.isNotBlank()) put("x-goog-api-key", apiKey.trim())
-    }
-
-    var raw = try {
-      postJson(
-        url = endpoint,
-        headers = headers,
-        jsonBody = json.encodeToString(JsonObject.serializer(), bodyObj),
-        readTimeoutMs = 120_000,
-      )
-    } catch (ex: AiHttpException) {
-      if (tools.isNotEmpty() && ex.statusCode == 400) {
-        // Fallback: retry without client function declarations or stale interaction id if rejected
-        val fallbackBody = buildAntigravityPayload(
-          targetId = targetId,
-          isManagedAgent = isManagedAgent,
-          systemPrompt = systemPrompt,
-          latestUserText = latestUserText,
-          trailingToolResults = trailingToolResults,
-          tools = emptyList(),
-          previousInteractionId = "",
-          environmentId = "",
-          includeTools = false,
-        )
-        postJson(
-          url = endpoint,
-          headers = headers,
-          jsonBody = json.encodeToString(JsonObject.serializer(), fallbackBody),
-          readTimeoutMs = 120_000,
-        )
-      } else {
-        throw ex
-      }
-    }
-
-    var root = json.parseToJsonElement(raw).jsonObject
-    var interactionId = (root["id"] as? JsonPrimitive)?.contentOrNull.orEmpty()
-    var resolvedEnvId = (root["environment_id"] as? JsonPrimitive)?.contentOrNull ?: environmentId
-    var status = (root["status"] as? JsonPrimitive)?.contentOrNull.orEmpty().lowercase()
-
-    // Poll async background Interactions until completed / requires_action / failed
-    var pollCount = 0
-    while (interactionId.isNotBlank() &&
-      status in setOf("in_progress", "running", "queued", "pending") &&
-      pollCount < 80
-    ) {
-      coroutineContext.ensureActive()
-      pollCount++
-      onStatusUpdate(
-        if (isManagedAgent) {
-          "Antigravity bekerja di sandbox… (${pollCount * 1500 / 1000}d)"
-        } else {
-          "Memproses interaksi Gemini… (${pollCount * 1500 / 1000}d)"
-        },
-      )
-      delay(1500L)
-      val pollUrl = "$cleanBase/interactions/${URLEncoder.encode(interactionId, "UTF-8")}"
-      raw = getJson(pollUrl, headers)
-      root = json.parseToJsonElement(raw).jsonObject
-      status = (root["status"] as? JsonPrimitive)?.contentOrNull.orEmpty().lowercase()
-      val envUpdate = (root["environment_id"] as? JsonPrimitive)?.contentOrNull
-      if (!envUpdate.isNullOrBlank()) resolvedEnvId = envUpdate
-    }
-
-    if (status == "failed" || status == "error") {
-      val errObj = root["error"] as? JsonObject
-      val errMsg = (errObj?.get("message") as? JsonPrimitive)?.contentOrNull
-        ?: (root["message"] as? JsonPrimitive)?.contentOrNull
-        ?: "Interaksi Antigravity gagal ($status)."
-      throw AiHttpException(500, errMsg)
-    }
-
-    return parseAntigravityResponse(root, interactionId, resolvedEnvId)
-  }
-
-  private fun buildAntigravityPayload(
-    targetId: String,
-    isManagedAgent: Boolean,
-    systemPrompt: String,
-    latestUserText: String,
-    trailingToolResults: List<AiConversationTurn.ToolResult>,
-    tools: List<McpToolDefinition>,
-    previousInteractionId: String,
-    environmentId: String,
-    includeTools: Boolean,
-  ): JsonObject = buildJsonObject {
-    if (isManagedAgent) {
-      put("agent", targetId)
-      put("environment", "remote")
-      if (environmentId.isNotBlank()) {
-        put("environment_id", environmentId)
-      }
-      put("background", true)
-    } else {
-      put("model", targetId)
-    }
-
-    if (previousInteractionId.isNotBlank()) {
-      put("previous_interaction_id", previousInteractionId)
-    }
-
-    if (trailingToolResults.isNotEmpty()) {
-      put(
-        "input",
-        buildJsonArray {
-          trailingToolResults.forEach { tr ->
-            add(
-              buildJsonObject {
-                put("type", "function_result")
-                put("name", tr.toolName)
-                put("call_id", tr.callId)
-                put(
-                  "result",
-                  buildJsonArray {
-                    add(
-                      buildJsonObject {
-                        put("type", "text")
-                        put("text", tr.output)
-                      },
-                    )
-                  },
-                )
-              },
-            )
-          }
-        },
-      )
-    } else {
-      val promptWithContext = if (previousInteractionId.isBlank() && systemPrompt.isNotBlank()) {
-        "[Instruksi Sistem Cyberorg]\n$systemPrompt\n\n[Permintaan Pengguna]\n$latestUserText"
-      } else {
-        latestUserText
-      }
-      put("input", promptWithContext)
-    }
-
-    if (includeTools && tools.isNotEmpty()) {
-      put(
-        "tools",
-        buildJsonArray {
-          tools.forEach { tool ->
-            add(
-              buildJsonObject {
-                put("type", "function")
-                put("name", tool.name)
-                put("description", tool.description)
-                put("parameters", sanitizeSchemaForGemini(tool.inputSchema))
-              },
-            )
-          }
-        },
-      )
-    }
-  }
-
-  private fun parseAntigravityResponse(
-    root: JsonObject,
-    interactionId: String,
-    environmentId: String,
-  ): AiCompletionResponse {
-    val textBuilder = StringBuilder()
-    val toolCalls = mutableListOf<AiToolRequest>()
-
-    fun appendText(value: String?) {
-      if (value.isNullOrBlank()) return
-      if (textBuilder.isNotEmpty()) textBuilder.append("\n\n")
-      textBuilder.append(value.trim())
-    }
-
-    fun inspectItems(arr: JsonArray?) {
-      if (arr == null) return
-      arr.forEachIndexed { idx, elem ->
-        val item = elem as? JsonObject ?: return@forEachIndexed
-        val type = (item["type"] as? JsonPrimitive)?.contentOrNull.orEmpty()
-        when (type) {
-          "text" -> appendText((item["text"] as? JsonPrimitive)?.contentOrNull)
-          "model_output" -> {
-            val contentArr = item["content"] as? JsonArray
-            contentArr?.forEach { subElem ->
-              val subObj = subElem as? JsonObject ?: return@forEach
-              if ((subObj["type"] as? JsonPrimitive)?.contentOrNull == "text") {
-                appendText((subObj["text"] as? JsonPrimitive)?.contentOrNull)
-              }
-            }
-            appendText((item["text"] as? JsonPrimitive)?.contentOrNull)
-          }
-          "function_call" -> {
-            val callId = (item["id"] as? JsonPrimitive)?.contentOrNull
-              ?: (item["call_id"] as? JsonPrimitive)?.contentOrNull
-              ?: "ag_call_${System.currentTimeMillis()}_$idx"
-            val name = (item["name"] as? JsonPrimitive)?.contentOrNull.orEmpty()
-            val argsObj = (item["arguments"] as? JsonObject) ?: JsonObject(emptyMap())
-            if (name.isNotEmpty()) {
-              toolCalls.add(
-                AiToolRequest(
-                  callId = callId,
-                  toolName = name,
-                  argumentsJson = json.encodeToString(JsonObject.serializer(), argsObj),
-                  argumentsObject = argsObj,
-                ),
-              )
-            }
-          }
-          else -> {
-            // Also extract any text field if present on output wrapper
-            val maybeText = (item["text"] as? JsonPrimitive)?.contentOrNull
-            if (!maybeText.isNullOrBlank()) appendText(maybeText)
-          }
-        }
-      }
-    }
-
-    val outputsArr = root["outputs"] as? JsonArray
-    val stepsArr = root["steps"] as? JsonArray
-    if (outputsArr != null) inspectItems(outputsArr)
-    if (stepsArr != null) {
-      // Avoid duplicating final text if outputs already gave the final text, unless only steps had function_call/text
-      if (textBuilder.isEmpty() || toolCalls.isEmpty()) {
-        val beforeLen = textBuilder.length
-        inspectItems(stepsArr)
-        if (beforeLen > 0 && textBuilder.length > beforeLen) {
-          // Keep outputs primary text when outputs was non-empty
-          textBuilder.setLength(beforeLen)
-        }
-      }
-    }
-    if (textBuilder.isEmpty()) {
-      appendText((root["output_text"] as? JsonPrimitive)?.contentOrNull)
-    }
-
-    return AiCompletionResponse(
-      text = textBuilder.toString(),
-      toolCalls = toolCalls,
-      interactionId = interactionId,
-      environmentId = environmentId,
-    )
-  }
-
-  private fun collectTrailingToolResults(turns: List<AiConversationTurn>): List<AiConversationTurn.ToolResult> {
-    if (turns.isEmpty()) return emptyList()
-    val results = mutableListOf<AiConversationTurn.ToolResult>()
-    for (i in turns.lastIndex downTo 0) {
-      val t = turns[i]
-      if (t is AiConversationTurn.ToolResult) {
-        results.add(0, t)
-      } else {
-        break
-      }
-    }
-    return results
   }
 
   private fun callGemini(
@@ -934,25 +656,26 @@ class AiHttpClient {
       else -> "HTTP $statusCode: ${parsedMessage ?: body.take(260)}"
     }
   }
-
-  private fun sanitizeSchemaForGemini(element: JsonElement): JsonElement {
-    return when (element) {
-      is JsonObject -> buildJsonObject {
-        element.forEach { (key, value) ->
-          if (key != "additionalProperties" && key != "\$schema") {
-            put(key, sanitizeSchemaForGemini(value))
-          }
-        }
-      }
-      is JsonArray -> buildJsonArray {
-        element.forEach { add(sanitizeSchemaForGemini(it)) }
-      }
-      else -> element
-    }
-  }
 }
 
 class AiHttpException(
   val statusCode: Int,
   override val message: String,
 ) : Exception(message)
+
+/** Membuang kata kunci skema yang ditolak Gemini/Antigravity (additionalProperties, $schema). */
+internal fun sanitizeSchemaForGemini(element: JsonElement): JsonElement {
+  return when (element) {
+    is JsonObject -> buildJsonObject {
+      element.forEach { (key, value) ->
+        if (key != "additionalProperties" && key != "\$schema") {
+          put(key, sanitizeSchemaForGemini(value))
+        }
+      }
+    }
+    is JsonArray -> buildJsonArray {
+      element.forEach { add(sanitizeSchemaForGemini(it)) }
+    }
+    else -> element
+  }
+}
