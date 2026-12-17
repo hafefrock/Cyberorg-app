@@ -187,6 +187,17 @@ class AiThreadStore(context: Context) {
               isError = (tObj["isError"] as? JsonPrimitive)?.booleanOrNull ?: false,
             )
           }
+          val attachmentsArr = mObj["attachments"] as? JsonArray ?: JsonArray(emptyList())
+          val attachments = attachmentsArr.mapNotNull { aElem ->
+            val aObj = aElem as? JsonObject ?: return@mapNotNull null
+            val path = (aObj["path"] as? JsonPrimitive)?.contentOrNull ?: return@mapNotNull null
+            AiAttachment(
+              name = (aObj["name"] as? JsonPrimitive)?.contentOrNull.orEmpty().ifBlank { "lampiran" },
+              mimeType = (aObj["mimeType"] as? JsonPrimitive)?.contentOrNull.orEmpty(),
+              path = path,
+              isImage = (aObj["isImage"] as? JsonPrimitive)?.booleanOrNull ?: false,
+            )
+          }
           AiMessage(
             id = msgId,
             role = role,
@@ -195,6 +206,7 @@ class AiThreadStore(context: Context) {
             engineLabel = engine,
             toolTraces = traces,
             isError = isErr,
+            attachments = attachments,
           )
         }
         AiChatThread(
@@ -237,6 +249,23 @@ class AiThreadStore(context: Context) {
                         put("timestampMs", msg.timestampMs)
                         put("engineLabel", msg.engineLabel)
                         put("isError", msg.isError)
+                        if (msg.attachments.isNotEmpty()) {
+                          put(
+                            "attachments",
+                            buildJsonArray {
+                              msg.attachments.forEach { att ->
+                                add(
+                                  buildJsonObject {
+                                    put("name", att.name)
+                                    put("mimeType", att.mimeType)
+                                    put("path", att.path)
+                                    put("isImage", att.isImage)
+                                  },
+                                )
+                              }
+                            },
+                          )
+                        }
                         if (msg.toolTraces.isNotEmpty()) {
                           put(
                             "toolTraces",

@@ -193,6 +193,17 @@ data class AiToolExecutionTrace(
   val isError: Boolean,
 )
 
+/**
+ * Berkas yang dilampirkan pengguna ke sebuah pesan. Salinannya disimpan di folder privat aplikasi
+ * ([path]); gambar sudah diperkecil, file teks disisipkan ke prompt saat dikirim.
+ */
+data class AiAttachment(
+  val name: String,
+  val mimeType: String,
+  val path: String,
+  val isImage: Boolean,
+)
+
 data class AiMessage(
   val id: String,
   val role: AiMessageRole,
@@ -201,6 +212,7 @@ data class AiMessage(
   val engineLabel: String = "",
   val toolTraces: List<AiToolExecutionTrace> = emptyList(),
   val isError: Boolean = false,
+  val attachments: List<AiAttachment> = emptyList(),
 )
 
 data class AiChatThread(
@@ -243,6 +255,8 @@ data class AiUiState(
   val connectionTestResult: AiConnectionTestResult? = null,
   val isTestingConnection: Boolean = false,
   val statusBanner: String? = null,
+  /** Lampiran yang sudah dipilih tetapi belum dikirim (ikut terkirim bersama pesan berikutnya). */
+  val pendingAttachments: List<AiAttachment> = emptyList(),
 ) {
   val activeThread: AiChatThread?
     get() = threads.firstOrNull { it.id == activeThreadId } ?: threads.firstOrNull()
