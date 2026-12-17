@@ -20,8 +20,14 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 
+/** Gambar yang ikut dikirim bersama pesan pengguna (isi dalam base64, tanpa awalan data:). */
+data class AiImagePart(val mimeType: String, val base64: String)
+
 sealed class AiConversationTurn {
-  data class User(val text: String) : AiConversationTurn()
+  data class User(
+    val text: String,
+    val images: List<AiImagePart> = emptyList(),
+  ) : AiConversationTurn()
 
   data class Assistant(
     val text: String,
@@ -43,6 +49,13 @@ data class AiToolRequest(
   val argumentsObject: JsonObject,
 )
 
+/**
+ * Satu langkah yang dikerjakan agen di sandbox cloud (menjalankan kode, mencari web, membaca halaman,
+ * memakai berkas), diringkas untuk ditampilkan. [key] dipakai untuk membuang langkah ganda bila
+ * langkah yang sama muncul lagi pada respons berikutnya.
+ */
+data class AiAgentStep(val key: String, val trace: AiToolExecutionTrace)
+
 data class AiCompletionResponse(
   val text: String,
   val toolCalls: List<AiToolRequest>,
@@ -52,6 +65,8 @@ data class AiCompletionResponse(
   val tokensPerSecond: Double = 0.0,
   /** Jumlah token jawaban yang dihasilkan server lokal; 0 bila tidak diketahui. */
   val generatedTokens: Int = 0,
+  /** Langkah agen Antigravity di sandbox pada respons ini; kosong untuk mesin lain. */
+  val agentSteps: List<AiAgentStep> = emptyList(),
 )
 
 /** Kemajuan jawaban yang sedang ditulis server lokal (streaming): teks sejauh ini dan jumlah token. */
