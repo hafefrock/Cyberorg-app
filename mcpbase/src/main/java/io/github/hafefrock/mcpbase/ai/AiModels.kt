@@ -236,6 +236,19 @@ data class AiConnectionTestResult(
   val message: String,
 )
 
+/**
+ * Keadaan dialog "Berkas sandbox": daftar berkas hasil kerja agen di sandbox Antigravity milik percakapan
+ * aktif. [savingPath] berisi path berkas yang sedang diunduh ke HP (null bila tidak ada).
+ */
+data class AiSandboxFilesState(
+  val environmentId: String,
+  val isLoading: Boolean = false,
+  val files: List<AiSandboxFile> = emptyList(),
+  val omitted: Int = 0,
+  val error: String? = null,
+  val savingPath: String? = null,
+)
+
 data class AiUiState(
   val config: AiConfig = AiConfig(),
   val apiKeyConfiguredByProvider: Map<String, Boolean> = emptyMap(),

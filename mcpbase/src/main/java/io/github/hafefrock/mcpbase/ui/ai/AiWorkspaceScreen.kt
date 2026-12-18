@@ -46,20 +46,24 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Forum
+import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Terminal
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -78,6 +82,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -91,6 +96,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -105,7 +111,12 @@ import io.github.hafefrock.mcpbase.ai.AiEngineMode
 import io.github.hafefrock.mcpbase.ai.AiMessage
 import io.github.hafefrock.mcpbase.ai.AiMessageRole
 import io.github.hafefrock.mcpbase.ai.AiPendingToolApproval
+import io.github.hafefrock.mcpbase.ai.AiProviderPreset
+import io.github.hafefrock.mcpbase.ai.AiSandboxFile
+import io.github.hafefrock.mcpbase.ai.AiSandboxFilesController
+import io.github.hafefrock.mcpbase.ai.AiSandboxFilesState
 import io.github.hafefrock.mcpbase.ai.AiUiState
+import io.github.hafefrock.mcpbase.ai.formatSandboxFileSize
 import io.github.hafefrock.mcpbase.ui.theme.AppTheme
 import io.github.hafefrock.mcpbase.ui.theme.CyberShapes
 import io.github.hafefrock.mcpbase.ui.theme.JetBrainsMonoFontFamily
@@ -156,6 +167,37 @@ fun AiWorkspaceScreen(
   val onSaveCode: (String, String) -> Unit = { language, code ->
     pendingSaveText = code
     saveFileLauncher.launch(suggestedCodeFileName(language))
+  }
+
+  // "Berkas sandbox": pengguna memilih lokasi simpan lewat pemilih berkas sistem, lalu berkas diunduh
+  // langsung ke sana (tidak lewat memori).
+  val appContext = LocalContext.current.applicationContext
+  val sandboxController = remember(controller) { AiSandboxFilesController(appContext, scope) }
+  val sandboxDialogState by sandboxController.state.collectAsStateWithLifecycle()
+  LaunchedEffect(sandboxController) {
+    sandboxController.messages.collect { snackbarHostState.showSnackbar(it) }
+  }
+  var pendingSandboxFile by remember { mutableStateOf<AiSandboxFile?>(null) }
+  val saveSandboxFileLauncher = rememberLauncherForActivityResult(
+    contract = ActivityResultContracts.CreateDocument("application/octet-stream"),
+  ) { uri ->
+    val file = pendingSandboxFile
+    pendingSandboxFile = null
+    if (uri != null && file != null) {
+      sandboxController.save(file, uri)
+    }
+  }
+  val sandboxDialog = sandboxDialogState
+  if (sandboxDialog != null) {
+    AiSandboxFilesDialog(
+      state = sandboxDialog,
+      onClose = { sandboxController.close() },
+      onRefresh = { sandboxController.refresh() },
+      onSave = { file ->
+        pendingSandboxFile = file
+        saveSandboxFileLauncher.launch(file.name)
+      },
+    )
   }
 
   val activeMessages = uiState.activeThread?.messages.orEmpty()
@@ -358,6 +400,20 @@ fun AiWorkspaceScreen(
                 },
                 modifier = Modifier.testTag("ai_settings_button"),
               )
+              if (uiState.config.engineMode == AiEngineMode.CLOUD &&
+                uiState.config.cloudPreset == AiProviderPreset.ANTIGRAVITY &&
+                uiState.activeThread?.antigravityEnvId.orEmpty().isNotBlank()
+              ) {
+                DropdownMenuItem(
+                  text = { Text("Berkas Sandbox") },
+                  leadingIcon = { Icon(Icons.Rounded.FolderOpen, contentDescription = null) },
+                  onClick = {
+                    showMenu = false
+                    sandboxController.open(uiState.activeThread?.antigravityEnvId.orEmpty())
+                  },
+                  modifier = Modifier.testTag("ai_sandbox_files_button"),
+                )
+              }
               HorizontalDivider(color = colorScheme.outline.copy(alpha = 0.45f))
               Text(
                 text = when {
@@ -611,6 +667,130 @@ fun AiWorkspaceScreen(
           }
         }
         Spacer(Modifier.height(12.dp))
+      }
+    }
+  }
+}
+
+/** Daftar berkas hasil kerja agen di sandbox; ketuk ikon simpan untuk mengunduhnya ke HP. */
+@Composable
+private fun AiSandboxFilesDialog(
+  state: AiSandboxFilesState,
+  onClose: () -> Unit,
+  onRefresh: () -> Unit,
+  onSave: (AiSandboxFile) -> Unit,
+) {
+  val colorScheme = MaterialTheme.colorScheme
+  val error = state.error
+  AlertDialog(
+    onDismissRequest = onClose,
+    title = { Text("Berkas sandbox") },
+    text = {
+      Column(modifier = Modifier.fillMaxWidth()) {
+        when {
+          state.isLoading -> {
+            Row(
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+              CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+              Text("Memuat daftar berkas…", style = MaterialTheme.typography.bodyMedium)
+            }
+          }
+          error != null -> {
+            Text(error, style = MaterialTheme.typography.bodyMedium, color = colorScheme.error)
+          }
+          state.files.isEmpty() -> {
+            Text(
+              "Belum ada berkas di sandbox. Minta agen membuat berkas (misalnya \"simpan hasilnya ke file\"), lalu muat ulang.",
+              style = MaterialTheme.typography.bodyMedium,
+              color = colorScheme.onSurfaceVariant,
+            )
+          }
+          else -> {
+            LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp)) {
+              items(state.files, key = { it.path }) { file ->
+                AiSandboxFileRow(
+                  file = file,
+                  isSaving = state.savingPath == file.path,
+                  saveEnabled = state.savingPath == null,
+                  onSave = { onSave(file) },
+                )
+              }
+              if (state.omitted > 0) {
+                item(key = "ai_sandbox_omitted") {
+                  Text(
+                    "…dan ${state.omitted} berkas lain tidak ditampilkan.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp),
+                  )
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    confirmButton = { TextButton(onClick = onClose) { Text("Tutup") } },
+    dismissButton = {
+      TextButton(onClick = onRefresh, enabled = !state.isLoading) {
+        Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(6.dp))
+        Text("Muat ulang")
+      }
+    },
+  )
+}
+
+@Composable
+private fun AiSandboxFileRow(
+  file: AiSandboxFile,
+  isSaving: Boolean,
+  saveEnabled: Boolean,
+  onSave: () -> Unit,
+) {
+  val colorScheme = MaterialTheme.colorScheme
+  val folder = file.path.substringBeforeLast('/', missingDelimiterValue = "")
+  val detail = if (folder.isEmpty()) {
+    formatSandboxFileSize(file.sizeBytes)
+  } else {
+    "${formatSandboxFileSize(file.sizeBytes)} · $folder"
+  }
+  Row(
+    modifier = Modifier
+      .fillMaxWidth()
+      .padding(vertical = 4.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(8.dp),
+  ) {
+    Icon(
+      imageVector = Icons.Rounded.Description,
+      contentDescription = null,
+      tint = colorScheme.onSurfaceVariant,
+      modifier = Modifier.size(20.dp),
+    )
+    Column(modifier = Modifier.weight(1f)) {
+      Text(
+        text = file.name,
+        style = MaterialTheme.typography.bodyMedium,
+        fontWeight = FontWeight.SemiBold,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+      )
+      Text(
+        text = detail,
+        style = MaterialTheme.typography.labelSmall,
+        color = colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+      )
+    }
+    if (isSaving) {
+      CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+    } else {
+      IconButton(onClick = onSave, enabled = saveEnabled) {
+        Icon(Icons.Rounded.Save, contentDescription = "Simpan ${file.name} ke HP")
       }
     }
   }
