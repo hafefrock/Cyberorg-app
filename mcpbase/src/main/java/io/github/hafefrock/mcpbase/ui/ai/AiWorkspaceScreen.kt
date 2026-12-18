@@ -1,5 +1,7 @@
 package io.github.hafefrock.mcpbase.ui.ai
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -33,6 +35,7 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.AddComment
+import androidx.compose.material.icons.rounded.AttachFile
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.Check
@@ -40,12 +43,15 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Forum
+import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Stop
@@ -93,6 +99,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.hafefrock.mcpbase.ai.AiAgentController
+import io.github.hafefrock.mcpbase.ai.AiAttachment
 import io.github.hafefrock.mcpbase.ai.AiChatThread
 import io.github.hafefrock.mcpbase.ai.AiEngineMode
 import io.github.hafefrock.mcpbase.ai.AiMessage
@@ -124,6 +131,32 @@ fun AiWorkspaceScreen(
   var showThreadsSheet by rememberSaveable { mutableStateOf(false) }
   var showMenu by remember { mutableStateOf(false) }
   var showEngineMenu by remember { mutableStateOf(false) }
+
+  // Pemilih lampiran (gambar atau file teks/kode). Hasilnya disalin ke folder privat oleh controller.
+  val attachPickerLauncher = rememberLauncherForActivityResult(
+    contract = ActivityResultContracts.OpenDocument(),
+  ) { uri ->
+    if (uri != null) {
+      controller.addAttachment(uri)
+    }
+  }
+
+  // "Simpan" pada blok kode: pengguna memilih lokasi lewat pemilih berkas sistem, lalu kode ditulis ke sana.
+  // Sengaja remember biasa (bukan rememberSaveable): kode bisa besar dan tidak boleh membebani Bundle.
+  var pendingSaveText by remember { mutableStateOf<String?>(null) }
+  val saveFileLauncher = rememberLauncherForActivityResult(
+    contract = ActivityResultContracts.CreateDocument("application/octet-stream"),
+  ) { uri ->
+    val text = pendingSaveText
+    pendingSaveText = null
+    if (uri != null && text != null) {
+      controller.saveTextToUri(uri, text)
+    }
+  }
+  val onSaveCode: (String, String) -> Unit = { language, code ->
+    pendingSaveText = code
+    saveFileLauncher.launch(suggestedCodeFileName(language))
+  }
 
   val activeMessages = uiState.activeThread?.messages.orEmpty()
 
@@ -390,6 +423,7 @@ fun AiWorkspaceScreen(
                   onRunShellCode = { code ->
                     controller.runShellCodeInTerminal(code)
                   },
+                  onSaveCode = onSaveCode,
                 )
               }
               if (uiState.isGenerating && streamingText.isNotBlank()) {
@@ -408,6 +442,7 @@ fun AiWorkspaceScreen(
                     onRunShellCode = { code ->
                       controller.runShellCodeInTerminal(code)
                     },
+                    onSaveCode = onSaveCode,
                   )
                 }
               }
@@ -421,6 +456,14 @@ fun AiWorkspaceScreen(
             pending = pending,
             onApprove = { controller.approveToolCall(true) },
             onReject = { controller.approveToolCall(false) },
+          )
+        }
+
+        // Lampiran yang menunggu dikirim (bisa dihapus satu per satu sebelum kirim).
+        if (uiState.pendingAttachments.isNotEmpty()) {
+          AiPendingAttachmentsRow(
+            attachments = uiState.pendingAttachments,
+            onRemove = { controller.removePendingAttachment(it) },
           )
         }
 
@@ -447,6 +490,18 @@ fun AiWorkspaceScreen(
                 contentDescription = null,
                 modifier = Modifier.size(20.dp),
               )
+            },
+            trailingIcon = {
+              IconButton(
+                onClick = { attachPickerLauncher.launch(arrayOf("*/*")) },
+                modifier = Modifier.testTag("ai_attach_button"),
+              ) {
+                Icon(
+                  imageVector = Icons.Rounded.AttachFile,
+                  contentDescription = "Lampirkan file atau gambar",
+                  modifier = Modifier.size(20.dp),
+                )
+              }
             },
             maxLines = 5,
             shape = RoundedCornerShape(28.dp),
@@ -490,7 +545,7 @@ fun AiWorkspaceScreen(
                 promptInput = ""
                 controller.sendMessage(text)
               },
-              enabled = promptInput.isNotBlank(),
+              enabled = promptInput.isNotBlank() || uiState.pendingAttachments.isNotEmpty(),
               shape = CircleShape,
               contentPadding = PaddingValues(0.dp),
               modifier = Modifier
@@ -687,6 +742,7 @@ private fun AiMessageBubble(
   message: AiMessage,
   onCopyText: (String) -> Unit,
   onRunShellCode: (String) -> Unit,
+  onSaveCode: (String, String) -> Unit,
 ) {
   val colorScheme = MaterialTheme.colorScheme
   val isUser = message.role == AiMessageRole.USER
@@ -703,11 +759,32 @@ private fun AiMessageBubble(
           modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
           verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+          message.attachments.forEach { attachment ->
+            Row(
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+              Icon(
+                imageVector = if (attachment.isImage) Icons.Rounded.Image else Icons.Rounded.Description,
+                contentDescription = null,
+                tint = colorScheme.onPrimaryContainer,
+                modifier = Modifier.size(16.dp),
+              )
+              Text(
+                text = attachment.name,
+                style = MaterialTheme.typography.labelMedium,
+                color = colorScheme.onPrimaryContainer,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+              )
+            }
+          }
           AiMessageBlocks(
             message = message,
             isUser = true,
             onCopyText = onCopyText,
             onRunShellCode = onRunShellCode,
+            onSaveCode = onSaveCode,
           )
         }
       }
@@ -735,6 +812,7 @@ private fun AiMessageBubble(
               isUser = false,
               onCopyText = onCopyText,
               onRunShellCode = onRunShellCode,
+              onSaveCode = onSaveCode,
             )
           }
         }
@@ -744,6 +822,7 @@ private fun AiMessageBubble(
           isUser = false,
           onCopyText = onCopyText,
           onRunShellCode = onRunShellCode,
+          onSaveCode = onSaveCode,
         )
       }
 
@@ -776,7 +855,8 @@ private fun AiMessageBubble(
   }
 }
 
-// Hasil tool MCP dilipat jadi satu baris "Memakai N tool"; ketuk untuk melihat rinciannya.
+// Langkah yang dikerjakan agen (tool MCP di HP, kode di sandbox, pencarian web, dll.) dilipat jadi satu
+// baris "Menjalankan N langkah"; ketuk untuk melihat judul, argumen, dan hasil tiap langkah.
 @Composable
 private fun AiToolTraceSummary(message: AiMessage) {
   if (message.toolTraces.isNotEmpty()) {
@@ -801,9 +881,9 @@ private fun AiToolTraceSummary(message: AiMessage) {
         )
         Text(
           text = if (hasError) {
-            "Memakai ${message.toolTraces.size} tool · ada error"
+            "Menjalankan ${message.toolTraces.size} langkah · ada error"
           } else {
-            "Memakai ${message.toolTraces.size} tool"
+            "Menjalankan ${message.toolTraces.size} langkah"
           },
           style = MaterialTheme.typography.labelMedium,
           color = colorScheme.onSurfaceVariant,
@@ -829,24 +909,51 @@ private fun AiToolTraceSummary(message: AiMessage) {
               modifier = Modifier.fillMaxWidth(),
             ) {
               Row(
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
               ) {
                 Icon(
                   imageVector = if (trace.isError) Icons.Rounded.ErrorOutline else Icons.Rounded.CheckCircle,
                   contentDescription = null,
                   tint = if (trace.isError) colorScheme.error else colorScheme.primary,
-                  modifier = Modifier.size(14.dp),
+                  modifier = Modifier
+                    .padding(top = 2.dp)
+                    .size(14.dp),
                 )
-                Text(
-                  text = "${trace.toolName}: ${trace.outputSummary}",
-                  style = MaterialTheme.typography.labelSmall,
-                  fontFamily = JetBrainsMonoFontFamily,
-                  color = colorScheme.onSurfaceVariant,
-                  maxLines = 2,
-                  overflow = TextOverflow.Ellipsis,
-                )
+                Column(
+                  modifier = Modifier.weight(1f),
+                  verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                  Text(
+                    text = trace.toolName,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colorScheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                  )
+                  if (trace.argumentsSummary.isNotBlank()) {
+                    Text(
+                      text = trace.argumentsSummary,
+                      style = MaterialTheme.typography.labelSmall,
+                      fontFamily = JetBrainsMonoFontFamily,
+                      color = colorScheme.onSurfaceVariant,
+                      maxLines = 3,
+                      overflow = TextOverflow.Ellipsis,
+                    )
+                  }
+                  if (trace.outputSummary.isNotBlank()) {
+                    Text(
+                      text = trace.outputSummary,
+                      style = MaterialTheme.typography.labelSmall,
+                      fontFamily = JetBrainsMonoFontFamily,
+                      color = if (trace.isError) colorScheme.error else colorScheme.onSurfaceVariant,
+                      maxLines = 4,
+                      overflow = TextOverflow.Ellipsis,
+                    )
+                  }
+                }
               }
             }
           }
@@ -863,6 +970,7 @@ private fun AiMessageBlocks(
   isUser: Boolean,
   onCopyText: (String) -> Unit,
   onRunShellCode: (String) -> Unit,
+  onSaveCode: (String, String) -> Unit,
 ) {
   val colorScheme = MaterialTheme.colorScheme
   val blocks = remember(message.text) { parseMarkdownCodeBlocks(message.text) }
@@ -918,6 +1026,17 @@ private fun AiMessageBlocks(
                     tint = colorScheme.onSurface,
                   )
                 }
+                IconButton(
+                  onClick = { onSaveCode(block.language, block.code) },
+                  modifier = Modifier.size(28.dp),
+                ) {
+                  Icon(
+                    imageVector = Icons.Rounded.Save,
+                    contentDescription = "Simpan sebagai file",
+                    modifier = Modifier.size(14.dp),
+                    tint = colorScheme.onSurface,
+                  )
+                }
                 if (isRunnableShellBlock(block.language, block.code)) {
                   FilledTonalButton(
                     onClick = { onRunShellCode(block.code) },
@@ -953,6 +1072,87 @@ private fun AiMessageBlocks(
       }
     }
   }
+}
+
+// Lampiran yang sudah dipilih tetapi belum dikirim: satu chip per berkas dengan tombol hapus.
+@Composable
+private fun AiPendingAttachmentsRow(
+  attachments: List<AiAttachment>,
+  onRemove: (AiAttachment) -> Unit,
+) {
+  val colorScheme = MaterialTheme.colorScheme
+  Row(
+    modifier = Modifier
+      .fillMaxWidth()
+      .horizontalScroll(rememberScrollState())
+      .padding(horizontal = 12.dp, vertical = 4.dp),
+    horizontalArrangement = Arrangement.spacedBy(8.dp),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    attachments.forEach { attachment ->
+      Surface(
+        color = colorScheme.secondaryContainer,
+        shape = RoundedCornerShape(16.dp),
+      ) {
+        Row(
+          modifier = Modifier.padding(start = 10.dp),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+          Icon(
+            imageVector = if (attachment.isImage) Icons.Rounded.Image else Icons.Rounded.Description,
+            contentDescription = null,
+            tint = colorScheme.onSecondaryContainer,
+            modifier = Modifier.size(16.dp),
+          )
+          Text(
+            text = attachment.name,
+            style = MaterialTheme.typography.labelMedium,
+            color = colorScheme.onSecondaryContainer,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.widthIn(max = 180.dp),
+          )
+          IconButton(
+            onClick = { onRemove(attachment) },
+            modifier = Modifier.size(32.dp),
+          ) {
+            Icon(
+              imageVector = Icons.Rounded.Close,
+              contentDescription = "Hapus lampiran",
+              tint = colorScheme.onSecondaryContainer,
+              modifier = Modifier.size(14.dp),
+            )
+          }
+        }
+      }
+    }
+  }
+}
+
+// Nama berkas yang disarankan saat menyimpan blok kode; ekstensi diambil dari bahasa pada pagar kode.
+private fun suggestedCodeFileName(language: String): String {
+  val key = language.trim().substringBefore(' ').lowercase()
+  val extension = when (key) {
+    "python", "python3", "py" -> "py"
+    "bash", "sh", "shell", "zsh", "termux", "console", "terminal" -> "sh"
+    "json" -> "json"
+    "kotlin", "kt" -> "kt"
+    "java" -> "java"
+    "javascript", "js", "node" -> "js"
+    "typescript", "ts" -> "ts"
+    "html" -> "html"
+    "css" -> "css"
+    "csv" -> "csv"
+    "xml" -> "xml"
+    "yaml", "yml" -> "yml"
+    "markdown", "md" -> "md"
+    "sql" -> "sql"
+    "c" -> "c"
+    "cpp", "c++" -> "cpp"
+    else -> "txt"
+  }
+  return "kode.$extension"
 }
 
 @Composable
