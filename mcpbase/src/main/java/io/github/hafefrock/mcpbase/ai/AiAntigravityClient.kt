@@ -2,6 +2,7 @@ package io.github.hafefrock.mcpbase.ai
 
 import io.github.hafefrock.mcpbase.apps.McpToolDefinition
 import java.io.IOException
+import java.io.OutputStream
 import java.net.HttpURLConnection
 import java.net.SocketTimeoutException
 import java.net.URL
@@ -54,6 +55,23 @@ private const val AG_STEP_TEXT_LIMIT = 600
 
 /** Kesalahan yang bukan salah bentuk permintaan streaming, jadi mengulang tanpa streaming tidak menolong. */
 private val AG_NO_RETRY_STATUSES = setOf(401, 403, 429)
+
+/** Folder kerja agen di sandbox; berkas buatan agen biasanya ada di sini. */
+private const val AG_WORKSPACE_DIR = "workspace"
+
+/** Paling banyak berkas yang ditampilkan di daftar berkas sandbox. */
+private const val AG_MAX_LISTED_FILES = 100
+
+/** Folder bawaan alat/paket yang bukan hasil kerja agen, disembunyikan dari daftar berkas. */
+private val AG_HIDDEN_DIRS = setOf("node_modules", "__pycache__", "site-packages", "venv")
+
+private const val AG_SANDBOX_GONE =
+  "Sandbox tidak ditemukan. Google menyimpan sandbox sekitar 7 hari sejak terakhir aktif, lalu menghapusnya. " +
+    "Kirim pesan baru ke Antigravity untuk membuat sandbox baru."
+
+private const val AG_FILE_GONE =
+  "Berkas tidak ditemukan di sandbox. Mungkin sudah dihapus agen atau sandbox sudah dibersihkan Google. " +
+    "Muat ulang daftar berkas lalu coba lagi."
 
 private const val AG_INCOMPLETE_NOTE =
   "\n\n_(Agen berhenti sebelum selesai karena batas token atau waktu. Ketik “lanjutkan” untuk meneruskan.)_"
@@ -833,6 +851,136 @@ internal class AiAntigravityClient(
     val count = steps?.size ?: 0
     return "Antigravity: $label… ($count langkah, ${elapsedMs / 1000L} dtk)"
   }
+
+  // ---------------------------------------------------------------------------------------------
+  // Berkas di sandbox
+  // ---------------------------------------------------------------------------------------------
+
+  /**
+   * Daftar berkas milik agen di sandbox [environmentId]. Folder kerja agen (`workspace`) dibaca dulu;
+   * bila tidak ada atau kosong, seluruh sandbox dibaca. Folder tersembunyi (.git, node_modules, dan
+   * sejenisnya) dibuang, hasil diurutkan dari yang terbaru dan dibatasi [AG_MAX_LISTED_FILES].
+   */
+  fun listEnvironmentFiles(baseUrl: String, apiKey: String, environmentId: String): AiSandboxListing {
+    val headers = sandboxHeaders(apiKey)
+    val envBase = sandboxBase(baseUrl, environmentId)
+    val workspace = fetchSandboxListing("$envBase/files/$AG_WORKSPACE_DIR?recursive=true", headers)
+    val listed: List<AiSandboxFile> = if (workspace != null && workspace.isNotEmpty()) {
+      workspace
+    } else {
+      fetchSandboxListing("$envBase/files?recursive=true", headers)
+        ?: workspace
+        ?: throw AiHttpException(404, AG_SANDBOX_GONE)
+    }
+    val sorted = listed.sortedWith(
+      compareByDescending<AiSandboxFile> { it.modified }.thenBy { it.path },
+    )
+    return AiSandboxListing(
+      files = sorted.take(AG_MAX_LISTED_FILES),
+      omitted = (sorted.size - AG_MAX_LISTED_FILES).coerceAtLeast(0),
+    )
+  }
+
+  /**
+   * Mengunduh satu berkas sandbox ke [out] (tidak menutupnya) dan mengembalikan jumlah byte yang ditulis.
+   * Gagal dengan [AiHttpException] bila berkas lebih besar dari [maxBytes], sandbox sudah tidak ada,
+   * atau jaringan putus. Bisa dibatalkan lewat coroutine.
+   */
+  suspend fun downloadEnvironmentFile(
+    baseUrl: String,
+    apiKey: String,
+    environmentId: String,
+    path: String,
+    out: OutputStream,
+    maxBytes: Long,
+  ): Long {
+    val headers = sandboxHeaders(apiKey)
+    val encodedPath = encodeSandboxPath(path)
+    if (encodedPath.isEmpty()) throw AiHttpException(400, "Nama berkas tidak valid.")
+    val url = "${sandboxBase(baseUrl, environmentId)}/files/$encodedPath?alt=media"
+    val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+      requestMethod = "GET"
+      connectTimeout = 20_000
+      readTimeout = 60_000
+      headers.forEach { (k, v) -> setRequestProperty(k, v) }
+    }
+    try {
+      val code = conn.responseCode
+      if (code !in 200..299) {
+        val body = conn.errorStream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+        throw if (code == 404) AiHttpException(404, AG_FILE_GONE) else AiHttpException(code, formatError(code, body))
+      }
+      val declared = conn.getHeaderField("Content-Length")?.trim()?.toLongOrNull() ?: -1L
+      if (declared > maxBytes) throw AiHttpException(413, tooLargeMessage(maxBytes))
+      var total = 0L
+      conn.inputStream.use { input ->
+        val buffer = ByteArray(16 * 1024)
+        while (true) {
+          coroutineContext.ensureActive()
+          val n = input.read(buffer)
+          if (n < 0) break
+          total += n
+          if (total > maxBytes) throw AiHttpException(413, tooLargeMessage(maxBytes))
+          out.write(buffer, 0, n)
+        }
+      }
+      out.flush()
+      return total
+    } catch (ioe: IOException) {
+      throw AiHttpException(0, "Gagal mengunduh berkas: ${ioe.message ?: "koneksi terputus"}")
+    } finally {
+      conn.disconnect()
+    }
+  }
+
+  /** Daftar berkas dari satu alamat; null bila alamatnya tidak ada (404). */
+  private fun fetchSandboxListing(url: String, headers: Map<String, String>): List<AiSandboxFile>? {
+    val raw = try {
+      getJson(url, headers)
+    } catch (ex: AiHttpException) {
+      if (ex.statusCode == 404) return null
+      throw ex
+    }
+    val entries = parseObject(raw)["files"] as? JsonArray ?: return emptyList()
+    return entries.mapNotNull { element ->
+      val entry = element as? JsonObject ?: return@mapNotNull null
+      val type = (entry["type"] as? JsonPrimitive)?.contentOrNull.orEmpty()
+      if (!type.equals("FILE", ignoreCase = true)) return@mapNotNull null
+      val path = (entry["path"] as? JsonPrimitive)?.contentOrNull.orEmpty().trim().trim('/')
+      if (path.isEmpty() || isHiddenSandboxPath(path)) return@mapNotNull null
+      AiSandboxFile(
+        path = path,
+        name = path.substringAfterLast('/'),
+        // size_bytes datang sebagai string ("15"); angka biasa pun diterima.
+        sizeBytes = (entry["size_bytes"] as? JsonPrimitive)?.contentOrNull?.trim()?.toLongOrNull() ?: 0L,
+        mimeType = (entry["mime_type"] as? JsonPrimitive)?.contentOrNull.orEmpty(),
+        modified = (entry["modified"] as? JsonPrimitive)?.contentOrNull.orEmpty(),
+      )
+    }
+  }
+
+  private fun isHiddenSandboxPath(path: String): Boolean =
+    path.split('/').any { it.startsWith(".") || it in AG_HIDDEN_DIRS }
+
+  private fun sandboxHeaders(apiKey: String): Map<String, String> {
+    if (apiKey.isBlank()) throw AiHttpException(401, "API Key Antigravity belum diisi.")
+    return mapOf("x-goog-api-key" to apiKey.trim())
+  }
+
+  private fun sandboxBase(baseUrl: String, environmentId: String): String {
+    val id = environmentId.trim().removePrefix("environments/").trim('/')
+    if (id.isEmpty()) throw AiHttpException(404, "Percakapan ini belum punya sandbox.")
+    return "${baseUrl.trimEnd('/')}/environments/${URLEncoder.encode(id, "UTF-8")}"
+  }
+
+  /** Tiap segmen path di-encode sendiri supaya spasi dan karakter khusus aman, sedangkan `/` tetap pemisah. */
+  private fun encodeSandboxPath(path: String): String =
+    path.split('/')
+      .filter { it.isNotEmpty() && it != "." && it != ".." }
+      .joinToString("/") { URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
+
+  private fun tooLargeMessage(maxBytes: Long): String =
+    "Berkas lebih besar dari batas unduhan ${maxBytes / (1024L * 1024L)} MB."
 
   // ---------------------------------------------------------------------------------------------
   // HTTP
