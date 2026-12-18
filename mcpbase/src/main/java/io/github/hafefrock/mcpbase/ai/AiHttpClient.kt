@@ -2,6 +2,7 @@ package io.github.hafefrock.mcpbase.ai
 
 import io.github.hafefrock.mcpbase.apps.McpToolDefinition
 import java.io.IOException
+import java.io.OutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
@@ -68,6 +69,28 @@ data class AiCompletionResponse(
   /** Langkah agen Antigravity di sandbox pada respons ini; kosong untuk mesin lain. */
   val agentSteps: List<AiAgentStep> = emptyList(),
 )
+
+/** Satu berkas di sandbox Antigravity. [path] relatif terhadap akar sandbox; [modified] berformat waktu ISO. */
+data class AiSandboxFile(
+  val path: String,
+  val name: String,
+  val sizeBytes: Long,
+  val mimeType: String,
+  val modified: String,
+)
+
+/** Daftar berkas sandbox; [omitted] adalah jumlah berkas lain yang tidak ditampilkan karena melewati batas daftar. */
+data class AiSandboxListing(val files: List<AiSandboxFile>, val omitted: Int = 0)
+
+/** Ukuran berkas yang mudah dibaca, misalnya "512 B", "1,5 KB", "2,0 MB". */
+fun formatSandboxFileSize(bytes: Long): String = when {
+  bytes < 1024L -> "$bytes B"
+  bytes < 1024L * 1024L -> "%.1f KB".format(bytes / 1024.0)
+  else -> "%.1f MB".format(bytes / (1024.0 * 1024.0))
+}
+
+/** Batas ukuran satu berkas sandbox yang diunduh ke HP. */
+const val AI_SANDBOX_MAX_DOWNLOAD_BYTES = 50L * 1024L * 1024L
 
 /** Kemajuan jawaban yang sedang ditulis server lokal (streaming): teks sejauh ini dan jumlah token. */
 data class AiStreamUpdate(val text: String, val tokens: Int)
@@ -151,6 +174,22 @@ class AiHttpClient {
         }
       }
     }
+  }
+
+  /** Daftar berkas hasil kerja agen di sandbox Antigravity [environmentId]. */
+  suspend fun listSandboxFiles(baseUrl: String, apiKey: String, environmentId: String): AiSandboxListing =
+    withContext(Dispatchers.IO) { antigravity.listEnvironmentFiles(baseUrl, apiKey, environmentId) }
+
+  /** Mengunduh satu berkas sandbox ke [out] (tidak ditutup); mengembalikan jumlah byte yang ditulis. */
+  suspend fun downloadSandboxFile(
+    baseUrl: String,
+    apiKey: String,
+    environmentId: String,
+    path: String,
+    out: OutputStream,
+    maxBytes: Long = AI_SANDBOX_MAX_DOWNLOAD_BYTES,
+  ): Long = withContext(Dispatchers.IO) {
+    antigravity.downloadEnvironmentFile(baseUrl, apiKey, environmentId, path, out, maxBytes)
   }
 
   suspend fun testConnection(
