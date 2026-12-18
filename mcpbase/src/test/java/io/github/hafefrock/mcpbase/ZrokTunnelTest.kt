@@ -14,6 +14,7 @@ import java.nio.file.Files
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -220,6 +221,111 @@ class ZrokTunnelTest {
 
     assertTrue(message.contains("zrok2 enable gagal"))
     assertFalse(message.contains("tok-123"))
+    provider.stop()
+  }
+
+  private val conflictOutput =
+    "[ERROR]: unable to create name ([POST /share/name][409] createShareNameConflict \"\")\n"
+
+  @Test
+  fun `ZrokTunnelProvider continues to share when create name reports a 409 conflict`() = runBlocking {
+    val commands = CopyOnWriteArrayList<List<String>>()
+    val starter =
+      ZrokProcessStarter { command, _ ->
+        commands.add(command)
+        when (command[1]) {
+          "enable" -> FakeProcess("environment enabled\n", 0, false)
+          "create" -> FakeProcess(conflictOutput, 1, false)
+          else -> FakeProcess("starting share\nhttps://mcp-test.share.zrok.io\n", 0, true)
+        }
+      }
+    val provider =
+      newProvider(InMemoryZrokCredentialStore(initialToken = "tok-123", initialName = "mcp-test"), starter)
+    val expectedUrl = TunnelState.Running("https://mcp-test.share.zrok.io")
+
+    provider.start(8765)
+    withTimeout(3_000L) { provider.state.first { it == expectedUrl } }
+    assertEquals(listOf("enable", "create", "share"), commands.map { it[1] })
+
+    // Setelah tunnel benar-benar jalan, nama dianggap milik akun ini: start berikutnya tidak membuat nama lagi.
+    provider.stop()
+    provider.start(8765)
+    withTimeout(3_000L) { provider.state.first { it == expectedUrl } }
+    assertEquals(listOf("enable", "create", "share", "share"), commands.map { it[1] })
+    provider.stop()
+  }
+
+  @Test
+  fun `ZrokTunnelProvider reports name conflict and stops retrying when share fails after 409`() =
+    runBlocking {
+      val commands = CopyOnWriteArrayList<List<String>>()
+      val starter =
+        ZrokProcessStarter { command, _ ->
+          commands.add(command)
+          when (command[1]) {
+            "enable" -> FakeProcess("environment enabled\n", 0, false)
+            "create" -> FakeProcess(conflictOutput, 1, false)
+            else -> FakeProcess("[ERROR]: unable to share (404)\n", 1, false)
+          }
+        }
+      val provider =
+        newProvider(InMemoryZrokCredentialStore(initialToken = "tok-123", initialName = "mcp-test"), starter)
+
+      provider.start(8765)
+      val error =
+        withTimeout(3_000L) { provider.state.first { it is TunnelState.Error } } as TunnelState.Error
+      assertTrue(error.message.contains("mcp-test"))
+      assertTrue(error.message.contains("Ganti nama"))
+
+      delay(500L) // jauh lebih lama dari backoff (50 ms): bila masih mengulang, jumlah share bertambah
+      assertEquals(1, commands.count { it[1] == "share" })
+      assertTrue(provider.state.value is TunnelState.Error)
+      provider.stop()
+    }
+
+  @Test
+  fun `ZrokTunnelProvider still proceeds when create name says the name already exists`() = runBlocking {
+    val commands = CopyOnWriteArrayList<List<String>>()
+    val starter =
+      ZrokProcessStarter { command, _ ->
+        commands.add(command)
+        when (command[1]) {
+          "enable" -> FakeProcess("environment enabled\n", 0, false)
+          "create" -> FakeProcess("[ERROR]: name already exists\n", 1, false)
+          else -> FakeProcess("https://mcp-test.share.zrok.io\n", 0, true)
+        }
+      }
+    val provider =
+      newProvider(InMemoryZrokCredentialStore(initialToken = "tok-123", initialName = "mcp-test"), starter)
+
+    provider.start(8765)
+    withTimeout(3_000L) {
+      provider.state.first { it == TunnelState.Running("https://mcp-test.share.zrok.io") }
+    }
+    assertEquals(listOf("enable", "create", "share"), commands.map { it[1] })
+    provider.stop()
+  }
+
+  @Test
+  fun `ZrokTunnelProvider stops at create name for other failures and never starts share`() = runBlocking {
+    val commands = CopyOnWriteArrayList<List<String>>()
+    val starter =
+      ZrokProcessStarter { command, _ ->
+        commands.add(command)
+        when (command[1]) {
+          "enable" -> FakeProcess("environment enabled\n", 0, false)
+          "create" -> FakeProcess("[ERROR]: network is unreachable\n", 1, false)
+          else -> error("tidak boleh sampai ke share")
+        }
+      }
+    val provider =
+      newProvider(InMemoryZrokCredentialStore(initialToken = "tok-123", initialName = "mcp-test"), starter)
+
+    provider.start(8765)
+    val error =
+      withTimeout(3_000L) { provider.state.first { it is TunnelState.Error } } as TunnelState.Error
+    assertTrue(error.message.contains("zrok2 create name gagal"))
+    assertEquals(listOf("enable", "create"), commands.map { it[1] })
     provider.stop()
   }
 }
