@@ -270,8 +270,6 @@ data class AiUiState(
   val statusBanner: String? = null,
   /** Lampiran yang sudah dipilih tetapi belum dikirim (ikut terkirim bersama pesan berikutnya). */
   val pendingAttachments: List<AiAttachment> = emptyList(),
-  /** Dialog berkas sandbox; null bila tertutup. */
-  val sandboxFiles: AiSandboxFilesState? = null,
 ) {
   val activeThread: AiChatThread?
     get() = threads.firstOrNull { it.id == activeThreadId } ?: threads.firstOrNull()

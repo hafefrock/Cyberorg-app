@@ -96,6 +96,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -112,6 +113,7 @@ import io.github.hafefrock.mcpbase.ai.AiMessageRole
 import io.github.hafefrock.mcpbase.ai.AiPendingToolApproval
 import io.github.hafefrock.mcpbase.ai.AiProviderPreset
 import io.github.hafefrock.mcpbase.ai.AiSandboxFile
+import io.github.hafefrock.mcpbase.ai.AiSandboxFilesController
 import io.github.hafefrock.mcpbase.ai.AiSandboxFilesState
 import io.github.hafefrock.mcpbase.ai.AiUiState
 import io.github.hafefrock.mcpbase.ai.formatSandboxFileSize
@@ -169,6 +171,12 @@ fun AiWorkspaceScreen(
 
   // "Berkas sandbox": pengguna memilih lokasi simpan lewat pemilih berkas sistem, lalu berkas diunduh
   // langsung ke sana (tidak lewat memori).
+  val appContext = LocalContext.current.applicationContext
+  val sandboxController = remember(controller) { AiSandboxFilesController(appContext, scope) }
+  val sandboxDialogState by sandboxController.state.collectAsStateWithLifecycle()
+  LaunchedEffect(sandboxController) {
+    sandboxController.messages.collect { snackbarHostState.showSnackbar(it) }
+  }
   var pendingSandboxFile by remember { mutableStateOf<AiSandboxFile?>(null) }
   val saveSandboxFileLauncher = rememberLauncherForActivityResult(
     contract = ActivityResultContracts.CreateDocument("application/octet-stream"),
@@ -176,15 +184,15 @@ fun AiWorkspaceScreen(
     val file = pendingSandboxFile
     pendingSandboxFile = null
     if (uri != null && file != null) {
-      controller.saveSandboxFileToUri(file, uri)
+      sandboxController.save(file, uri)
     }
   }
-  val sandboxDialogState = uiState.sandboxFiles
-  if (sandboxDialogState != null) {
+  val sandboxDialog = sandboxDialogState
+  if (sandboxDialog != null) {
     AiSandboxFilesDialog(
-      state = sandboxDialogState,
-      onClose = { controller.closeSandboxFiles() },
-      onRefresh = { controller.refreshSandboxFiles() },
+      state = sandboxDialog,
+      onClose = { sandboxController.close() },
+      onRefresh = { sandboxController.refresh() },
       onSave = { file ->
         pendingSandboxFile = file
         saveSandboxFileLauncher.launch(file.name)
@@ -401,7 +409,7 @@ fun AiWorkspaceScreen(
                   leadingIcon = { Icon(Icons.Rounded.FolderOpen, contentDescription = null) },
                   onClick = {
                     showMenu = false
-                    controller.openSandboxFiles()
+                    sandboxController.open(uiState.activeThread?.antigravityEnvId.orEmpty())
                   },
                   modifier = Modifier.testTag("ai_sandbox_files_button"),
                 )
