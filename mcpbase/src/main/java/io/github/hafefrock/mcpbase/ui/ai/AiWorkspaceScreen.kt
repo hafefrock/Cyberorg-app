@@ -347,6 +347,47 @@ fun AiWorkspaceScreen(
                 },
                 modifier = Modifier.testTag("ai_engine_local"),
               )
+              HorizontalDivider(color = colorScheme.outline.copy(alpha = 0.45f))
+              Text(
+                text = "Mode cloud",
+                style = MaterialTheme.typography.labelSmall,
+                color = colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+              )
+              // Cepat = Gemini biasa yang langsung menjawab; Agen = Antigravity yang menyiapkan sandbox dan
+              // menjalankan langkah-langkah dulu, jadi jauh lebih lama (menit) untuk pertanyaan sederhana.
+              DropdownMenuItem(
+                text = { Text("Cepat · Gemini, langsung menjawab") },
+                trailingIcon = {
+                  if (uiState.config.engineMode == AiEngineMode.CLOUD &&
+                    uiState.config.cloudPreset == AiProviderPreset.GEMINI
+                  ) {
+                    Icon(Icons.Rounded.Check, contentDescription = null)
+                  }
+                },
+                onClick = {
+                  showEngineMenu = false
+                  controller.setEngineMode(AiEngineMode.CLOUD)
+                  controller.selectCloudPreset(AiProviderPreset.GEMINI)
+                },
+                modifier = Modifier.testTag("ai_engine_fast"),
+              )
+              DropdownMenuItem(
+                text = { Text("Agen · Antigravity, sandbox (lebih lama)") },
+                trailingIcon = {
+                  if (uiState.config.engineMode == AiEngineMode.CLOUD &&
+                    uiState.config.cloudPreset == AiProviderPreset.ANTIGRAVITY
+                  ) {
+                    Icon(Icons.Rounded.Check, contentDescription = null)
+                  }
+                },
+                onClick = {
+                  showEngineMenu = false
+                  controller.setEngineMode(AiEngineMode.CLOUD)
+                  controller.selectCloudPreset(AiProviderPreset.ANTIGRAVITY)
+                },
+                modifier = Modifier.testTag("ai_engine_agent"),
+              )
             }
           }
 
