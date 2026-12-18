@@ -16,6 +16,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
@@ -48,6 +49,9 @@ private val AG_TERMINAL_STATUSES = setOf(
   "requires_continuation",
 )
 
+/** Panjang maksimum ringkasan kode/hasil satu langkah agen yang disimpan di riwayat chat. */
+private const val AG_STEP_TEXT_LIMIT = 600
+
 /** Kesalahan yang bukan salah bentuk permintaan streaming, jadi mengulang tanpa streaming tidak menolong. */
 private val AG_NO_RETRY_STATUSES = setOf(401, 403, 429)
 
@@ -79,6 +83,7 @@ internal class AiAntigravityClient(
     val isManagedAgent: Boolean,
     val systemPrompt: String,
     val latestUserText: String,
+    val latestImages: List<AiImagePart>,
     val toolResults: List<AiConversationTurn.ToolResult>,
     val tools: List<McpToolDefinition>,
     val previousInteractionId: String,
@@ -112,14 +117,14 @@ internal class AiAntigravityClient(
     }
 
     val toolResults = collectTrailingToolResults(turns)
-    val latestUserText = turns.lastOrNull { it is AiConversationTurn.User }?.let {
-      (it as AiConversationTurn.User).text
-    }.orEmpty()
+    val latestUser = turns.lastOrNull { it is AiConversationTurn.User } as? AiConversationTurn.User
+    val latestUserText = latestUser?.text.orEmpty()
     val params = AgParams(
       targetId = targetId,
       isManagedAgent = isManagedAgent,
       systemPrompt = systemPrompt,
       latestUserText = latestUserText,
+      latestImages = latestUser?.images.orEmpty(),
       toolResults = toolResults,
       tools = tools,
       previousInteractionId = previousInteractionId,
@@ -226,7 +231,13 @@ internal class AiAntigravityClient(
       val resolvedEnvironment = (finalRoot["environment_id"] as? JsonPrimitive)?.contentOrNull
         ?.takeIf { it.isNotBlank() }
         ?: begin.environmentId
-      val response = parseResponse(finalRoot, status, interactionId, resolvedEnvironment)
+      val response = parseResponse(
+        root = finalRoot,
+        status = status,
+        interactionId = interactionId,
+        environmentId = resolvedEnvironment,
+        declaredToolNames = tools.map { it.name }.toSet(),
+      )
       if (status == "cancelled" && response.text.isBlank() && response.toolCalls.isEmpty()) {
         throw AiHttpException(499, "Interaksi Antigravity dibatalkan.")
       }
@@ -333,14 +344,36 @@ internal class AiAntigravityClient(
       )
     } else {
       val embedSystem = !level.useSystemInstruction && !continuing && p.systemPrompt.isNotBlank()
-      put(
-        "input",
-        if (embedSystem) {
-          "[Instruksi Sistem Cyberorg]\n${p.systemPrompt}\n\n[Permintaan Pengguna]\n${p.latestUserText}"
-        } else {
-          p.latestUserText
-        },
-      )
+      val userText = if (embedSystem) {
+        "[Instruksi Sistem Cyberorg]\n${p.systemPrompt}\n\n[Permintaan Pengguna]\n${p.latestUserText}"
+      } else {
+        p.latestUserText
+      }
+      if (p.latestImages.isEmpty()) {
+        put("input", userText)
+      } else {
+        // Pesan dengan gambar: daftar bagian konten (teks lalu gambar base64).
+        put(
+          "input",
+          buildJsonArray {
+            add(
+              buildJsonObject {
+                put("type", "text")
+                put("text", userText)
+              },
+            )
+            p.latestImages.forEach { image ->
+              add(
+                buildJsonObject {
+                  put("type", "image")
+                  put("data", image.base64)
+                  put("mime_type", image.mimeType)
+                },
+              )
+            }
+          },
+        )
+      }
     }
 
     if (level.useTools && p.tools.isNotEmpty()) {
@@ -530,10 +563,12 @@ internal class AiAntigravityClient(
     status: String,
     interactionId: String,
     environmentId: String,
+    declaredToolNames: Set<String>,
   ): AiCompletionResponse {
     val steps = (root["steps"] as? JsonArray)?.mapNotNull { it as? JsonObject }.orEmpty()
     var text = ""
     val toolCalls = mutableListOf<AiToolRequest>()
+    var agentSteps: List<AiAgentStep> = emptyList()
 
     if (steps.isNotEmpty()) {
       // Panggilan fungsi yang belum dijawab (tidak ada function_result dengan call_id yang sama).
@@ -549,7 +584,9 @@ internal class AiAntigravityClient(
             ?: (step["call_id"] as? JsonPrimitive)?.contentOrNull
             ?: "ag_call_${System.currentTimeMillis()}_$index"
           val name = (step["name"] as? JsonPrimitive)?.contentOrNull.orEmpty()
-          if (name.isNotEmpty() && callId !in answered) {
+          // Hanya alat yang kita deklarasikan yang dijalankan di HP. Panggilan fungsi lain (misalnya alat
+          // berkas milik sandbox) dikerjakan agen sendiri dan hanya ditampilkan sebagai langkah.
+          if (name.isNotEmpty() && callId !in answered && name in declaredToolNames) {
             val args = argumentsOf(step)
             toolCalls.add(
               AiToolRequest(
@@ -562,6 +599,8 @@ internal class AiAntigravityClient(
           }
         }
       }
+
+      agentSteps = buildAgentSteps(steps, declaredToolNames)
 
       // Jawaban = pesan terakhir agen: langkah teks berurutan di ujung daftar, melewati panggilan alat
       // yang menunggu dan pikiran. Catatan perantara agen (sebelum menjalankan kode dan sebagainya)
@@ -601,7 +640,7 @@ internal class AiAntigravityClient(
               ?: (item["call_id"] as? JsonPrimitive)?.contentOrNull
               ?: "ag_call_${System.currentTimeMillis()}_$index"
             val name = (item["name"] as? JsonPrimitive)?.contentOrNull.orEmpty()
-            if (name.isNotEmpty()) {
+            if (name.isNotEmpty() && name in declaredToolNames) {
               val args = argumentsOf(item)
               toolCalls.add(
                 AiToolRequest(
@@ -629,7 +668,91 @@ internal class AiAntigravityClient(
       toolCalls = toolCalls,
       interactionId = interactionId,
       environmentId = environmentId,
+      agentSteps = agentSteps,
     )
+  }
+
+  /**
+   * Meringkas langkah agen di sandbox (kode, pencarian web, baca halaman, alat berkas) menjadi jejak
+   * yang bisa ditampilkan. Panggilan ke alat HP yang kita deklarasikan tidak ikut: itu sudah dicatat
+   * saat dijalankan. Hasil dicocokkan dengan panggilannya lewat `call_id`.
+   */
+  private fun buildAgentSteps(steps: List<JsonObject>, declaredToolNames: Set<String>): List<AiAgentStep> {
+    val resultsByCallId = HashMap<String, JsonObject>()
+    steps.forEach { step ->
+      if (stepType(step).endsWith("_result")) {
+        (step["call_id"] as? JsonPrimitive)?.contentOrNull?.let { resultsByCallId[it] = step }
+      }
+    }
+    val out = mutableListOf<AiAgentStep>()
+    steps.forEachIndexed { index, step ->
+      val type = stepType(step)
+      if (!type.endsWith("_call")) return@forEachIndexed
+      val name = (step["name"] as? JsonPrimitive)?.contentOrNull.orEmpty()
+      if (type == "function_call" && name in declaredToolNames) return@forEachIndexed
+
+      val arguments = step["arguments"]
+      val title: String
+      val argsText: String
+      when (type) {
+        "code_execution_call" -> {
+          val language = ((arguments as? JsonObject)?.get("language") as? JsonPrimitive)?.contentOrNull
+            ?.takeIf { it.isNotBlank() } ?: "python"
+          title = "Kode di sandbox ($language)"
+          argsText = ((arguments as? JsonObject)?.get("code") as? JsonPrimitive)?.contentOrNull
+            ?: compactText(arguments)
+        }
+        "google_search_call" -> {
+          title = "Cari di web"
+          argsText = compactText((arguments as? JsonObject)?.get("queries") ?: arguments)
+        }
+        "url_context_call" -> {
+          title = "Baca halaman web"
+          argsText = compactText((arguments as? JsonObject)?.get("urls") ?: arguments)
+        }
+        "function_call" -> {
+          title = "Sandbox: ${name.ifBlank { "alat" }}"
+          argsText = compactText(arguments)
+        }
+        "mcp_server_tool_call" -> {
+          title = "Alat MCP: ${name.ifBlank { "server" }}"
+          argsText = compactText(arguments)
+        }
+        else -> {
+          title = type.removeSuffix("_call").replace('_', ' ')
+          argsText = compactText(arguments)
+        }
+      }
+
+      val callId = (step["id"] as? JsonPrimitive)?.contentOrNull
+        ?: (step["call_id"] as? JsonPrimitive)?.contentOrNull
+      val result = if (callId != null) resultsByCallId[callId] else null
+      val outputText = if (result != null) compactText(result["result"]) else ""
+      val isError = (result?.get("is_error") as? JsonPrimitive)?.contentOrNull == "true"
+      out.add(
+        AiAgentStep(
+          key = callId ?: "step_$index",
+          trace = AiToolExecutionTrace(
+            toolName = title,
+            argumentsSummary = argsText.trim().take(AG_STEP_TEXT_LIMIT),
+            outputSummary = outputText.trim().take(AG_STEP_TEXT_LIMIT),
+            isError = isError,
+          ),
+        ),
+      )
+    }
+    return out
+  }
+
+  /** Mengubah nilai JSON apa pun (teks, daftar, objek) menjadi teks ringkas untuk tampilan. */
+  private fun compactText(element: JsonElement?): String = when (element) {
+    null -> ""
+    is JsonPrimitive -> element.contentOrNull.orEmpty()
+    is JsonArray -> element.joinToString("\n") { compactText(it) }.trim()
+    is JsonObject -> {
+      val direct = (element["text"] as? JsonPrimitive)?.contentOrNull
+      if (!direct.isNullOrBlank()) direct else json.encodeToString(JsonObject.serializer(), element)
+    }
   }
 
   private fun argumentsOf(step: JsonObject): JsonObject {

@@ -42,6 +42,9 @@ private const val SLOW_TOKENS_PER_SECOND = 4.0
 /** Saran kecepatan baru muncul bila jawaban cukup panjang, supaya ukurannya bisa dipercaya. */
 private const val SLOW_HINT_MIN_TOKENS = 16
 
+/** Teks pesan bila pengguna hanya mengirim lampiran tanpa mengetik apa pun. */
+private const val DEFAULT_ATTACHMENT_PROMPT = "Tolong periksa lampiran ini."
+
 class AiAgentController(
   private val context: Context,
   private val appRegistry: AppRegistry,
@@ -52,6 +55,7 @@ class AiAgentController(
   private val configStore = AiConfigStore(context)
   private val threadStore = AiThreadStore(context)
   private val fileManager = AiModelFileManager(context)
+  private val attachmentStore = AiAttachmentStore(context)
   private val httpClient = AiHttpClient()
 
   private var generationJob: Job? = null
@@ -163,6 +167,15 @@ class AiAgentController(
   }
 
   fun deleteThread(threadId: String) {
+    // Salinan lampiran milik sesi ini ikut dihapus supaya tidak menumpuk di penyimpanan.
+    val doomedAttachments = _uiState.value.threads
+      .firstOrNull { it.id == threadId }
+      ?.messages
+      .orEmpty()
+      .flatMap { it.attachments }
+    if (doomedAttachments.isNotEmpty()) {
+      scope.launch(Dispatchers.IO) { attachmentStore.deleteAll(doomedAttachments) }
+    }
     _uiState.update { state ->
       val remaining = state.threads.filterNot { it.id == threadId }
       val nextThreads = remaining.ifEmpty { listOf(createEmptyThread()) }
@@ -560,6 +573,76 @@ class AiAgentController(
     }
   }
 
+  /** Gambar hanya bisa dikirim ke agen Antigravity (mesin Cloud); mesin lain menolak atau mengabaikannya. */
+  private fun supportsImages(cfg: AiConfig): Boolean =
+    cfg.engineMode == AiEngineMode.CLOUD && cfg.cloudPreset == AiProviderPreset.ANTIGRAVITY
+
+  /** Menyalin berkas pilihan pengguna ke daftar lampiran yang akan dikirim bersama pesan berikutnya. */
+  fun addAttachment(uri: Uri) {
+    if (_uiState.value.pendingAttachments.size >= AI_MAX_ATTACHMENTS) {
+      _uiState.update {
+        it.copy(statusBanner = "Maksimal $AI_MAX_ATTACHMENTS lampiran per pesan.")
+      }
+      return
+    }
+    val allowImages = supportsImages(_uiState.value.config)
+    scope.launch {
+      val result = kotlinx.coroutines.withContext(Dispatchers.IO) {
+        attachmentStore.importUri(uri, allowImages)
+      }
+      result.fold(
+        onSuccess = { attachment ->
+          _uiState.update { state ->
+            if (state.pendingAttachments.size < AI_MAX_ATTACHMENTS) {
+              state.copy(pendingAttachments = state.pendingAttachments + attachment)
+            } else {
+              state
+            }
+          }
+          // Daftar sudah penuh (misalnya beberapa berkas dipilih hampir bersamaan): buang salinannya.
+          if (_uiState.value.pendingAttachments.none { it.path == attachment.path }) {
+            scope.launch(Dispatchers.IO) { attachmentStore.delete(attachment) }
+            _uiState.update {
+              it.copy(statusBanner = "Maksimal $AI_MAX_ATTACHMENTS lampiran per pesan.")
+            }
+          }
+        },
+        onFailure = { err ->
+          _uiState.update {
+            it.copy(statusBanner = err.message ?: "Gagal melampirkan berkas.")
+          }
+        },
+      )
+    }
+  }
+
+  fun removePendingAttachment(attachment: AiAttachment) {
+    _uiState.update { state ->
+      state.copy(pendingAttachments = state.pendingAttachments.filterNot { it.path == attachment.path })
+    }
+    scope.launch(Dispatchers.IO) { attachmentStore.delete(attachment) }
+  }
+
+  /** Menulis teks (misalnya isi blok kode) ke lokasi yang dipilih pengguna lewat pemilih file sistem. */
+  fun saveTextToUri(uri: Uri, text: String) {
+    scope.launch(Dispatchers.IO) {
+      val result = runCatching {
+        val out = context.contentResolver.openOutputStream(uri, "wt")
+          ?: error("Tidak bisa menulis ke lokasi yang dipilih.")
+        out.use { it.write(text.toByteArray(Charsets.UTF_8)) }
+      }
+      _uiState.update {
+        it.copy(
+          statusBanner = if (result.isSuccess) {
+            "File tersimpan."
+          } else {
+            "Gagal menyimpan file: ${result.exceptionOrNull()?.message ?: "kesalahan tidak diketahui"}"
+          },
+        )
+      }
+    }
+  }
+
   fun approveToolCall(approved: Boolean) {
     pendingApprovalDeferred?.complete(approved)
     pendingApprovalDeferred = null
@@ -599,8 +682,11 @@ class AiAgentController(
   }
 
   fun sendMessage(rawPrompt: String) {
-    val prompt = rawPrompt.trim()
-    if (prompt.isEmpty() || _uiState.value.isGenerating) return
+    if (_uiState.value.isGenerating) return
+    val pending = _uiState.value.pendingAttachments
+    // Lampiran boleh dikirim tanpa teks: pakai kalimat bawaan supaya model tahu apa yang diminta.
+    val prompt = rawPrompt.trim().ifEmpty { if (pending.isNotEmpty()) DEFAULT_ATTACHMENT_PROMPT else "" }
+    if (prompt.isEmpty()) return
 
     val currentState = _uiState.value
     val cfg = currentState.config
@@ -620,6 +706,7 @@ class AiAgentController(
       role = AiMessageRole.USER,
       text = prompt,
       timestampMs = System.currentTimeMillis(),
+      attachments = pending,
     )
 
     val activeThread = currentState.activeThread ?: createEmptyThread()
@@ -631,6 +718,8 @@ class AiAgentController(
       messages = activeThread.messages + userMsg,
     )
     replaceThread(updatedThread)
+    // Lampiran sekarang milik pesan yang terkirim; daftar "menunggu" dikosongkan.
+    _uiState.update { it.copy(pendingAttachments = emptyList()) }
 
     generationJob = scope.launch {
       try {
@@ -678,11 +767,27 @@ class AiAgentController(
           if (cfg.mcpToolsEnabled && !isLocal) appRegistry.listActiveTools() else emptyList()
 
         val systemPrompt = buildSystemPrompt(cfg, activeTools)
-        val turns = buildInitialTurns(
-          updatedThread.messages,
-          if (isLocal) LOCAL_HISTORY_MESSAGES else CLOUD_HISTORY_MESSAGES,
-        )
+        val isAntigravity = !isLocal && cfg.cloudPreset == AiProviderPreset.ANTIGRAVITY
+        // Membaca lampiran (berkas di penyimpanan aplikasi + base64 gambar) tidak boleh di thread utama.
+        val turns = kotlinx.coroutines.withContext(Dispatchers.IO) {
+          buildInitialTurns(
+            messages = updatedThread.messages,
+            maxMessages = if (isLocal) LOCAL_HISTORY_MESSAGES else CLOUD_HISTORY_MESSAGES,
+            // Antigravity mengingat percakapan lewat interaction id, jadi berkas teks lama tidak
+            // dikirim ulang; mesin lain tidak punya memori sisi server dan butuh isinya di tiap giliran.
+            embedAllTextAttachments = !isAntigravity,
+            sendImages = supportsImages(cfg),
+          )
+        }
+        if (!supportsImages(cfg) && updatedThread.messages.lastOrNull()?.attachments?.any { it.isImage } == true) {
+          _uiState.update {
+            it.copy(statusBanner = "Gambar tidak dikirim: hanya mesin Cloud · Antigravity yang bisa membaca gambar.")
+          }
+        }
         val executedTraces = mutableListOf<AiToolExecutionTrace>()
+        // Langkah agen (kode, pencarian web, dll.) dikirim ulang di setiap respons selama satu giliran;
+        // kunci ini mencegah kartu yang sama tampil dua kali.
+        val seenAgentStepKeys = HashSet<String>()
 
         val engineStyle = if (isLocal) AiApiStyle.OPENAI_COMPAT else cfg.cloudPreset.apiStyle
         val baseUrl = when {
@@ -786,6 +891,13 @@ class AiAgentController(
           }
           if (response.environmentId.isNotBlank()) {
             currentEnvId = response.environmentId
+          }
+          // Langkah yang dikerjakan agen sendiri di sandbox Google (menjalankan kode, mencari di web,
+          // membaca halaman) ikut dicatat supaya tampil sebagai kartu di chat.
+          for (step in response.agentSteps) {
+            if (seenAgentStepKeys.add(step.key)) {
+              executedTraces.add(step.trace)
+            }
           }
 
           if (response.toolCalls.isEmpty()) {
@@ -985,16 +1097,56 @@ class AiAgentController(
     messages = emptyList(),
   )
 
-  private fun buildInitialTurns(messages: List<AiMessage>, maxMessages: Int): MutableList<AiConversationTurn> {
+  /**
+   * Menyusun riwayat percakapan untuk dikirim ke model. Berjalan di thread IO karena membaca berkas
+   * lampiran.
+   *
+   * - Berkas teks/kode disisipkan ke dalam teks pesan penggunanya. Untuk pesan terbaru selalu
+   *   disisipkan; untuk pesan lama hanya bila [embedAllTextAttachments] (mesin tanpa memori sisi server).
+   * - Gambar hanya dikirim untuk pesan pengguna terbaru, dan hanya bila [sendImages].
+   */
+  private fun buildInitialTurns(
+    messages: List<AiMessage>,
+    maxMessages: Int,
+    embedAllTextAttachments: Boolean,
+    sendImages: Boolean,
+  ): MutableList<AiConversationTurn> {
     // Riwayat dipotong dari belakang; pesan asisten di awal dibuang karena beberapa template chat
     // (misalnya Gemma) mewajibkan percakapan dimulai dari pengguna.
     val recent = messages
       .filter { !it.isError }
       .takeLast(maxMessages)
       .dropWhile { it.role != AiMessageRole.USER }
-    return recent.mapNotNull { msg ->
+    val lastIndex = recent.lastIndex
+    return recent.mapIndexedNotNull { index, msg ->
       when (msg.role) {
-        AiMessageRole.USER -> AiConversationTurn.User(msg.text)
+        AiMessageRole.USER -> {
+          val isLatest = index == lastIndex
+          val text = StringBuilder(msg.text)
+          val images = mutableListOf<AiImagePart>()
+          for (att in msg.attachments) {
+            if (att.isImage) {
+              if (isLatest && sendImages) {
+                attachmentStore.readImagePart(att)?.let { images.add(it) }
+                  ?: text.append("\n\n[Lampiran gambar tidak bisa dibaca: ${att.name}]")
+              } else {
+                text.append("\n\n[Lampiran gambar: ${att.name}]")
+              }
+            } else if (isLatest || embedAllTextAttachments) {
+              val content = attachmentStore.readText(att)
+              if (content != null) {
+                text.append("\n\n----- Awal lampiran: ${att.name} -----\n")
+                text.append(content)
+                text.append("\n----- Akhir lampiran: ${att.name} -----")
+              } else {
+                text.append("\n\n[Lampiran tidak bisa dibaca: ${att.name}]")
+              }
+            } else {
+              text.append("\n\n[Lampiran: ${att.name}]")
+            }
+          }
+          AiConversationTurn.User(text.toString(), images)
+        }
         AiMessageRole.ASSISTANT -> AiConversationTurn.Assistant(msg.text)
         AiMessageRole.TOOL -> null
       }
