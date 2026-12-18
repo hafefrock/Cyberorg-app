@@ -138,9 +138,14 @@ class ZrokTunnelProvider(
       val dir = workDir()
       _state.value = TunnelState.Starting
 
+      // Nama reserved yang sudah ada di zrok (409): bisa milik akun ini dari pemasangan sebelumnya, bisa
+      // juga milik akun lain. Keduanya dicoba dengan `share`; hanya bila itu gagal, pesannya dijelaskan.
+      var nameConflict = false
       val setupError =
         try {
-          ensureSetup(path, dir, token, name)
+          val outcome = ensureSetup(path, dir, token, name)
+          nameConflict = outcome.nameConflict
+          outcome.error
         } catch (ce: CancellationException) {
           throw ce
         } catch (t: Throwable) {
@@ -155,6 +160,7 @@ class ZrokTunnelProvider(
       var process: Process? = null
       var watchdog: Job? = null
       var everRunning = false
+      var giveUp = false
 
       try {
         val command =
@@ -179,7 +185,10 @@ class ZrokTunnelProvider(
           delay(startWaitMs)
           if (isRunningRequested && _state.value !is TunnelState.Running) {
             val seen = redact(lastLine, token).takeLast(160).ifBlank { messages.outputEmpty() }
-            _state.value = TunnelState.Error(messages.zrokTimeout(seen))
+            _state.value =
+              TunnelState.Error(
+                if (nameConflict) messages.zrokNameConflict(name) else messages.zrokTimeout(seen)
+              )
           }
         }
 
@@ -194,6 +203,12 @@ class ZrokTunnelProvider(
                 val url = ZrokUrlParser.extractUrl(line, name)
                 if (url != null && isRunningRequested) {
                   everRunning = true
+                  if (nameConflict) {
+                    // Tunnel jalan, jadi nama itu memang milik akun ini: catat supaya tidak dibuat lagi.
+                    nameConflict = false
+                    val known = credentials.getSetupState()
+                    credentials.setSetupState(known.copy(createdNames = known.createdNames + name))
+                  }
                   val current = _state.value
                   if (current !is TunnelState.Running || current.publicUrl != url) {
                     _state.value = TunnelState.Running(url)
@@ -205,7 +220,13 @@ class ZrokTunnelProvider(
           }
 
         if (isActive && isRunningRequested) {
-          _state.value = TunnelState.Error(messages.zrokExited(exitCode))
+          if (nameConflict && !everRunning && exitCode != 0) {
+            // Pengulangan tidak menolong: nama itu tidak bisa dipakai akun ini.
+            _state.value = TunnelState.Error(messages.zrokNameConflict(name))
+            giveUp = true
+          } else {
+            _state.value = TunnelState.Error(messages.zrokExited(exitCode))
+          }
         }
       } catch (ce: CancellationException) {
         throw ce
@@ -220,7 +241,7 @@ class ZrokTunnelProvider(
         process?.destroy()
       }
 
-      if (!isActive || !isRunningRequested) break
+      if (!isActive || !isRunningRequested || giveUp) break
 
       if (everRunning) backoffMs = initialBackoffMs
       delay(backoffMs)
@@ -228,13 +249,15 @@ class ZrokTunnelProvider(
     }
   }
 
-  /** Mengembalikan pesan galat, atau null jika semua langkah penyiapan sudah beres. */
+  /** Hasil penyiapan: [error] berisi pesan galat (null bila beres); [nameConflict] true bila nama sudah ada (409). */
+  private class SetupOutcome(val error: String?, val nameConflict: Boolean = false)
+
   private suspend fun CoroutineScope.ensureSetup(
     path: String,
     dir: File,
     token: String,
     name: String,
-  ): String? {
+  ): SetupOutcome {
     val fingerprint = fingerprintOf(token)
     var setup = credentials.getSetupState()
 
@@ -242,19 +265,30 @@ class ZrokTunnelProvider(
       // Token baru: buang lingkungan lama supaya `enable` tidak menolak.
       File(dir, ".zrok2").deleteRecursively()
       val result = runCommand(listOf(path, "enable", token), dir)
-      if (result.exitCode != 0) return failure("zrok2 enable", result, token)
+      if (result.exitCode != 0) return SetupOutcome(failure("zrok2 enable", result, token))
       setup = ZrokSetupState(fingerprint, emptySet())
       credentials.setSetupState(setup)
     }
 
+    var nameConflict = false
     if (name !in setup.createdNames) {
       val result = runCommand(listOf(path, "create", "name", "-n", "public", name), dir)
-      val alreadyExists =
-        result.exitCode != 0 && result.output.contains("exist", ignoreCase = true)
-      if (result.exitCode != 0 && !alreadyExists) return failure("zrok2 create name", result, token)
-      credentials.setSetupState(setup.copy(createdNames = setup.createdNames + name))
+      nameConflict = result.exitCode != 0 && isNameConflict(result.output)
+      if (result.exitCode != 0 && !nameConflict) {
+        return SetupOutcome(failure("zrok2 create name", result, token))
+      }
+      // Pada konflik, nama baru dicatat setelah tunnel terbukti jalan (lihat runLoop).
+      if (!nameConflict) credentials.setSetupState(setup.copy(createdNames = setup.createdNames + name))
     }
-    return null
+    return SetupOutcome(error = null, nameConflict = nameConflict)
+  }
+
+  /** zrok2 melaporkan nama yang sudah ada sebagai "409 ... createShareNameConflict" atau "already exists". */
+  private fun isNameConflict(output: String): Boolean {
+    val text = ZrokUrlParser.stripAnsi(output)
+    return text.contains("409") ||
+      text.contains("conflict", ignoreCase = true) ||
+      text.contains("exist", ignoreCase = true)
   }
 
   private class CommandResult(val exitCode: Int, val output: String, val timedOut: Boolean)
