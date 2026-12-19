@@ -61,6 +61,23 @@ object ZrokUrlParser {
 }
 
 /**
+ * Memilih baris keluaran zrok2 yang paling menjelaskan kenapa `share` berhenti: baris pertama yang
+ * memuat kata galat (error, gagal, kode 4xx/5xx, dan sejenisnya), atau bila tidak ada, baris terakhir.
+ * Baris dalam jejak panic Go (goroutine, alamat) sengaja tidak diutamakan.
+ */
+object ZrokShareOutput {
+  private val SIGNIFICANT =
+    Regex("error|fatal|panic|fail|unable|denied|refused|timeout|timed out|\\b[45]\\d\\d\\b", RegexOption.IGNORE_CASE)
+
+  fun pick(lines: List<String>, max: Int = 3, maxChars: Int = 200): List<String> {
+    val clean = lines.map { ZrokUrlParser.stripAnsi(it).trim() }.filter { it.isNotEmpty() }
+    val significant = clean.filter { SIGNIFICANT.containsMatchIn(it) }
+    val chosen = if (significant.isNotEmpty()) significant.take(max) else clean.takeLast(max)
+    return chosen.map { it.takeLast(maxChars) }
+  }
+}
+
+/**
  * Menjalankan zrok2 (libzrok2.so di nativeLibraryDir) dengan nama reserved supaya alamat publik
  * tetap. Pertama kali: `enable <token>` lalu `create name -n public <nama>`. Setelah itu hanya
  * `share public`, dengan watchdog dan backoff seperti CloudflareTunnelProvider.
@@ -180,6 +197,7 @@ class ZrokTunnelProvider(
         activeProcess = started
 
         var lastLine = ""
+        val recentLines = ArrayDeque<String>()
 
         watchdog = launch {
           delay(startWaitMs)
@@ -199,6 +217,8 @@ class ZrokTunnelProvider(
                 val line = reader.readLine() ?: break
                 if (line.isBlank()) continue
                 lastLine = ZrokUrlParser.stripAnsi(line)
+                recentLines.addLast(lastLine)
+                if (recentLines.size > MAX_RECENT_LINES) recentLines.removeFirst()
 
                 val url = ZrokUrlParser.extractUrl(line, name)
                 if (url != null && isRunningRequested) {
@@ -235,7 +255,9 @@ class ZrokTunnelProvider(
             }
             giveUp = true
           } else {
-            _state.value = TunnelState.Error(messages.zrokExited(exitCode))
+            // Sertakan penyebab dari zrok2 sendiri: tanpa itu pesan hanya "kode 1" dan tidak bisa ditelusuri.
+            val reason = redactZrokSecrets(ZrokShareOutput.pick(recentLines.toList()).joinToString("\n"), token)
+            _state.value = TunnelState.Error(messages.zrokExited(exitCode, reason))
           }
         }
       } catch (ce: CancellationException) {
@@ -365,6 +387,7 @@ class ZrokTunnelProvider(
   companion object {
     const val ID = "zrok"
     const val BINARY_NAME = "libzrok2.so"
+    private const val MAX_RECENT_LINES = 40
     private val NAME_REGEX = Regex("^[a-z0-9][a-z0-9-]{0,62}$")
     private const val MISSING_BINARY_MESSAGE =
       "Program zrok2 tidak ditemukan di APK ini. Pasang APK dari build GitHub terbaru."
