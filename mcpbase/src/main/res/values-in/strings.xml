@@ -216,6 +216,7 @@
     <string name="tunnel_zrok_setup_failed_format">Gagal menyiapkan zrok2: %1$s</string>
     <string name="tunnel_zrok_timeout_format">zrok2 berjalan, tetapi tunnel belum siap setelah 60 detik. Keluaran terakhir: %1$s</string>
     <string name="tunnel_zrok_exited_format">zrok2 berhenti (kode %1$d), mencoba ulang…</string>
+    <string name="tunnel_zrok_name_conflict_format">Nama \"%1$s\" sudah terdaftar di zrok, tetapi tunnel gagal memakainya. Biasanya karena nama itu milik akun lain (nama zrok unik untuk semua pengguna). Ganti nama reserved di Pengaturan.</string>
     <string name="tunnel_zrok_run_failed_format">Gagal menjalankan zrok2: %1$s</string>
     <string name="tunnel_zrok_command_timeout_format">%1$s tidak selesai dalam 60 detik. Periksa koneksi internet.</string>
     <string name="tunnel_zrok_command_failed_format">%1$s gagal (kode %2$d). Keluaran terakhir: %3$s</string>

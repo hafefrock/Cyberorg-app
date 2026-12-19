@@ -50,6 +50,8 @@ interface TunnelMessages {
 
   fun zrokExited(exitCode: Int): String
 
+  fun zrokNameConflict(name: String): String
+
   fun zrokRunFailed(errorDetail: String): String
 
   fun zrokCommandTimeout(commandLabel: String): String
@@ -112,6 +114,10 @@ object DefaultTunnelMessages : TunnelMessages {
 
   override fun zrokExited(exitCode: Int): String =
     "zrok2 berhenti (kode $exitCode), mencoba ulang…"
+
+  override fun zrokNameConflict(name: String): String =
+    "Nama \"$name\" sudah terdaftar di zrok, tetapi tunnel gagal memakainya. Biasanya karena nama itu " +
+      "milik akun lain (nama zrok unik untuk semua pengguna). Ganti nama reserved di Pengaturan."
 
   override fun zrokRunFailed(errorDetail: String): String = "Gagal menjalankan zrok2: $errorDetail"
 
@@ -182,6 +188,9 @@ class AndroidTunnelMessages(context: Context) : TunnelMessages {
 
   override fun zrokExited(exitCode: Int): String =
     ctx().getString(R.string.tunnel_zrok_exited_format, exitCode)
+
+  override fun zrokNameConflict(name: String): String =
+    ctx().getString(R.string.tunnel_zrok_name_conflict_format, name)
 
   override fun zrokRunFailed(errorDetail: String): String =
     ctx().getString(R.string.tunnel_zrok_run_failed_format, errorDetail)
