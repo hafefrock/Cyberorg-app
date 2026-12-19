@@ -217,6 +217,8 @@
     <string name="tunnel_zrok_timeout_format">zrok2 is running, but the tunnel is not ready after 60 seconds. Last output: %1$s</string>
     <string name="tunnel_zrok_exited_format">zrok2 exited (code %1$d), retrying…</string>
     <string name="tunnel_zrok_name_conflict_format">The name \"%1$s\" is already registered in zrok, but the tunnel could not use it. This usually means another account owns it (zrok names are unique across all users). Change the reserved name in Settings.</string>
+    <string name="tunnel_zrok_name_conflict_own_format">The name \"%1$s\" exists in your zrok account, but the tunnel could not use it. It is probably still held by an old share (for example from a previous install). Change the reserved name in Settings.</string>
+    <string name="tunnel_zrok_name_conflict_other_format">The name \"%1$s\" is not in your zrok account\'s name list, so another account probably uses it (zrok names are unique across all users). Change the reserved name in Settings.</string>
     <string name="tunnel_zrok_run_failed_format">Failed to run zrok2: %1$s</string>
     <string name="tunnel_zrok_command_timeout_format">%1$s did not finish within 60 seconds. Check your internet connection.</string>
     <string name="tunnel_zrok_command_failed_format">%1$s failed (code %2$d). Last output: %3$s</string>

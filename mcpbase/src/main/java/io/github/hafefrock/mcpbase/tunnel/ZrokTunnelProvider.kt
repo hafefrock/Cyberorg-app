@@ -221,8 +221,18 @@ class ZrokTunnelProvider(
 
         if (isActive && isRunningRequested) {
           if (nameConflict && !everRunning && exitCode != 0) {
-            // Pengulangan tidak menolong: nama itu tidak bisa dipakai akun ini.
-            _state.value = TunnelState.Error(messages.zrokNameConflict(name))
+            // Pengulangan tidak menolong. Cari tahu apakah nama itu ada di akun ini atau milik akun lain.
+            val listed = nameListedInAccount(path, dir, name)
+            if (isActive && isRunningRequested) {
+              _state.value =
+                TunnelState.Error(
+                  when (listed) {
+                    true -> messages.zrokNameConflictOwn(name)
+                    false -> messages.zrokNameConflictOther(name)
+                    null -> messages.zrokNameConflict(name)
+                  }
+                )
+            }
             giveUp = true
           } else {
             _state.value = TunnelState.Error(messages.zrokExited(exitCode))
@@ -281,6 +291,23 @@ class ZrokTunnelProvider(
       if (!nameConflict) credentials.setSetupState(setup.copy(createdNames = setup.createdNames + name))
     }
     return SetupOutcome(error = null, nameConflict = nameConflict)
+  }
+
+  /**
+   * Apakah [name] terdaftar di akun ini menurut `zrok2 list names`. null bila daftar tidak bisa dibaca
+   * (perintah gagal, kehabisan waktu, atau keluarannya kosong): pemanggil memakai pesan umum.
+   */
+  private suspend fun CoroutineScope.nameListedInAccount(path: String, dir: File, name: String): Boolean? {
+    val result =
+      try {
+        runCommand(listOf(path, "list", "names"), dir)
+      } catch (ce: CancellationException) {
+        throw ce
+      } catch (t: Throwable) {
+        return null
+      }
+    if (result.timedOut || result.exitCode != 0 || result.output.isBlank()) return null
+    return ZrokNameList.contains(result.output, name)
   }
 
   /** zrok2 melaporkan nama yang sudah ada sebagai "409 ... createShareNameConflict" atau "already exists". */
