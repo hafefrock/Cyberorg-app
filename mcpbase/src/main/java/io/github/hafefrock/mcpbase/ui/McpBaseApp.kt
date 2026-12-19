@@ -57,6 +57,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.hafefrock.mcpbase.R
+import io.github.hafefrock.mcpbase.tunnel.createZrokDiagnostics
 import io.github.hafefrock.mcpbase.server.ServerStatus
 import io.github.hafefrock.mcpbase.ui.theme.AppTheme
 import io.github.hafefrock.mcpbase.ui.theme.McpBaseTheme
@@ -420,9 +421,19 @@ private fun McpSettingsContent(
   val manualUrlSavedMsg = stringResource(R.string.manual_url_saved_snackbar)
   val zrokSavedMsg = stringResource(R.string.zrok_saved_snackbar)
   val zrokInvalidNameMsg = stringResource(R.string.zrok_invalid_name_snackbar)
+  val zrokDiagnostics = remember(context) { createZrokDiagnostics(context) }
+  val zrokDiagnosticsState by zrokDiagnostics.state.collectAsStateWithLifecycle()
+  val zrokDiagnosticsCopiedMsg = stringResource(R.string.zrok_diagnose_copied_snackbar)
 
   PengaturanScreen(
     uiState = uiState,
+    zrokDiagnostics = zrokDiagnosticsState,
+    onRunZrokDiagnostics = { zrokDiagnostics.start() },
+    onDismissZrokDiagnostics = { zrokDiagnostics.dismiss() },
+    onCopyZrokDiagnostics = { report ->
+      SensitiveClipboard.copyPlain(context, "Diagnosa zrok", report)
+      scope.launch { snackbarHostState.showSnackbar(zrokDiagnosticsCopiedMsg) }
+    },
     onSelectTunnelProvider = viewModel::selectTunnelProvider,
     onSaveManualUrl = { url ->
       viewModel.saveManualTunnelUrl(url)
