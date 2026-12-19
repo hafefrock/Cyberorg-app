@@ -52,6 +52,12 @@ interface TunnelMessages {
 
   fun zrokNameConflict(name: String): String
 
+  /** Nama itu terdaftar di akun zrok pengguna sendiri, tetapi tunnel gagal memakainya. */
+  fun zrokNameConflictOwn(name: String): String
+
+  /** Nama itu tidak ada di akun zrok pengguna, jadi dipakai akun lain. */
+  fun zrokNameConflictOther(name: String): String
+
   fun zrokRunFailed(errorDetail: String): String
 
   fun zrokCommandTimeout(commandLabel: String): String
@@ -118,6 +124,14 @@ object DefaultTunnelMessages : TunnelMessages {
   override fun zrokNameConflict(name: String): String =
     "Nama \"$name\" sudah terdaftar di zrok, tetapi tunnel gagal memakainya. Biasanya karena nama itu " +
       "milik akun lain (nama zrok unik untuk semua pengguna). Ganti nama reserved di Pengaturan."
+
+  override fun zrokNameConflictOwn(name: String): String =
+    "Nama \"$name\" ada di akun zrok Anda, tetapi tunnel gagal memakainya. Kemungkinan masih dipegang " +
+      "share lama (mis. dari pemasangan sebelumnya). Ganti nama reserved di Pengaturan."
+
+  override fun zrokNameConflictOther(name: String): String =
+    "Nama \"$name\" tidak ada di daftar nama akun zrok Anda, jadi kemungkinan sudah dipakai akun lain " +
+      "(nama zrok unik untuk semua pengguna). Ganti nama reserved di Pengaturan."
 
   override fun zrokRunFailed(errorDetail: String): String = "Gagal menjalankan zrok2: $errorDetail"
 
@@ -191,6 +205,12 @@ class AndroidTunnelMessages(context: Context) : TunnelMessages {
 
   override fun zrokNameConflict(name: String): String =
     ctx().getString(R.string.tunnel_zrok_name_conflict_format, name)
+
+  override fun zrokNameConflictOwn(name: String): String =
+    ctx().getString(R.string.tunnel_zrok_name_conflict_own_format, name)
+
+  override fun zrokNameConflictOther(name: String): String =
+    ctx().getString(R.string.tunnel_zrok_name_conflict_other_format, name)
 
   override fun zrokRunFailed(errorDetail: String): String =
     ctx().getString(R.string.tunnel_zrok_run_failed_format, errorDetail)
