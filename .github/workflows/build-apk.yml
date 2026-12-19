@@ -3,6 +3,9 @@ name: Build APK
 # Library tunnel (libcloudflared.so, libzrok2.so) TIDAK dicompile di sini.
 # Keduanya dibuat oleh workflow "Build native libs (tunnel)" dan disimpan di release "native-libs".
 # Jalankan workflow itu dulu sebelum build APK yang pertama.
+#
+# Hasil build selalu berupa APK terpisah per arsitektur (arm64-v8a, armeabi-v7a, x86, x86_64) plus
+# satu APK universal. Tiap APK diunggah sebagai artefak sendiri supaya cukup mengunduh yang sesuai HP.
 
 on:
   push:
@@ -14,12 +17,6 @@ on:
       - main
       - master
   workflow_dispatch:
-    inputs:
-      split_apks:
-        description: Buat APK terpisah per ABI (arm64-v8a, armeabi-v7a, x86, x86_64) + universal
-        required: false
-        default: false
-        type: boolean
 
 permissions:
   contents: read
@@ -79,23 +76,63 @@ jobs:
       - name: Build Debug APK
         env:
           TERMUX_PACKAGE_VARIANT: apt-android-7
-          TERMUX_SPLIT_APKS_FOR_DEBUG_BUILDS: ${{ inputs.split_apks == true && '1' || '0' }}
+          TERMUX_SPLIT_APKS_FOR_DEBUG_BUILDS: "1"
         run: ./gradlew :app:assembleDebug --no-daemon
 
-      - name: Package APK & SHA-256 checksums
+      - name: Package APK & SHA-256 checksums (per ABI)
         run: |
+          echo "APK hasil build:"
+          ls -lh app/build/outputs/apk/debug
           mkdir -p dist-apks
-          find app/build/outputs/apk/debug -maxdepth 2 -type f -name "*.apk" -exec cp {} dist-apks/ \;
-          if [ -z "$(ls -A dist-apks)" ]; then
-            echo "Tidak ada file APK ditemukan di app/build/outputs/apk/debug"
-            exit 1
-          fi
-          (cd dist-apks && sha256sum *.apk > sha256sums.txt)
-          ls -lh dist-apks
+          for abi in arm64-v8a armeabi-v7a x86 x86_64 universal; do
+            mkdir -p "dist-apks/$abi"
+            find app/build/outputs/apk/debug -maxdepth 2 -type f \( -name "*-$abi-*.apk" -o -name "*_$abi.apk" \) -exec cp {} "dist-apks/$abi/" \;
+            count="$(find "dist-apks/$abi" -type f -name '*.apk' | wc -l)"
+            if [ "$count" -ne 1 ]; then
+              echo "::error::APK untuk $abi harus tepat satu, ditemukan $count"
+              exit 1
+            fi
+            (cd "dist-apks/$abi" && sha256sum *.apk > sha256sums.txt)
+          done
+          ls -lhR dist-apks
 
-      - name: Upload APK Artifact
+      - name: Upload APK arm64-v8a
         uses: actions/upload-artifact@v4
         with:
-          name: cyberorg-debug-apk
-          path: dist-apks/
+          name: cyberorg-arm64-v8a
+          path: dist-apks/arm64-v8a/
+          if-no-files-found: error
           retention-days: 14
+
+      - name: Upload APK armeabi-v7a
+        uses: actions/upload-artifact@v4
+        with:
+          name: cyberorg-armeabi-v7a
+          path: dist-apks/armeabi-v7a/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload APK x86
+        uses: actions/upload-artifact@v4
+        with:
+          name: cyberorg-x86
+          path: dist-apks/x86/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload APK x86_64
+        uses: actions/upload-artifact@v4
+        with:
+          name: cyberorg-x86_64
+          path: dist-apks/x86_64/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload APK universal
+        uses: actions/upload-artifact@v4
+        with:
+          name: cyberorg-universal
+          path: dist-apks/universal/
+          if-no-files-found: error
+          retention-days: 14
+          
