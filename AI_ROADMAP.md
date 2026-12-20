@@ -2,6 +2,8 @@
 
 Dokumen ini merangkum arsitektur dan peta jalan (*roadmap*) pengembangan fitur **Cyberorg AI** — asisten *coding*, otomasi sistem, dan agen *Model Context Protocol (MCP)* terpadu yang berjalan baik **di dalam aplikasi Cyberorg** maupun **di luar aplikasi** melalui *floating overlay*.
 
+Terakhir diperbarui: 20 Desember 2026.
+
 ---
 
 ## Arsitektur Utama: Hybrid Dual-Engine & MCP Agent
@@ -9,40 +11,57 @@ Dokumen ini merangkum arsitektur dan peta jalan (*roadmap*) pengembangan fitur *
 Cyberorg AI dirancang dengan prinsip **Hybrid Dual-Engine** dan **Single Shared Brain**:
 
 1. **Mesin Cloud Utama: Google Antigravity (BYOK / *Bring Your Own Key*)**
-   - Menggunakan **Google Antigravity (`antigravity-preview-09-2026`)** secara langsung melalui **Gemini Interactions API (`POST /v1beta/interactions`)** dengan `"environment": "remote"`, pelacakan sesi berstatus (`previous_interaction_id` & `environment_id`), dan *polling* asinkron serta *tool calling* (`function_call` / `function_result`).
+   - Menggunakan **Google Antigravity (`antigravity-preview-09-2026`)** melalui **Gemini Interactions API (`POST /v1beta/interactions`)** dengan `"environment": "remote"`. Sandbox dipakai ulang antar pesan (`environment` + `previous_interaction_id`), jawaban dialirkan lewat **SSE** dengan *polling* sebagai cadangan, dan langkah agen tampil sebagai kartu langkah.
+   - Tombol **Berhenti** benar-benar membatalkan agen di sisi server, bukan hanya menutup tampilan.
+   - Dua mode di bilah AI: **Cepat** (Gemini `generateContent`, jawaban langsung) dan **Agen** (Antigravity, bisa menjalankan kode di sandbox).
    - Memakai API Key Google AI Studio milik pengguna sendiri (mendukung kuota gratis / *rate-limit*) yang disimpan aman dengan enkripsi **AES-256-GCM (`EncryptedSharedPreferences`)** di perangkat (tanpa *hardcoded key*).
-   - Juga mendukung penyedia cadangan: **Gemini (`generateContent`)**, **Groq**, **OpenRouter**, serta **Custom OpenAI-Compatible Endpoint** (misalnya Ollama/vLLM di LAN).
+   - Penyedia lain yang tampil di pengaturan: **Gemini**, **Groq**, **OpenRouter**, dan **Custom OpenAI-Compatible Endpoint**. ChatGPT, Claude, dan DeepSeek sudah dihapus agar pengaturan lebih sederhana.
 2. **Mesin Lokal Offline (`llama.cpp` di Lingkungan Termux)**
-   - Menjalankan `llama-server` lokal pada `127.0.0.1:8080/v1` secara *offline* tanpa kuota internet.
-   - Dilengkapi katalog model `.gguf` siap unduh di dalam aplikasi + rekomendasi otomatis berdasarkan kapasitas RAM perangkat (kelas **2–4 GB**, **4–6 GB**, dan **8 GB+**), impor file `.gguf` dari penyimpanan via SAF (*Storage Access Framework*), serta pembatas konteks `--ctx-size` (`2048` / `4096` / `8192`) agar ramah memori Android.
+   - Menjalankan `llama-server` lokal pada `127.0.0.1:8080/v1` secara *offline* tanpa kuota internet, dengan jawaban yang dialirkan (*streaming*) dan mode ringan untuk perangkat lemah.
+   - **`llama-server` prebuilt**: biner per varian CPU (arm64 base/dotprod/i8mm dan arm32 NEON) dibuat oleh GitHub Actions dan diunduh aplikasi; kompilasi di perangkat hanya menjadi cadangan. Pemasangan berjalan di **terminal yang terlihat** dan tidak membutuhkan izin tampil di atas aplikasi lain.
+   - Katalog model `.gguf` siap unduh + rekomendasi otomatis berdasarkan RAM (kelas **2–4 GB**, **4–6 GB**, **8 GB+**), impor `.gguf` via SAF, serta pembatas konteks `--ctx-size` (`2048` / `4096` / `8192`).
 3. **Agen MCP Nyata (*Tool Calling* dengan Persetujuan Pengguna)**
    - Terhubung langsung ke `AppRegistry` di `:mcpbase` (`files_*`, `termux_*`, `device_*`, `notes_*`, `installedapps_*`, dan konektor eksternal).
-   - Setiap eksekusi tool penting melewati **Kartu Persetujuan Interaktif** (*Izinkan* / *Tolak*), disertai opsi opsional *auto-approve* khusus tool baca (*read-only*).
+   - Setiap eksekusi tool penting melewati **Kartu Persetujuan Interaktif** (*Izinkan* / *Tolak*), dengan opsi *auto-approve* khusus tool baca (*read-only*).
+   - Tunnel publik MCP (zrok, Cloudflare) sudah tahan terhadap nama bentrok (409) dan *environment* yang dicabut server (401, otomatis `enable` ulang sekali).
 4. **Satu Otak di Dalam & Luar APK**
-   - Tab **AI** di dalam `TermuxActivity` dan jendela mengambang **`FloatingAiService`** berbagi `AiAgentController`, konfigurasi, serta riwayat percakapan yang sama secara *real-time*.
+   - Tab **AI** (layar penuh) di dalam `TermuxActivity` dan jendela mengambang **`FloatingAiService`** berbagi `AiAgentController`, konfigurasi, serta riwayat percakapan yang sama secara *real-time*.
 
 ---
 
 ## Peta Jalan Implementasi
 
 ### Fase 1 — Google Antigravity Cloud, Katalog Model Lokal & MCP Agent *(Selesai)*
-- [x] **Mesin Cloud Utama Google Antigravity**: integrasi Gemini Interactions API (`v1beta/interactions`, `agent = "antigravity-preview-09-2026"`, `"environment": "remote"`, *polling* status, dan lanjutan sesi `previous_interaction_id` per thread) + preset cadangan (`GEMINI`, `GROQ`, `OPENROUTER`, `CUSTOM`).
+- [x] **Mesin Cloud Utama Google Antigravity**: Interactions API, sesi berkelanjutan per thread, *streaming* SSE + *polling* cadangan, pemakaian ulang sandbox, pembatalan agen, dan kartu langkah.
 - [x] **Penyimpanan API Key Terenkripsi** per-provider (dengan *fallback* kunci Google AI Studio antara Antigravity & Gemini) melalui `AndroidEncryptedPrefsFactory` (`cyberorg_ai_secure_prefs`).
-- [x] **Katalog Model Lokal `.gguf` Ramah RAM** (termasuk **Qwen3 0.6B**, **Llama 3.2 1B**, **Gemma 3 1B**, **Qwen2.5-Coder 1.5B**, **Qwen2.5-Coder 3B**, dan **Gemma 4 E2B**) lengkap dengan deteksi RAM perangkat & pengunduh progresif.
-- [x] **Impor `.gguf` Lokal via SAF** (`OpenDocument`) tanpa izin penyimpanan luas.
-- [x] **Kontrol `llama.cpp` Terpadu**: pemasangan/build `llama-server`, Start/Stop server, dan pengaturan `ctxSize`.
-- [x] **Tab AI di Navigasi Utama**: chat multi-thread tersimpan lokal, chip prompt cepat (*coding*, inspeksi berkas, Termux), blok kode dengan salin & **Jalankan di Terminal**, serta kartu persetujuan tool MCP.
+- [x] **Katalog Model Lokal `.gguf` Ramah RAM** (Qwen3 0.6B, Llama 3.2 1B, Gemma 3 1B, Qwen2.5-Coder 1.5B/3B, Gemma 4 E2B) dengan deteksi RAM & pengunduh progresif.
+- [x] **Impor `.gguf` Lokal via SAF** tanpa izin penyimpanan luas.
+- [x] **Kontrol `llama.cpp` Terpadu**: pemasangan `llama-server` prebuilt di terminal terlihat, Start/Stop server, `ctxSize`, mode ringan, dan saran kecepatan.
+- [x] **Tab AI di Navigasi Utama**: chat multi-thread tersimpan lokal, kartu prompt cepat, blok kode dengan salin, **Simpan**, & **Jalankan di Terminal**, kartu persetujuan tool MCP, dan keyboard yang tidak menutupi kolom ketik.
+- [x] **Lampiran** gambar + berkas teks (maks. 3 per pesan; gambar diperkecil ≤1600 px) dan **Berkas Sandbox** untuk mengambil hasil kerja agen.
 
 ### Fase 2 — Outside-APK Floating AI Overlay *(Selesai)*
-- [x] **`FloatingAiService`** berbasis `SYSTEM_ALERT_WINDOW` yang dapat digeser (*drag*), diubah ukuran (*resize*), diminimalkan menjadi gelembung mengambang, dan diperbesar kembali ke Tab AI.
-- [x] **Kontrol Langsung di Luar Aplikasi**: ganti model/provider cepat, kirim prompt, terima persetujuan tool MCP, salin jawaban, dan kirim perintah kode langsung ke terminal Termux dari atas aplikasi lain.
+- [x] **`FloatingAiService`** berbasis `SYSTEM_ALERT_WINDOW` yang dapat digeser, diubah ukuran, diminimalkan menjadi gelembung, dan diperbesar kembali ke Tab AI.
+- [x] **Kontrol Langsung di Luar Aplikasi**: ganti model/provider cepat, kirim prompt, terima persetujuan tool MCP, salin jawaban, dan kirim perintah kode ke terminal Termux dari atas aplikasi lain.
 
-### Fase 3 — Deep Terminal Diagnostics & Coding Workflow *(Berikutnya)*
-- [ ] **Analisis Error Terminal Satu Ketuk**: membaca *scrollback buffer* sesi Termux aktif untuk menjelaskan penyebab error build/CLI dan menawarkan perintah perbaikannya.
+### Infrastruktur Pendukung *(Selesai)*
+- [x] **CI APK per arsitektur** (`build-apk.yml`): APK arm64-v8a, armeabi-v7a, x86, x86_64 terpisah (plus universal) sebagai *artifact*.
+- [x] **CI Unit Test** (`unit-tests.yml`): menjalankan `:mcpbase:testDebugUnitTest` pada setiap *push*/PR, meringkas hasilnya di komentar PR, dan menggagalkan job bila ada tes yang gagal. (Sebelumnya CI hanya memeriksa bahwa kode terkompilasi.)
+
+### Fase 3 — Deep Terminal Diagnostics & Coding Workflow *(Sedang Dikerjakan)*
+- [ ] **Analisis Error Terminal Satu Ketuk** *(sedang dikerjakan)*: membaca *scrollback* sesi Termux aktif, membersihkan kode warna ANSI, menyamarkan rahasia yang jelas (API key, token), lalu mengirimnya sebagai pesan yang terlihat di chat agar pengguna tahu persis apa yang dikirim ke mesin cloud; AI menjelaskan penyebab dan memberi perintah perbaikan di blok kode yang bisa dijalankan.
 - [ ] **File Diff & Patch Preview**: menampilkan pratinjau *diff* sebelum AI mengubah skrip atau kode di folder kerja pengguna.
 - [ ] **Quick Settings Tile & Share Receiver**: memanggil Floating AI langsung dari panel Android Quick Settings atau menu *Share Text/Code* Android.
 
 ### Fase 4 — Multimodal Gemma 4 & Ekosistem Otomasi *(Lanjutan)*
-- [ ] **Dukungan Multimodal (`mmproj`) & Lampiran Gambar**: analisis tangkapan layar/foto error kode baik melalui Gemini Cloud maupun Gemma 4 lokal.
+- [x] **Lampiran gambar untuk Gemini Cloud / Antigravity**: tangkapan layar atau foto error dapat dikirim ke agen Antigravity.
+- [ ] **Dukungan Multimodal Lokal (`mmproj`)**: lampiran gambar untuk Gemma 4 lokal lewat `llama-server`.
 - [ ] **Generator Skrip Widget & Otomatisasi**: membuat skrip `~/.shortcuts` dan aturan jadwal `AutomationJobService` Cyberorg dari instruksi bahasa alami.
 - [ ] **Gateway AI Lokal LAN (Opsional)**: berbagi endpoint OpenAI-compatible + MCP Cyberorg secara aman di jaringan lokal dengan autentikasi token.
+
+---
+
+## Catatan Kualitas
+
+- Status hijau di CI berarti kode **terkompilasi**. Uji di perangkat sungguhan (kecepatan model lokal, Mode Cepat, Berkas Sandbox, pemasangan APK per arsitektur) tetap dilakukan manual dan hasilnya belum tercatat di sini.
+- Latensi Antigravity (puluhan detik per pesan) diduga berasal dari sisi server; klien sudah memakai ulang sandbox dan *streaming*.
