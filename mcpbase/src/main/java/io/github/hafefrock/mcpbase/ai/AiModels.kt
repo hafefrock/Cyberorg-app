@@ -334,6 +334,12 @@ interface AiHostBridge {
 
   fun runCommandInTerminal(command: String)
 
+  /**
+   * Isi (scrollback) sesi terminal Termux yang sedang aktif sebagai teks polos, atau null bila tidak
+   * ada sesi/isi yang bisa dibaca. Aman dipanggil dari thread mana pun.
+   */
+  fun readTerminalTranscript(): String? = null
+
   fun openFloatingAiOverlay()
 
   fun openAiSettings()

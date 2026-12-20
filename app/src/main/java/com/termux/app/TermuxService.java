@@ -128,6 +128,13 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
         });
     }
 
+    /** Instance layanan yang sedang berjalan (bukan yang sedang berhenti), atau null bila tidak ada. */
+    @Nullable
+    public static TermuxService getActiveInstance() {
+        TermuxService instance = sActiveInstance;
+        return instance != null && !instance.mWantsToStop ? instance : null;
+    }
+
     public static boolean isRunning() {
         TermuxService instance = sActiveInstance;
         return instance != null && !instance.mWantsToStop;
