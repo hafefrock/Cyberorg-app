@@ -69,6 +69,15 @@ object ZrokShareOutput {
   private val SIGNIFICANT =
     Regex("error|fatal|panic|fail|unable|denied|refused|timeout|timed out|\\b[45]\\d\\d\\b", RegexOption.IGNORE_CASE)
 
+  private val UNAUTHORIZED = Regex("\\b401\\b|unauthori[sz]ed", RegexOption.IGNORE_CASE)
+
+  /**
+   * `share` ditolak controller dengan 401: environment lokal tidak berlaku lagi di server (misalnya
+   * dinonaktifkan atau dihapus di konsol zrok), sehingga `zrok2 enable` perlu diulang.
+   */
+  fun looksUnauthorized(lines: List<String>): Boolean =
+    lines.any { UNAUTHORIZED.containsMatchIn(ZrokUrlParser.stripAnsi(it)) }
+
   fun pick(lines: List<String>, max: Int = 3, maxChars: Int = 200): List<String> {
     val clean = lines.map { ZrokUrlParser.stripAnsi(it).trim() }.filter { it.isNotEmpty() }
     val significant = clean.filter { SIGNIFICANT.containsMatchIn(it) }
@@ -133,6 +142,9 @@ class ZrokTunnelProvider(
 
   private suspend fun CoroutineScope.runLoop(localPort: Int) {
     var backoffMs = initialBackoffMs
+    // Satu kali per start: bila share ditolak 401, environment diaktifkan ulang dengan token yang sama.
+    var reEnabled = false
+    var forceEnable = false
 
     while (isActive && isRunningRequested) {
       val path = binaryPath()
@@ -160,7 +172,8 @@ class ZrokTunnelProvider(
       var nameConflict = false
       val setupError =
         try {
-          val outcome = ensureSetup(path, dir, token, name)
+          val outcome = ensureSetup(path, dir, token, name, forceEnable)
+          forceEnable = false
           nameConflict = outcome.nameConflict
           outcome.error
         } catch (ce: CancellationException) {
@@ -178,6 +191,7 @@ class ZrokTunnelProvider(
       var watchdog: Job? = null
       var everRunning = false
       var giveUp = false
+      var retryNow = false
 
       try {
         val command =
@@ -240,7 +254,16 @@ class ZrokTunnelProvider(
           }
 
         if (isActive && isRunningRequested) {
-          if (nameConflict && !everRunning && exitCode != 0) {
+          val unauthorized =
+            !everRunning && exitCode != 0 && ZrokShareOutput.looksUnauthorized(recentLines.toList())
+          if (unauthorized && !reEnabled) {
+            // 401 saat share, padahal akun dan jaringan normal: environment lokal sudah tidak dikenal server.
+            // Perbaikannya (dari staf zrok) adalah `zrok2 enable` ulang dengan token yang sama; nama reserved
+            // tetap milik akun, jadi dipertahankan. Hanya sekali, supaya tidak menumpuk environment.
+            reEnabled = true
+            forceEnable = true
+            retryNow = true
+          } else if (nameConflict && !everRunning && exitCode != 0 && !unauthorized) {
             // Pengulangan tidak menolong. Cari tahu apakah nama itu ada di akun ini atau milik akun lain.
             val listed = nameListedInAccount(path, dir, name)
             if (isActive && isRunningRequested) {
@@ -258,6 +281,8 @@ class ZrokTunnelProvider(
             // Sertakan penyebab dari zrok2 sendiri: tanpa itu pesan hanya "kode 1" dan tidak bisa ditelusuri.
             val reason = redactZrokSecrets(ZrokShareOutput.pick(recentLines.toList()).joinToString("\n"), token)
             _state.value = TunnelState.Error(messages.zrokExited(exitCode, reason))
+            // Masih 401 setelah enable ulang: mengulang share tidak menolong, tokennya yang perlu dicek.
+            if (unauthorized) giveUp = true
           }
         }
       } catch (ce: CancellationException) {
@@ -274,6 +299,7 @@ class ZrokTunnelProvider(
       }
 
       if (!isActive || !isRunningRequested || giveUp) break
+      if (retryNow) continue
 
       if (everRunning) backoffMs = initialBackoffMs
       delay(backoffMs)
@@ -289,16 +315,21 @@ class ZrokTunnelProvider(
     dir: File,
     token: String,
     name: String,
+    forceEnable: Boolean = false,
   ): SetupOutcome {
     val fingerprint = fingerprintOf(token)
     var setup = credentials.getSetupState()
 
-    if (setup.tokenFingerprint != fingerprint) {
-      // Token baru: buang lingkungan lama supaya `enable` tidak menolak.
+    if (forceEnable || setup.tokenFingerprint != fingerprint) {
+      // Token sama dengan sebelumnya (enable paksa): nama yang sudah dibuat milik akun, bukan environment.
+      val keptNames = if (setup.tokenFingerprint == fingerprint) setup.createdNames else emptySet()
+      // Tandai belum aktif sebelum menghapus: bila enable gagal, start berikutnya mengulanginya.
+      credentials.setSetupState(ZrokSetupState(null, keptNames))
+      // Token baru atau environment rusak: buang lingkungan lama supaya `enable` tidak menolak.
       File(dir, ".zrok2").deleteRecursively()
       val result = runCommand(listOf(path, "enable", token), dir)
       if (result.exitCode != 0) return SetupOutcome(failure("zrok2 enable", result, token))
-      setup = ZrokSetupState(fingerprint, emptySet())
+      setup = ZrokSetupState(fingerprint, keptNames)
       credentials.setSetupState(setup)
     }
 
