@@ -12,11 +12,4 @@
     <string name="zrok_save_button">Simpan</string>
     <string name="zrok_saved_snackbar">Akun zrok disimpan</string>
     <string name="zrok_invalid_name_snackbar">Nama zrok hanya boleh huruf kecil, angka, dan tanda hubung (maks. 63 karakter).</string>
-    <string name="pengaturan_zrok_diagnose_label">Diagnosa zrok</string>
-    <string name="pengaturan_zrok_diagnose_subtitle">Periksa internet, akun, dan layanan zrok</string>
-    <string name="dialog_zrok_diagnose_title">Diagnosa zrok</string>
-    <string name="zrok_diagnose_running">Memeriksa… biasanya beberapa detik, paling lama sekitar satu menit.</string>
-    <string name="zrok_diagnose_copy">Salin</string>
-    <string name="zrok_diagnose_close">Tutup</string>
-    <string name="zrok_diagnose_copied_snackbar">Laporan disalin</string>
 </resources>
