@@ -1,0 +1,181 @@
+name: Unit tests
+
+# Menjalankan tes unit modul mcpbase (server MCP, tunnel, AI, dll) yang sebelumnya tidak pernah
+# dijalankan di CI: workflow "Build APK" hanya mengkompilasi APK.
+#
+# Hasilnya dirangkum (jumlah, nama tes yang gagal, atau galat kompilasi) ke ringkasan run dan, untuk PR,
+# ke satu komentar di PR itu. Job gagal bila ada tes yang gagal.
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  pull_request:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: unit-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit-tests:
+    name: Unit tests (mcpbase)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Android Platform SDK
+        run: |
+          # Android SDK sudah terpasang di runner GitHub (ANDROID_HOME), jadi tidak perlu setup-android.
+          SDKMANAGER="$(command -v sdkmanager || find "$ANDROID_HOME/cmdline-tools" -path '*/bin/sdkmanager' | sort -V | tail -n 1)"
+          test -x "$SDKMANAGER" || { echo "::error::sdkmanager tidak ditemukan di $ANDROID_HOME"; exit 1; }
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Prepare debug keystore
+        run: |
+          if [ ! -f debug.keystore ]; then
+            base64 -d debug.keystore.base64 > debug.keystore
+          fi
+
+      - name: Run unit tests
+        id: tests
+        continue-on-error: true
+        env:
+          TERMUX_PACKAGE_VARIANT: apt-android-7
+        run: |
+          set -o pipefail
+          ./gradlew :mcpbase:testDebugUnitTest --no-daemon --continue 2>&1 | tee gradle-test.log
+
+      - name: Summarize results
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import glob
+          import os
+          import re
+          import xml.etree.ElementTree as ET
+
+          tests_outcome = os.environ.get("TESTS_OUTCOME", "")
+          total = failed = skipped = 0
+          problems = []
+          for path in sorted(glob.glob("mcpbase/build/test-results/testDebugUnitTest/*.xml")):
+              try:
+                  root = ET.parse(path).getroot()
+              except ET.ParseError:
+                  continue
+              suites = [root] if root.tag == "testsuite" else root.findall("testsuite")
+              for suite in suites:
+                  for case in suite.findall("testcase"):
+                      total += 1
+                      if case.find("skipped") is not None:
+                          skipped += 1
+                          continue
+                      bad = case.find("failure")
+                      if bad is None:
+                          bad = case.find("error")
+                      if bad is not None:
+                          failed += 1
+                          lines = (bad.get("message") or bad.text or "").strip().splitlines()
+                          problems.append((case.get("classname", "?"), case.get("name", "?"), lines[0][:300] if lines else ""))
+
+          log_lines = []
+          if os.path.exists("gradle-test.log"):
+              with open("gradle-test.log", encoding="utf-8", errors="replace") as fh:
+                  log_lines = fh.read().splitlines()
+
+          out = ["## Hasil tes unit (mcpbase)", ""]
+          if total > 0 and failed == 0 and tests_outcome != "failure":
+              out.append("**Status: LULUS** - %d tes dijalankan, %d dilewati." % (total, skipped))
+          elif total > 0:
+              out.append("**Status: GAGAL** - %d tes dijalankan, %d gagal, %d dilewati." % (total, failed, skipped))
+          else:
+              out.append("**Status: TES TIDAK SEMPAT JALAN** (kompilasi atau pengaturan Gradle gagal).")
+          out.append("")
+
+          if problems:
+              out.append("### Tes yang gagal")
+              out.append("")
+              for cls, name, msg in problems[:40]:
+                  out.append("- `%s` > `%s`" % (cls.split(".")[-1], name))
+                  if msg:
+                      out.append("  - %s" % msg.replace("\n", " "))
+              if len(problems) > 40:
+                  out.append("- ... dan %d lainnya" % (len(problems) - 40))
+              out.append("")
+
+          if total == 0 or tests_outcome == "failure":
+              picked = []
+              for i, line in enumerate(log_lines):
+                  if line.startswith("e: ") or "FAILED" in line or "What went wrong" in line:
+                      picked.append(line)
+                      if "What went wrong" in line:
+                          picked.extend(log_lines[i + 1:i + 4])
+              picked = [re.sub(r"\s+$", "", x) for x in picked]
+              if picked:
+                  out.append("### Galat dari Gradle (dipangkas)")
+                  out.append("")
+                  out.append("```")
+                  out.extend(picked[:40])
+                  out.append("```")
+                  out.append("")
+
+          out.append("Laporan lengkap ada di artefak `unit-test-reports` pada run ini.")
+          text = "\n".join(out) + "\n"
+          with open("test-summary.md", "w", encoding="utf-8") as fh:
+              fh.write(text)
+          summary_file = os.environ.get("GITHUB_STEP_SUMMARY")
+          if summary_file:
+              with open(summary_file, "a", encoding="utf-8") as fh:
+                  fh.write(text)
+          print(text)
+          PY
+        env:
+          TESTS_OUTCOME: ${{ steps.tests.outcome }}
+
+      - name: Comment results on the PR
+        if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          test -f test-summary.md || exit 0
+          gh pr comment "$PR_NUMBER" --edit-last --body-file test-summary.md \
+            || gh pr comment "$PR_NUMBER" --body-file test-summary.md
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-reports
+          path: |
+            mcpbase/build/reports/tests/
+            mcpbase/build/test-results/
+            gradle-test.log
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Fail the job if the tests failed
+        if: steps.tests.outcome == 'failure'
+        run: exit 1
