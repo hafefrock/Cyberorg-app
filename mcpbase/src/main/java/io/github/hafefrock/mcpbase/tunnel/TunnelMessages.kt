@@ -50,6 +50,13 @@ interface TunnelMessages {
 
   fun zrokExited(exitCode: Int): String
 
+  /**
+   * Seperti [zrokExited], disertai baris keluaran zrok2 yang menjelaskan penyebabnya ([reason], sudah
+   * disamarkan). Keluaran itu apa adanya dari zrok2, jadi tidak diterjemahkan.
+   */
+  fun zrokExited(exitCode: Int, reason: String): String =
+    if (reason.isBlank()) zrokExited(exitCode) else zrokExited(exitCode) + "\n" + reason
+
   fun zrokNameConflict(name: String): String
 
   /** Nama itu terdaftar di akun zrok pengguna sendiri, tetapi tunnel gagal memakainya. */

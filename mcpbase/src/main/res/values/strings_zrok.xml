@@ -12,4 +12,11 @@
     <string name="zrok_save_button">Save</string>
     <string name="zrok_saved_snackbar">zrok account saved</string>
     <string name="zrok_invalid_name_snackbar">zrok name may only contain lowercase letters, digits, and hyphens (max. 63 chars).</string>
+    <string name="pengaturan_zrok_diagnose_label">Diagnose zrok</string>
+    <string name="pengaturan_zrok_diagnose_subtitle">Check internet, account, and the zrok service</string>
+    <string name="dialog_zrok_diagnose_title">Diagnose zrok</string>
+    <string name="zrok_diagnose_running">Checking… usually a few seconds, up to about a minute.</string>
+    <string name="zrok_diagnose_copy">Copy</string>
+    <string name="zrok_diagnose_close">Close</string>
+    <string name="zrok_diagnose_copied_snackbar">Report copied</string>
 </resources>
