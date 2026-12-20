@@ -673,6 +673,31 @@ class AiAgentController(
     hostBridgeProvider()?.runCommandInTerminal(cleaned)
   }
 
+  /**
+   * Analisis error terminal satu ketuk: membaca scrollback sesi Termux yang aktif, membersihkan dan
+   * menyamarkan rahasia yang jelas, lalu mengirimnya sebagai pesan biasa. Teks yang dikirim tampil
+   * utuh di chat sehingga pengguna bisa melihat persis apa yang diteruskan ke mesin AI.
+   */
+  fun analyzeTerminalError() {
+    if (_uiState.value.isGenerating) return
+    val bridge = hostBridgeProvider()
+    if (bridge == null) {
+      _uiState.update { it.copy(statusBanner = "Terminal Termux tidak tersedia.") }
+      return
+    }
+    scope.launch {
+      val raw = kotlinx.coroutines.withContext(Dispatchers.IO) {
+        runCatching { bridge.readTerminalTranscript() }.getOrNull()
+      }
+      val snapshot = TerminalErrorContext.prepare(raw)
+      if (snapshot == null) {
+        _uiState.update { it.copy(statusBanner = TerminalErrorContext.NO_TERMINAL_MESSAGE) }
+        return@launch
+      }
+      sendMessage(TerminalErrorContext.buildPrompt(snapshot))
+    }
+  }
+
   fun openFloatingOverlay() {
     hostBridgeProvider()?.openFloatingAiOverlay()
   }
@@ -711,7 +736,7 @@ class AiAgentController(
 
     val activeThread = currentState.activeThread ?: createEmptyThread()
     val nextTitle =
-      if (activeThread.messages.isEmpty()) prompt.take(44) else activeThread.title
+      if (activeThread.messages.isEmpty()) prompt.lineSequence().first().take(44) else activeThread.title
     val updatedThread = activeThread.copy(
       title = nextTitle,
       updatedAtMs = System.currentTimeMillis(),
