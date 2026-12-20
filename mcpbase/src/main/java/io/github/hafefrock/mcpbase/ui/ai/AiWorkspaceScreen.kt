@@ -37,6 +37,7 @@ import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.AddComment
 import androidx.compose.material.icons.rounded.AttachFile
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -502,6 +503,7 @@ fun AiWorkspaceScreen(
               onSelectStarter = { starter ->
                 promptInput = starter
               },
+              onAnalyzeTerminal = { controller.analyzeTerminalError() },
             )
           } else {
             LazyColumn(
@@ -589,15 +591,28 @@ fun AiWorkspaceScreen(
               )
             },
             trailingIcon = {
-              IconButton(
-                onClick = { attachPickerLauncher.launch(arrayOf("*/*")) },
-                modifier = Modifier.testTag("ai_attach_button"),
-              ) {
-                Icon(
-                  imageVector = Icons.Rounded.AttachFile,
-                  contentDescription = "Lampirkan file atau gambar",
-                  modifier = Modifier.size(20.dp),
-                )
+              Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(
+                  onClick = { controller.analyzeTerminalError() },
+                  enabled = !uiState.isGenerating,
+                  modifier = Modifier.testTag("ai_terminal_analyze_button"),
+                ) {
+                  Icon(
+                    imageVector = Icons.Rounded.BugReport,
+                    contentDescription = "Analisis error terminal",
+                    modifier = Modifier.size(20.dp),
+                  )
+                }
+                IconButton(
+                  onClick = { attachPickerLauncher.launch(arrayOf("*/*")) },
+                  modifier = Modifier.testTag("ai_attach_button"),
+                ) {
+                  Icon(
+                    imageVector = Icons.Rounded.AttachFile,
+                    contentDescription = "Lampirkan file atau gambar",
+                    modifier = Modifier.size(20.dp),
+                  )
+                }
               }
             },
             maxLines = 5,
@@ -843,6 +858,7 @@ private fun AiEmptyWorkspaceView(
   selectedTheme: AppTheme,
   onOpenSettings: () -> Unit,
   onSelectStarter: (String) -> Unit,
+  onAnalyzeTerminal: () -> Unit,
 ) {
   val colorScheme = MaterialTheme.colorScheme
   val cardShape = CyberShapes.card(selectedTheme)
@@ -927,6 +943,39 @@ private fun AiEmptyWorkspaceView(
         textAlign = TextAlign.Center,
       )
       Spacer(Modifier.height(20.dp))
+
+      Surface(
+        color = colorScheme.primaryContainer.copy(alpha = 0.55f),
+        shape = cardShape,
+        border = BorderStroke(1.dp, colorScheme.primary.copy(alpha = 0.45f)),
+        modifier = Modifier
+          .fillMaxWidth()
+          .heightIn(min = 44.dp)
+          .clip(cardShape)
+          .clickable(onClick = onAnalyzeTerminal)
+          .testTag("ai_terminal_analyze_card"),
+      ) {
+        Row(
+          modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+          Icon(
+            imageVector = Icons.Rounded.BugReport,
+            contentDescription = null,
+            tint = colorScheme.primary,
+            modifier = Modifier.size(20.dp),
+          )
+          Text(
+            text = "Analisis error di terminal",
+            style = MaterialTheme.typography.bodyMedium,
+            color = colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+          )
+        }
+      }
+      Spacer(Modifier.height(8.dp))
 
       starters.forEach { (shortTitle, fullPrompt) ->
         Surface(
