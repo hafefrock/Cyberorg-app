@@ -17,11 +17,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.AccountCircle
@@ -77,7 +75,6 @@ import io.github.hafefrock.mcpbase.server.ServerStatus
 import io.github.hafefrock.mcpbase.tunnel.ManualTunnelProvider
 import io.github.hafefrock.mcpbase.tunnel.SshTunnelProvider
 import io.github.hafefrock.mcpbase.tunnel.TunnelState
-import io.github.hafefrock.mcpbase.tunnel.ZrokDiagnosticsState
 import io.github.hafefrock.mcpbase.tunnel.ZrokTunnelProvider
 import io.github.hafefrock.mcpbase.ui.theme.AppTheme
 import io.github.hafefrock.mcpbase.ui.theme.CyberShapes
@@ -99,10 +96,6 @@ fun PengaturanScreen(
   onOpenUsageStatsSettings: () -> Unit,
   onOpenWriteSettings: () -> Unit,
   onSaveZrokCredentials: (token: String, name: String) -> Unit = { _, _ -> },
-  zrokDiagnostics: ZrokDiagnosticsState = ZrokDiagnosticsState(),
-  onRunZrokDiagnostics: () -> Unit = {},
-  onDismissZrokDiagnostics: () -> Unit = {},
-  onCopyZrokDiagnostics: (String) -> Unit = {},
   onSelectDefaultPinnedAccessMode: (PinnedAppAccessMode) -> Unit = {},
   onSetShowSystemAppsInPicker: (Boolean) -> Unit = {},
   showHeader: Boolean = true,
@@ -296,15 +289,6 @@ fun PengaturanScreen(
                 trailingIcon = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                 tag = "settings_zrok_account_row",
                 onClick = { showZrokDialog = true },
-              )
-              SettingsDivider()
-              SettingsRow(
-                icon = Icons.Rounded.QueryStats,
-                title = stringResource(R.string.pengaturan_zrok_diagnose_label),
-                subtitle = stringResource(R.string.pengaturan_zrok_diagnose_subtitle),
-                trailingIcon = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                tag = "settings_zrok_diagnose_row",
-                onClick = onRunZrokDiagnostics,
               )
             }
 
@@ -740,55 +724,6 @@ fun PengaturanScreen(
           modifier = Modifier.heightIn(min = 48.dp).testTag("save_zrok_dialog_button"),
         ) {
           Text(stringResource(R.string.zrok_save_button), color = colorScheme.primary)
-        }
-      },
-    )
-  }
-
-  if (zrokDiagnostics.visible) {
-    val report = zrokDiagnostics.report
-    val finished = !zrokDiagnostics.running && report != null
-    AlertDialog(
-      onDismissRequest = onDismissZrokDiagnostics,
-      containerColor = colorScheme.surface,
-      titleContentColor = colorScheme.onSurface,
-      title = { Text(stringResource(R.string.dialog_zrok_diagnose_title)) },
-      text = {
-        if (finished && report != null) {
-          Text(
-            text = report,
-            color = colorScheme.onSurface,
-            fontFamily = JetBrainsMonoFontFamily,
-            fontSize = 11.sp,
-            lineHeight = 15.sp,
-            modifier =
-              Modifier.heightIn(max = 360.dp)
-                .verticalScroll(rememberScrollState())
-                .testTag("zrok_diagnose_report"),
-          )
-        } else {
-          Text(
-            text = stringResource(R.string.zrok_diagnose_running),
-            color = colorScheme.onSurfaceVariant,
-            modifier = Modifier.testTag("zrok_diagnose_running"),
-          )
-        }
-      },
-      dismissButton = {
-        TextButton(
-          onClick = onDismissZrokDiagnostics,
-          modifier = Modifier.heightIn(min = 48.dp).testTag("zrok_diagnose_close_button"),
-        ) {
-          Text(stringResource(R.string.zrok_diagnose_close), color = colorScheme.onSurfaceVariant)
-        }
-      },
-      confirmButton = {
-        TextButton(
-          onClick = { if (report != null) onCopyZrokDiagnostics(report) },
-          enabled = finished,
-          modifier = Modifier.heightIn(min = 48.dp).testTag("zrok_diagnose_copy_button"),
-        ) {
-          Text(stringResource(R.string.zrok_diagnose_copy), color = colorScheme.primary)
         }
       },
     )
