@@ -16,9 +16,13 @@ import com.termux.app.TermuxService;
 import com.termux.app.desktop.DeviceHardwareScanner;
 import com.termux.app.floating.FloatingAiService;
 import com.termux.app.floating.FloatingTerminalService;
+import com.termux.shared.shell.ShellUtils;
 import com.termux.shared.shell.command.ExecutionCommand.Runner;
 import com.termux.shared.termux.TermuxConstants;
 import com.termux.shared.termux.TermuxConstants.TERMUX_APP.TERMUX_SERVICE;
+import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
+import com.termux.shared.termux.shell.command.runner.terminal.TermuxSession;
+import com.termux.terminal.TerminalSession;
 
 import java.io.File;
 import java.io.RandomAccessFile;
@@ -28,6 +32,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
 
 import io.github.hafefrock.mcpbase.ai.AiHostBridge;
 import io.github.hafefrock.mcpbase.ai.AiOperationCallback;
@@ -496,6 +502,44 @@ public final class TermuxAiHostBridge implements AiHostBridge {
         if (trimmed.isEmpty()) return;
         String wrapped = trimmed + "; echo ''; exec bash";
         executeTermuxCommand(wrapped, false, "Cyberorg AI");
+    }
+
+    @Nullable
+    @Override
+    public String readTerminalTranscript() {
+        // Buffer terminal diubah di thread utama, jadi membacanya pun harus di sana.
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            return readTerminalTranscriptOnMainThread();
+        }
+        FutureTask<String> task = new FutureTask<>(this::readTerminalTranscriptOnMainThread);
+        mMainHandler.post(task);
+        try {
+            return task.get(3, TimeUnit.SECONDS);
+        } catch (Exception e) {
+            task.cancel(true);
+            return null;
+        }
+    }
+
+    /** Sesi yang sedang ditampilkan di tab Terminal; bila tidak diketahui, sesi terakhir. */
+    @Nullable
+    private String readTerminalTranscriptOnMainThread() {
+        TermuxService service = TermuxService.getActiveInstance();
+        if (service == null) return null;
+
+        TerminalSession session = null;
+        TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(mContext);
+        if (preferences != null) {
+            String handle = preferences.getCurrentSession();
+            if (handle != null) session = service.getTerminalSessionForHandle(handle);
+        }
+        if (session == null) {
+            TermuxSession last = service.getLastTermuxSession();
+            if (last != null) session = last.getTerminalSession();
+        }
+        if (session == null) return null;
+
+        return ShellUtils.getTerminalSessionTranscriptText(session, true, true);
     }
 
     @Override
