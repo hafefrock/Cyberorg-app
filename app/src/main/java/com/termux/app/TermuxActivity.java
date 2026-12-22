@@ -275,6 +275,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private boolean mPendingOpenAiSettings = false;
     @Nullable
     private String mPendingWidgetScriptPath;
+    /** Intent peluncuran, disimpan karena getIntent() dikosongkan sebelum tab disiapkan. */
+    @Nullable
+    private Intent mLaunchIntent;
     private final List<Runnable> mPendingServiceActions = new ArrayList<>();
     private final List<Runnable> mPendingServiceFailureActions = new ArrayList<>();
     private final Handler mUiHandler = new Handler(Looper.getMainLooper());
@@ -367,6 +370,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     private void captureInitialLaunchExtras(@Nullable Intent launchIntent) {
         if (launchIntent == null) return;
+        mLaunchIntent = launchIntent;
         mPendingShortcutActionRun = !mIsActivityRecreated && Intent.ACTION_RUN.equals(launchIntent.getAction());
         mPendingFailsafeSession = launchIntent.getBooleanExtra(TERMUX_ACTIVITY.EXTRA_FAILSAFE_SESSION, false);
         mPendingAiOverlayPermissionPrompt = launchIntent.getBooleanExtra(EXTRA_REQUEST_AI_OVERLAY_PERMISSION, false);
@@ -932,7 +936,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (savedInstanceState != null) {
             initialTab = savedInstanceState.getInt(ARG_CURRENT_TAB, TAB_DASHBOARD);
         } else {
-            Intent launchIntent = getIntent();
+            Intent launchIntent = mLaunchIntent;
             boolean launchedFromShortcut = launchIntent != null && Intent.ACTION_RUN.equals(launchIntent.getAction());
             boolean openWorkspaceExtra = launchIntent != null && launchIntent.getBooleanExtra(EXTRA_OPEN_WORKSPACE_TAB, false);
             boolean openMcpExtra = launchIntent != null && launchIntent.getBooleanExtra(EXTRA_OPEN_MCP_TAB, false);

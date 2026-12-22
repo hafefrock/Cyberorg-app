@@ -550,4 +550,7 @@
     <string name="floating_ai_empty_msg">Tanya apa saja atau jalankan tool MCP saat Anda sedang membuka aplikasi lain.</string>
     <string name="floating_ai_permission_message">Aktifkan izin \"Tampil di atas aplikasi lain\" untuk &TERMUX_APP_NAME; agar jendela Cyberorg AI dapat muncul di atas aplikasi apa pun.</string>
 
+
+    <string name="ai_share_no_text">Tidak ada teks yang dibagikan ke AI.</string>
+    <string name="ai_share_truncated">Teksnya panjang, jadi hanya bagian awal yang dimasukkan.</string>
 </resources>

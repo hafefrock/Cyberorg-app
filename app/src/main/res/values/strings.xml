@@ -586,5 +586,9 @@
     <string name="floating_ai_empty_msg">Ask anything or trigger MCP tools while using other apps.</string>
     <string name="floating_ai_permission_message">Enable \"Display over other apps\" for &TERMUX_APP_NAME; so Floating AI can appear on top of any app.</string>
 
+
+    <string name="ai_entry_label" translatable="false">Cyberorg AI</string>
+    <string name="ai_share_no_text">No text was shared with the AI.</string>
+    <string name="ai_share_truncated">The shared text was long, so only the first part was added.</string>
 </resources>
 
