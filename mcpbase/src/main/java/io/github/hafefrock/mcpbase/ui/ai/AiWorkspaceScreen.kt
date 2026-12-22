@@ -879,6 +879,7 @@ private fun AiEmptyWorkspaceView(
       (uiState.config.engineMode == AiEngineMode.LOCAL && uiState.config.localSelectedModelPath.isBlank())
 
   val starters = listOf(
+    "Buat tombol widget di layar utama" to "Buatkan skrip widget di ~/.shortcuts untuk memperbarui paket Termux, lalu jelaskan cara memasang widgetnya.",
     "Cek RAM & penyimpanan lewat MCP" to "Cek info perangkat (RAM, baterai, penyimpanan) lewat tool MCP lalu beri saran model lokal.",
     "Buat skrip webserver Python di ~/" to "Buatkan skrip Python webserver HTTP sederhana di ~/ dan jelaskan cara menjalankannya.",
     "Periksa berkas di folder kerja" to "Periksa daftar file di folder kerja menggunakan tool MCP files.",
@@ -1478,13 +1479,14 @@ private fun AiToolApprovalCard(
       if (fileChange != null) {
         AiFileChangeView(fileChange)
       } else {
-        Text(
-          text = pending.argumentsJson,
-          style = MaterialTheme.typography.bodySmall,
-          fontFamily = JetBrainsMonoFontFamily,
-          maxLines = 4,
-          overflow = TextOverflow.Ellipsis,
-        )
+        // Argumen ditampilkan utuh (bisa digulir) supaya perintah yang disetujui tidak tersembunyi.
+        Column(modifier = Modifier.heightIn(max = 180.dp).verticalScroll(rememberScrollState())) {
+          Text(
+            text = pending.argumentsJson,
+            style = MaterialTheme.typography.bodySmall,
+            fontFamily = JetBrainsMonoFontFamily,
+          )
+        }
       }
       Row(
         modifier = Modifier.fillMaxWidth(),
