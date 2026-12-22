@@ -99,6 +99,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -117,6 +118,8 @@ import io.github.hafefrock.mcpbase.ai.AiSandboxFile
 import io.github.hafefrock.mcpbase.ai.AiSandboxFilesController
 import io.github.hafefrock.mcpbase.ai.AiSandboxFilesState
 import io.github.hafefrock.mcpbase.ai.AiUiState
+import io.github.hafefrock.mcpbase.ai.DiffLineType
+import io.github.hafefrock.mcpbase.ai.FileChangePreview
 import io.github.hafefrock.mcpbase.ai.formatSandboxFileSize
 import io.github.hafefrock.mcpbase.ui.theme.AppTheme
 import io.github.hafefrock.mcpbase.ui.theme.CyberShapes
@@ -1462,13 +1465,18 @@ private fun AiToolApprovalCard(
         fontFamily = JetBrainsMonoFontFamily,
         color = colorScheme.primary,
       )
-      Text(
-        text = pending.argumentsJson,
-        style = MaterialTheme.typography.bodySmall,
-        fontFamily = JetBrainsMonoFontFamily,
-        maxLines = 4,
-        overflow = TextOverflow.Ellipsis,
-      )
+      val fileChange = pending.fileChange
+      if (fileChange != null) {
+        AiFileChangeView(fileChange)
+      } else {
+        Text(
+          text = pending.argumentsJson,
+          style = MaterialTheme.typography.bodySmall,
+          fontFamily = JetBrainsMonoFontFamily,
+          maxLines = 4,
+          overflow = TextOverflow.Ellipsis,
+        )
+      }
       Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -1492,6 +1500,68 @@ private fun AiToolApprovalCard(
           Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
           Spacer(Modifier.width(4.dp))
           Text("Izinkan")
+        }
+      }
+    }
+  }
+}
+
+/** Pratinjau diff berkas di kartu izin: hijau = ditambah, merah = dihapus. Tingginya dibatasi. */
+@Composable
+private fun AiFileChangeView(change: FileChangePreview) {
+  val colorScheme = MaterialTheme.colorScheme
+  val addedColor = Color(0xFF2E9E4F)
+  val removedColor = Color(0xFFD64545)
+  Column(
+    modifier = Modifier.fillMaxWidth().testTag("ai_tool_file_diff"),
+    verticalArrangement = Arrangement.spacedBy(4.dp),
+  ) {
+    Text(
+      text = change.path,
+      style = MaterialTheme.typography.bodySmall,
+      fontFamily = JetBrainsMonoFontFamily,
+      fontWeight = FontWeight.Bold,
+      maxLines = 2,
+      overflow = TextOverflow.Ellipsis,
+    )
+    Text(
+      text = "+${change.added}  −${change.removed} baris",
+      style = MaterialTheme.typography.labelMedium,
+      color = colorScheme.onSurfaceVariant,
+    )
+    if (change.note.isNotEmpty()) {
+      Text(
+        text = change.note,
+        style = MaterialTheme.typography.bodySmall,
+        color = if (change.unreadable) colorScheme.error else colorScheme.onSurfaceVariant,
+      )
+    }
+    if (change.lines.isNotEmpty()) {
+      Column(
+        modifier = Modifier
+          .fillMaxWidth()
+          .heightIn(max = 200.dp)
+          .clip(RoundedCornerShape(8.dp))
+          .background(colorScheme.surface)
+          .verticalScroll(rememberScrollState()),
+      ) {
+        for (line in change.lines) {
+          val (prefix, tint) = when (line.type) {
+            DiffLineType.ADDED -> "+ " to addedColor
+            DiffLineType.REMOVED -> "- " to removedColor
+            DiffLineType.CONTEXT -> "  " to null
+            DiffLineType.GAP -> "" to null
+          }
+          Text(
+            text = prefix + line.text,
+            style = MaterialTheme.typography.bodySmall,
+            fontFamily = JetBrainsMonoFontFamily,
+            color = if (line.type == DiffLineType.GAP) colorScheme.onSurfaceVariant else colorScheme.onSurface,
+            modifier = Modifier
+              .fillMaxWidth()
+              .background(tint?.copy(alpha = 0.22f) ?: Color.Transparent)
+              .padding(horizontal = 6.dp),
+          )
         }
       }
     }

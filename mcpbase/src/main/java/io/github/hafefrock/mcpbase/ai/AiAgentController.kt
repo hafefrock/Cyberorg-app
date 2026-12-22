@@ -25,6 +25,10 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 /**
  * Jumlah pesan terakhir yang ikut dikirim sebagai riwayat. Server lokal membaca prompt sangat lambat
@@ -41,6 +45,10 @@ private const val SLOW_TOKENS_PER_SECOND = 4.0
 
 /** Saran kecepatan baru muncul bila jawaban cukup panjang, supaya ukurannya bisa dipercaya. */
 private const val SLOW_HINT_MIN_TOKENS = 16
+
+/** Tool berkas MCP (nama sudah berawalan id aplikasi) untuk pratinjau perubahan di kartu izin. */
+private const val FILES_WRITE_TOOL = "files_write"
+private const val FILES_READ_TOOL = "files_read"
 
 /** Teks pesan bila pengguna hanya mengirim lampiran tanpa mengetik apa pun. */
 private const val DEFAULT_ATTACHMENT_PROMPT = "Tolong periksa lampiran ini."
@@ -938,6 +946,8 @@ class AiAgentController(
             val isReadOnly = isLikelyReadOnlyTool(call.toolName)
             val needsApproval = !(cfg.autoApproveReadOnlyTools && isReadOnly)
             val approved = if (needsApproval) {
+              // Untuk penulisan berkas, tunjukkan apa yang berubah (bukan hanya JSON mentah) sebelum izin.
+              val fileChange = if (call.toolName == FILES_WRITE_TOOL) previewFileWrite(call.argumentsObject) else null
               _uiState.update {
                 it.copy(
                   generationStatusText = "Menunggu izin untuk ${call.toolName}…",
@@ -946,6 +956,7 @@ class AiAgentController(
                     toolName = call.toolName,
                     argumentsJson = call.argumentsJson,
                     isReadOnlyLikely = isReadOnly,
+                    fileChange = fileChange,
                   ),
                 )
               }
@@ -1195,6 +1206,34 @@ class AiAgentController(
       base.append("\n\nInstruksi tambahan pengguna:\n").append(cfg.customSystemPrompt.trim())
     }
     return base.toString()
+  }
+
+  /**
+   * Membaca isi berkas yang sekarang lewat tool baca (hanya-baca) lalu membandingkannya dengan isi
+   * yang akan ditulis AI. Null bila argumen tidak lengkap atau pratinjau gagal; kartu izin lalu
+   * menampilkan argumen mentah seperti biasa.
+   */
+  private suspend fun previewFileWrite(arguments: JsonObject): FileChangePreview? {
+    val path = (arguments["path"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.isNotBlank() }
+      ?: return null
+    val content = (arguments["content"] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: return null
+    return try {
+      val readArgs = buildJsonObject {
+        put("path", path)
+        (arguments["scope"] as? JsonPrimitive)?.takeIf { it.isString }?.let { put("scope", it.content) }
+      }
+      val read = (appRegistry.callTool(FILES_READ_TOOL, readArgs) as? ToolDispatchResult.Success)?.result
+      val readText = read?.content?.joinToString("\n") { it.text }
+      val existing = if (read?.isError == false) readText else null
+      val readError = if (read?.isError == true) readText else null
+      kotlinx.coroutines.withContext(Dispatchers.Default) {
+        FileChangeDiff.build(path, existing, content, readError)
+      }
+    } catch (ce: CancellationException) {
+      throw ce
+    } catch (_: Exception) {
+      null
+    }
   }
 
   private fun isLikelyReadOnlyTool(toolName: String): Boolean {
