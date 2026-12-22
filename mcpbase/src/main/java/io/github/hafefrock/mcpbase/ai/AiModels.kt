@@ -229,6 +229,8 @@ data class AiPendingToolApproval(
   val toolName: String,
   val argumentsJson: String,
   val isReadOnlyLikely: Boolean,
+  /** Pratinjau perubahan bila tool yang diminta menulis berkas; null untuk tool lain. */
+  val fileChange: FileChangePreview? = null,
 )
 
 data class AiConnectionTestResult(

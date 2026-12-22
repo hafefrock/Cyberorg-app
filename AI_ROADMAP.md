@@ -2,7 +2,7 @@
 
 Dokumen ini merangkum arsitektur dan peta jalan (*roadmap*) pengembangan fitur **Cyberorg AI** — asisten *coding*, otomasi sistem, dan agen *Model Context Protocol (MCP)* terpadu yang berjalan baik **di dalam aplikasi Cyberorg** maupun **di luar aplikasi** melalui *floating overlay*.
 
-Terakhir diperbarui: 20 Desember 2026.
+Terakhir diperbarui: 22 Desember 2026.
 
 ---
 
@@ -49,8 +49,8 @@ Cyberorg AI dirancang dengan prinsip **Hybrid Dual-Engine** dan **Single Shared 
 - [x] **CI Unit Test** (`unit-tests.yml`): menjalankan `:mcpbase:testDebugUnitTest` pada setiap *push*/PR, meringkas hasilnya di komentar PR, dan menggagalkan job bila ada tes yang gagal. (Sebelumnya CI hanya memeriksa bahwa kode terkompilasi.)
 
 ### Fase 3 — Deep Terminal Diagnostics & Coding Workflow *(Sedang Dikerjakan)*
-- [ ] **Analisis Error Terminal Satu Ketuk** *(sedang dikerjakan)*: membaca *scrollback* sesi Termux aktif, membersihkan kode warna ANSI, menyamarkan rahasia yang jelas (API key, token), lalu mengirimnya sebagai pesan yang terlihat di chat agar pengguna tahu persis apa yang dikirim ke mesin cloud; AI menjelaskan penyebab dan memberi perintah perbaikan di blok kode yang bisa dijalankan.
-- [ ] **File Diff & Patch Preview**: menampilkan pratinjau *diff* sebelum AI mengubah skrip atau kode di folder kerja pengguna.
+- [x] **Analisis Error Terminal Satu Ketuk**: membaca *scrollback* sesi Termux aktif, membersihkan kode warna ANSI, menyamarkan rahasia yang jelas (API key, token), lalu mengirimnya sebagai pesan yang terlihat di chat; AI menjelaskan penyebab dan memberi perintah perbaikan di blok kode yang bisa dijalankan.
+- [x] **File Diff & Patch Preview**: kartu izin untuk tool `files_write` menampilkan baris yang ditambah/dihapus sebelum pengguna menekan *Izinkan* (tidak berlaku bila *auto-approve* atau perubahan dilakukan lewat perintah terminal).
 - [ ] **Quick Settings Tile & Share Receiver**: memanggil Floating AI langsung dari panel Android Quick Settings atau menu *Share Text/Code* Android.
 
 ### Fase 4 — Multimodal Gemma 4 & Ekosistem Otomasi *(Lanjutan)*
