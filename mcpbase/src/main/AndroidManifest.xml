@@ -29,6 +29,20 @@
         </service>
 
         <service
+            android:name=".gateway.LanGatewayService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Shares the on-device AI model with the local network while the user keeps it on." />
+        </service>
+
+        <activity
+            android:name=".gateway.LanGatewayActivity"
+            android:exported="false"
+            android:label="Gateway jaringan lokal" />
+
+        <service
             android:name=".apps.McpAccessibilityService"
             android:exported="false"
             android:label="@string/accessibility_service_label"
