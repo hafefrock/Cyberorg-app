@@ -96,6 +96,37 @@
             </intent-filter>
         </activity-alias>
 
+        <!-- Pintu masuk AI: menu Bagikan (teks) dan tombol Quick Settings. -->
+        <activity
+            android:name=".app.ai.AiEntryActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:icon="@drawable/ic_ai_tile"
+            android:label="@string/ai_entry_label"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
+        <service
+            android:name=".app.ai.AiQuickSettingsTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_ai_tile"
+            android:label="@string/ai_entry_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
+            tools:targetApi="n">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
         <activity
             android:name=".app.activities.HelpActivity"
             android:exported="false"
