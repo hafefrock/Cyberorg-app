@@ -3,6 +3,7 @@ package io.github.hafefrock.mcpbase.ai
 import android.content.Context
 import android.net.Uri
 import io.github.hafefrock.mcpbase.apps.AppRegistry
+import io.github.hafefrock.mcpbase.apps.AutomationSpec
 import io.github.hafefrock.mcpbase.apps.McpToolDefinition
 import io.github.hafefrock.mcpbase.apps.ToolDispatchResult
 import java.io.File
@@ -48,6 +49,8 @@ private const val SLOW_HINT_MIN_TOKENS = 16
 
 /** Tool berkas MCP (nama sudah berawalan id aplikasi) untuk pratinjau perubahan di kartu izin. */
 private const val FILES_WRITE_TOOL = "files_write"
+private const val SAVE_SCRIPT_TOOL = "automation_save_script"
+private const val READ_SCRIPT_TOOL = "automation_read_script"
 private const val FILES_READ_TOOL = "files_read"
 
 /** Teks pesan bila pengguna hanya mengirim lampiran tanpa mengetik apa pun. */
@@ -943,11 +946,15 @@ class AiAgentController(
           turns.add(AiConversationTurn.Assistant(response.text, response.toolCalls))
 
           for (call in response.toolCalls) {
-            val isReadOnly = isLikelyReadOnlyTool(call.toolName)
+            val isReadOnly = ToolSafety.isLikelyReadOnly(call.toolName)
             val needsApproval = !(cfg.autoApproveReadOnlyTools && isReadOnly)
             val approved = if (needsApproval) {
               // Untuk penulisan berkas, tunjukkan apa yang berubah (bukan hanya JSON mentah) sebelum izin.
-              val fileChange = if (call.toolName == FILES_WRITE_TOOL) previewFileWrite(call.argumentsObject) else null
+              val fileChange = when (call.toolName) {
+                FILES_WRITE_TOOL -> previewFileWrite(call.argumentsObject)
+                SAVE_SCRIPT_TOOL -> previewScriptWrite(call.argumentsObject)
+                else -> null
+              }
               _uiState.update {
                 it.copy(
                   generationStatusText = "Menunggu izin untuk ${call.toolName}…",
@@ -1202,10 +1209,47 @@ class AiAgentController(
           "Gunakan tool secara akurat hanya bila diperlukan untuk memeriksa file, catatan, info perangkat, atau menjalankan perintah Termux.",
       )
     }
+    if (tools.any { it.name == SAVE_SCRIPT_TOOL }) {
+      base.append(
+        "\nBila pengguna minta tombol, widget, pintasan, atau jadwal otomatis: buat skripnya dengan " +
+          "automation_save_script (background=true bila tidak perlu terlihat), lalu bila perlu dijadwalkan " +
+          "pakai automation_save_rule dengan perintah yang menunjuk ke skrip itu. Cek automation_list " +
+          "lebih dulu agar tidak menimpa atau menggandakan yang sudah ada.",
+      )
+    }
     if (cfg.customSystemPrompt.isNotBlank()) {
       base.append("\n\nInstruksi tambahan pengguna:\n").append(cfg.customSystemPrompt.trim())
     }
     return base.toString()
+  }
+
+  /** Seperti [previewFileWrite], untuk skrip widget yang akan disimpan AI. */
+  private suspend fun previewScriptWrite(arguments: JsonObject): FileChangePreview? {
+    val name = (arguments["name"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.isNotBlank() }
+      ?: return null
+    val content = (arguments["content"] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: return null
+    val background = (arguments["background"] as? JsonPrimitive)?.content == "true"
+    return try {
+      val readArgs = buildJsonObject {
+        put("name", name)
+        put("background", background)
+      }
+      val read = (appRegistry.callTool(READ_SCRIPT_TOOL, readArgs) as? ToolDispatchResult.Success)?.result
+      val readText = read?.content?.joinToString("\n") { it.text }
+      val folder = if (background) "~/.shortcuts/tasks/" else "~/.shortcuts/"
+      kotlinx.coroutines.withContext(Dispatchers.Default) {
+        FileChangeDiff.build(
+          folder + name,
+          if (read?.isError == false) readText else null,
+          AutomationSpec.normalizeScript(content),
+          if (read?.isError == true) readText else null,
+        )
+      }
+    } catch (ce: CancellationException) {
+      throw ce
+    } catch (_: Exception) {
+      null
+    }
   }
 
   /**
@@ -1236,12 +1280,4 @@ class AiAgentController(
     }
   }
 
-  private fun isLikelyReadOnlyTool(toolName: String): Boolean {
-    val lower = toolName.lowercase()
-    val mutatingKeywords = listOf(
-      "write", "edit", "delete", "remove", "create", "mkdir", "move", "rename",
-      "run", "exec", "install", "upgrade", "tap", "click", "swipe", "input", "type", "open", "launch",
-    )
-    return mutatingKeywords.none { lower.contains(it) }
-  }
 }
