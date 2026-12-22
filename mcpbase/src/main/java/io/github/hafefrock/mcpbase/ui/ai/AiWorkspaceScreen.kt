@@ -117,6 +117,7 @@ import io.github.hafefrock.mcpbase.ai.AiProviderPreset
 import io.github.hafefrock.mcpbase.ai.AiSandboxFile
 import io.github.hafefrock.mcpbase.ai.AiSandboxFilesController
 import io.github.hafefrock.mcpbase.ai.AiSandboxFilesState
+import io.github.hafefrock.mcpbase.ai.AiSharedDraft
 import io.github.hafefrock.mcpbase.ai.AiUiState
 import io.github.hafefrock.mcpbase.ai.DiffLineType
 import io.github.hafefrock.mcpbase.ai.FileChangePreview
@@ -146,6 +147,14 @@ fun AiWorkspaceScreen(
   var showThreadsSheet by rememberSaveable { mutableStateOf(false) }
   var showMenu by remember { mutableStateOf(false) }
   var showEngineMenu by remember { mutableStateOf(false) }
+
+  // Teks dari menu "Bagikan" Android masuk ke kolom chat, tidak langsung dikirim.
+  val sharedDraft by AiSharedDraft.pending.collectAsStateWithLifecycle()
+  LaunchedEffect(sharedDraft) {
+    if (sharedDraft != null) {
+      AiSharedDraft.take()?.let { promptInput = AiSharedDraft.merge(promptInput, it) }
+    }
+  }
 
   // Pemilih lampiran (gambar atau file teks/kode). Hasilnya disalin ke folder privat oleh controller.
   val attachPickerLauncher = rememberLauncherForActivityResult(
