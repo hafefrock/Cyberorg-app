@@ -9,6 +9,8 @@ import io.github.hafefrock.mcpbase.apps.AndroidScreenControlBridge
 import io.github.hafefrock.mcpbase.apps.AndroidTermuxBridge
 import io.github.hafefrock.mcpbase.apps.AndroidUserAppBridge
 import io.github.hafefrock.mcpbase.apps.AppRegistry
+import io.github.hafefrock.mcpbase.apps.AutomationHostBridge
+import io.github.hafefrock.mcpbase.apps.AutomationMcpApp
 import io.github.hafefrock.mcpbase.apps.DataStorePinnedUserAppsStore
 import io.github.hafefrock.mcpbase.apps.TermuxHostBridge
 import io.github.hafefrock.mcpbase.apps.DemoMcpApp
@@ -59,6 +61,7 @@ class McpBaseContainer(
   serverPort: Int = McpProtocol.DEFAULT_PORT,
   termuxHostProvider: () -> TermuxHostBridge? = { null },
   aiHostProvider: () -> AiHostBridge? = { null },
+  automationHostProvider: () -> AutomationHostBridge? = { null },
 ) {
   private val appContext = context.applicationContext
 
@@ -96,6 +99,10 @@ class McpBaseContainer(
             initialActive = termuxBridge.getStatus().let { it.installed && it.permissionGranted },
           ),
           InstalledAppsMcpApp(installedAppsBridge),
+          AutomationMcpApp(
+            hostProvider = automationHostProvider,
+            initialActive = termuxBridge.getStatus().let { it.installed && it.permissionGranted },
+          ),
         )
     )
   val userAppBridge: UserAppBridge = AndroidUserAppBridge(appContext, screenControlBridge)

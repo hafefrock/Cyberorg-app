@@ -213,6 +213,7 @@ public class FloatingAiService extends Service {
         mApprovalCard = mWindowView.findViewById(R.id.floating_ai_approval_card);
         mApprovalTitle = mWindowView.findViewById(R.id.floating_ai_approval_title);
         mApprovalArgs = mWindowView.findViewById(R.id.floating_ai_approval_args);
+        mApprovalArgs.setMovementMethod(new android.text.method.ScrollingMovementMethod());
         mAllowButton = mWindowView.findViewById(R.id.floating_ai_allow_button);
         mDenyButton = mWindowView.findViewById(R.id.floating_ai_deny_button);
         mInputEditText = mWindowView.findViewById(R.id.floating_ai_input);

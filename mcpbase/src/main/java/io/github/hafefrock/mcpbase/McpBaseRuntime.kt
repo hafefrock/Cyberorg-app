@@ -15,6 +15,8 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import io.github.hafefrock.mcpbase.ai.AiAgentController
 import io.github.hafefrock.mcpbase.ai.AiHostBridge
+import io.github.hafefrock.mcpbase.apps.AutomationHostBridge
+import io.github.hafefrock.mcpbase.apps.AutomationMcpApp
 import io.github.hafefrock.mcpbase.apps.FilesMcpApp
 import io.github.hafefrock.mcpbase.apps.TermuxHostBridge
 import io.github.hafefrock.mcpbase.apps.TermuxMcpApp
@@ -79,6 +81,7 @@ object McpBaseRuntime {
   @Volatile private var launchIntentCustomizer: McpLaunchIntentCustomizer? = null
   @Volatile private var termuxHostBridge: TermuxHostBridge? = null
   @Volatile private var aiHostBridge: AiHostBridge? = null
+  @Volatile private var automationHostBridge: AutomationHostBridge? = null
   @Volatile private var localeContextProvider: McpLocaleContextProvider? = null
   @Volatile private var cachedWakeLockEnabled: Boolean? = null
   @Volatile private var wakeLockSyncListener: WakeLockSyncListener? = null
@@ -130,6 +133,7 @@ object McpBaseRuntime {
           context = context.applicationContext,
           termuxHostProvider = { termuxHostBridge },
           aiHostProvider = { aiHostBridge },
+          automationHostProvider = { automationHostBridge },
         )
       containerInstance = created
       return created
@@ -140,6 +144,11 @@ object McpBaseRuntime {
   fun setAiHostBridge(context: Context, bridge: AiHostBridge?) {
     aiHostBridge = bridge
     containerInstance?.aiAgentController?.refreshEnvironment()
+  }
+
+  @JvmStatic
+  fun setAutomationHostBridge(bridge: AutomationHostBridge?) {
+    automationHostBridge = bridge
   }
 
   @JvmStatic
@@ -154,7 +163,9 @@ object McpBaseRuntime {
 
   @JvmStatic
   fun syncTerminalControlEnabled(context: Context, enabled: Boolean) {
-    getOrCreateContainer(context).appRegistry.setAppActive(TermuxMcpApp.ID, enabled)
+    val registry = getOrCreateContainer(context).appRegistry
+    registry.setAppActive(TermuxMcpApp.ID, enabled)
+    registry.setAppActive(AutomationMcpApp.ID, enabled)
   }
 
   @JvmStatic

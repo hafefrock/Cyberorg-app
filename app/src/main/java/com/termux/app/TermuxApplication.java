@@ -22,6 +22,7 @@ import com.termux.shared.termux.theme.TermuxThemeUtils;
 import com.termux.app.ai.TermuxAiHostBridge;
 import com.termux.app.api.builtin.BuiltinApiCliInstaller;
 import com.termux.app.api.builtin.BuiltinApiDispatcher;
+import com.termux.app.automation.TermuxAutomationHost;
 import com.termux.app.mcp.TermuxMcpHost;
 import com.termux.app.theme.TermuxAppThemeUtils;
 
@@ -67,6 +68,7 @@ public class TermuxApplication extends Application {
             intent -> intent.putExtra(TermuxActivity.EXTRA_OPEN_MCP_TAB, true),
             new TermuxMcpHost(context)
         );
+        McpBaseRuntime.setAutomationHostBridge(new TermuxAutomationHost(context));
         McpBaseRuntime.setAiHostBridge(context, new TermuxAiHostBridge(context));
         McpBaseRuntime.syncAppTheme(context, TermuxAppThemeUtils.getSavedAppTheme(context));
         McpBaseRuntime.syncAllFilesAccess(
