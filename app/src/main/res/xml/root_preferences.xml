@@ -1,4 +1,5 @@
-<PreferenceScreen xmlns:app="http://schemas.android.com/apk/res-auto">
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
 
     <Preference
         app:fragment="com.termux.app.mcp.McpSettingsFragment"
@@ -20,6 +21,16 @@
         app:layout="@layout/preference_ai_entry"
         app:summary="@string/pref_ai_entry_summary"
         app:title="@string/pref_ai_entry_title" />
+
+    <Preference
+        app:key="lan_gateway"
+        app:persistent="false"
+        app:summary="@string/pref_lan_gateway_summary"
+        app:title="@string/pref_lan_gateway_title">
+        <intent
+            android:targetClass="io.github.hafefrock.mcpbase.gateway.LanGatewayActivity"
+            android:targetPackage="com.termux" />
+    </Preference>
 
     <PreferenceCategory
         app:key="terminal_access_category"
