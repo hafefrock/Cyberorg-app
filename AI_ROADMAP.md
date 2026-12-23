@@ -57,7 +57,7 @@ Cyberorg AI dirancang dengan prinsip **Hybrid Dual-Engine** dan **Single Shared 
 - [x] **Lampiran gambar untuk Gemini Cloud / Antigravity**: tangkapan layar atau foto error dapat dikirim ke agen Antigravity.
 - [ ] **Dukungan Multimodal Lokal (`mmproj`)**: lampiran gambar untuk Gemma 4 lokal lewat `llama-server`.
 - [x] **Generator Skrip Widget & Otomatisasi** *(belum diuji di perangkat)*: alat `automation_*` membuat skrip `~/.shortcuts` dan aturan otomatisasi dari instruksi bahasa alami, selalu lewat kartu izin untuk perubahan. Aktif bila kontrol terminal diizinkan; hanya mesin cloud (mode ringan model lokal tidak mengirim alat).
-- [ ] **Gateway AI Lokal LAN (Opsional)**: berbagi endpoint OpenAI-compatible + MCP Cyberorg secara aman di jaringan lokal dengan autentikasi token.
+- [x] **Gateway AI Lokal LAN (Opsional)** *(belum diuji di perangkat)*: menu Pengaturan untuk membagikan endpoint OpenAI-compatible model lokal (MCP opsional, mati secara bawaan) di alamat Wi-Fi privat port 8790 dengan token sendiri. HTTP tanpa enkripsi, jadi hanya untuk jaringan tepercaya; kunci API cloud tidak pernah dibagikan.
 
 ---
 
