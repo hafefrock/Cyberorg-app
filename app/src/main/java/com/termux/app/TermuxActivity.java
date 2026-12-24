@@ -32,7 +32,6 @@ import android.widget.RelativeLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import com.google.android.material.bottomnavigation.BottomNavigationView;
 import com.termux.R;
 import com.termux.app.activities.HelpActivity;
 import com.termux.app.activities.SettingsActivity;
@@ -246,7 +245,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private static final String ARG_TAB_BEFORE_AI = "tab_before_ai";
     private boolean mTabsInitialized = false;
     private boolean mIsSoftKeyboardVisible = false;
-    private boolean mIsUpdatingBottomNavSelection = false;
 
     private View mDashboardView;
     private View mWorkspaceContainer;
@@ -258,8 +256,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private View mWorkspaceTopBar;
     private View mWorkspaceFloatButton;
     private TextView mWorkspaceSessionTitle;
-    private BottomNavigationView mBottomNavigation;
-    private View mBottomNavigationDivider;
+    private DrawerLayout mAppDrawer;
     private ImageButton mSettingsTabBackButton;
     private TextView mSettingsTabTitle;
     private TermuxDashboardController mDashboardController;
@@ -892,8 +889,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mWorkspaceTopBar = findViewById(R.id.workspace_top_bar);
         mWorkspaceFloatButton = findViewById(R.id.workspace_float_button);
         mWorkspaceSessionTitle = findViewById(R.id.workspace_session_title);
-        mBottomNavigation = findViewById(R.id.bottom_navigation);
-        mBottomNavigationDivider = findViewById(R.id.bottom_navigation_divider);
         mSettingsTabBackButton = findViewById(R.id.settings_tab_back_button);
         mSettingsTabTitle = findViewById(R.id.settings_tab_title);
 
@@ -903,34 +898,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         setupWorkspaceTopBar();
         setupSettingsTab(savedInstanceState);
 
-        mBottomNavigation.setOnItemSelectedListener(item -> {
-            if (mIsUpdatingBottomNavSelection) return true;
-            int itemId = item.getItemId();
-            if (itemId == R.id.nav_dashboard) {
-                switchTab(TAB_DASHBOARD, false);
-                return true;
-            } else if (itemId == R.id.nav_workspace) {
-                switchTab(TAB_WORKSPACE, false);
-                return true;
-            } else if (itemId == R.id.nav_ai) {
-                switchTab(TAB_AI, false);
-                return true;
-            } else if (itemId == R.id.nav_mcp) {
-                switchTab(TAB_MCP, false);
-                return true;
-            } else if (itemId == R.id.nav_settings) {
-                switchTab(TAB_SETTINGS, false);
-                return true;
-            }
-            return false;
-        });
-
-        mBottomNavigation.setOnItemReselectedListener(item -> {
-            if (mIsUpdatingBottomNavSelection) return;
-            if (item.getItemId() == R.id.nav_settings) {
-                resetSettingsTabToRoot();
-            }
-        });
+        setupAppSidebar();
 
         int initialTab;
         if (savedInstanceState != null) {
@@ -964,11 +932,77 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
     }
 
+    /**
+     * Sidebar aplikasi. Geser tepi dikunci selagi tertutup agar tidak bentrok dengan laci sesi
+     * terminal dan gestur "kembali" Android; dibuka lewat tombol menu.
+     */
+    private void setupAppSidebar() {
+        mAppDrawer = findViewById(R.id.app_drawer);
+        mAppDrawer.setDrawerLockMode(DrawerLayout.LOCK_MODE_LOCKED_CLOSED);
+        mAppDrawer.addDrawerListener(new DrawerLayout.SimpleDrawerListener() {
+            @Override
+            public void onDrawerOpened(@NonNull View drawerView) {
+                mAppDrawer.setDrawerLockMode(DrawerLayout.LOCK_MODE_UNLOCKED);
+            }
+
+            @Override
+            public void onDrawerClosed(@NonNull View drawerView) {
+                mAppDrawer.setDrawerLockMode(DrawerLayout.LOCK_MODE_LOCKED_CLOSED);
+            }
+        });
+
+        findViewById(R.id.dashboard_menu_button).setOnClickListener(v -> openAppSidebar());
+        findViewById(R.id.settings_menu_button).setOnClickListener(v -> openAppSidebar());
+        findViewById(R.id.session_drawer_menu_button).setOnClickListener(v -> {
+            getDrawer().closeDrawers();
+            openAppSidebar();
+        });
+
+        bindSidebarTab(R.id.sidebar_dashboard, TAB_DASHBOARD);
+        bindSidebarTab(R.id.sidebar_terminal, TAB_WORKSPACE);
+        bindSidebarTab(R.id.sidebar_ai, TAB_AI);
+        bindSidebarTab(R.id.sidebar_mcp, TAB_MCP);
+        bindSidebarTab(R.id.sidebar_settings, TAB_SETTINGS);
+        findViewById(R.id.sidebar_sessions).setOnClickListener(v -> {
+            mAppDrawer.closeDrawers();
+            switchTab(TAB_WORKSPACE);
+            getDrawer().openDrawer(Gravity.LEFT);
+        });
+    }
+
+    private void bindSidebarTab(int viewId, int tab) {
+        findViewById(viewId).setOnClickListener(v -> {
+            mAppDrawer.closeDrawers();
+            if (tab == TAB_SETTINGS && mCurrentTab == TAB_SETTINGS) {
+                resetSettingsTabToRoot();
+            } else if (tab != mCurrentTab) {
+                switchTab(tab);
+            }
+        });
+    }
+
+    public void openAppSidebar() {
+        if (mAppDrawer == null) return;
+        View focused = getCurrentFocus();
+        if (focused != null) {
+            KeyboardUtils.hideSoftKeyboard(this, focused);
+        }
+        findViewById(R.id.sidebar_dashboard).setSelected(mCurrentTab == TAB_DASHBOARD);
+        findViewById(R.id.sidebar_terminal).setSelected(mCurrentTab == TAB_WORKSPACE);
+        findViewById(R.id.sidebar_ai).setSelected(mCurrentTab == TAB_AI);
+        findViewById(R.id.sidebar_mcp).setSelected(mCurrentTab == TAB_MCP);
+        findViewById(R.id.sidebar_settings).setSelected(mCurrentTab == TAB_SETTINGS);
+        int sessions = mTermuxService != null ? mTermuxService.getTermuxSessionsSize() : 0;
+        ((TextView) findViewById(R.id.sidebar_sessions))
+            .setText(getString(R.string.sidebar_sessions_format, sessions));
+        mAppDrawer.openDrawer(Gravity.LEFT);
+    }
+
     @SuppressLint("RtlHardcoded")
     private void setupWorkspaceTopBar() {
         View menuBtn = findViewById(R.id.workspace_menu_button);
         if (menuBtn != null) {
-            menuBtn.setOnClickListener(v -> getDrawer().openDrawer(Gravity.LEFT));
+            menuBtn.setOnClickListener(v -> openAppSidebar());
         }
 
         if (mWorkspaceFloatButton != null) {
@@ -1150,7 +1184,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void ensureAiViewMounted() {
         if (mAiViewMounted || mAiContainer == null) return;
         mAiViewMounted = true;
-        View aiComposeView = McpBaseRuntime.createAiTabComposeView(this, () -> switchTab(mTabBeforeAi));
+        View aiComposeView = McpBaseRuntime.createAiTabComposeView(this, this::openAppSidebar);
         mAiContainer.addView(aiComposeView, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT
@@ -1160,7 +1194,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void ensureMcpViewMounted() {
         if (mMcpViewMounted || mMcpContainer == null) return;
         mMcpViewMounted = true;
-        View mcpComposeView = McpBaseRuntime.createMcpTabComposeView(this);
+        View mcpComposeView = McpBaseRuntime.createMcpTabComposeView(this, this::openAppSidebar);
         mMcpContainer.addView(mcpComposeView, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT
@@ -1168,10 +1202,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     public void switchTab(int tab) {
-        switchTab(tab, true);
-    }
-
-    private void switchTab(int tab, boolean updateBottomNav) {
         int previousTab = mCurrentTab;
         mCurrentTab = tab;
         if (tab == TAB_AI && previousTab != TAB_AI) {
@@ -1205,21 +1235,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mSettingsContainer.setVisibility(tab == TAB_SETTINGS ? View.VISIBLE : View.GONE);
         }
 
-        if (updateBottomNav && mBottomNavigation != null) {
-            int expectedMenuId = tab == TAB_WORKSPACE ? R.id.nav_workspace
-                : (tab == TAB_AI ? R.id.nav_ai
-                : (tab == TAB_MCP ? R.id.nav_mcp
-                : (tab == TAB_SETTINGS ? R.id.nav_settings : R.id.nav_dashboard)));
-            if (mBottomNavigation.getSelectedItemId() != expectedMenuId) {
-                mIsUpdatingBottomNavSelection = true;
-                try {
-                    mBottomNavigation.setSelectedItemId(expectedMenuId);
-                } finally {
-                    mIsUpdatingBottomNavSelection = false;
-                }
-            }
-        }
-
         if (tab != TAB_WORKSPACE) {
             getDrawer().closeDrawers();
             if (mTerminalView != null) {
@@ -1249,7 +1264,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         updateWorkspaceHeader();
-        updateBottomBarVisibility();
     }
 
     public boolean isWorkspaceTabActive() {
@@ -1258,7 +1272,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     public void onUiNavigationPreferencesChanged() {
         applyUiNavigationPreferences();
-        updateBottomBarVisibility();
         if (mDashboardController != null) {
             mDashboardController.refresh();
         }
@@ -1312,21 +1325,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     public void onSoftKeyboardVisibilityChanged(boolean visible) {
         if (mIsSoftKeyboardVisible != visible) {
             mIsSoftKeyboardVisible = visible;
-            updateBottomBarVisibility();
-        }
-    }
-
-    private void updateBottomBarVisibility() {
-        if (mBottomNavigation == null || mBottomNavigationDivider == null) return;
-        boolean hideForKeyboard = (mCurrentTab == TAB_WORKSPACE)
-            && mIsSoftKeyboardVisible
-            && mPreferences != null
-            && mPreferences.isAutoHideBottomBarEnabled();
-
-        int targetVisibility = (mCurrentTab == TAB_AI || hideForKeyboard) ? View.GONE : View.VISIBLE;
-        if (mBottomNavigation.getVisibility() != targetVisibility) {
-            mBottomNavigation.setVisibility(targetVisibility);
-            mBottomNavigationDivider.setVisibility(targetVisibility);
         }
     }
 
@@ -1353,14 +1351,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @SuppressLint("RtlHardcoded")
     @Override
     public void onBackPressed() {
-        if (getDrawer().isDrawerOpen(Gravity.LEFT)) {
+        if (mAppDrawer != null && mAppDrawer.isDrawerOpen(Gravity.LEFT)) {
+            mAppDrawer.closeDrawers();
+        } else if (getDrawer().isDrawerOpen(Gravity.LEFT)) {
             getDrawer().closeDrawers();
         } else if (mCurrentTab == TAB_AI) {
             switchTab(mTabBeforeAi);
         } else if (mCurrentTab == TAB_SETTINGS && getSupportFragmentManager().getBackStackEntryCount() > 0) {
             getSupportFragmentManager().popBackStack();
-        } else if (mCurrentTab != TAB_DASHBOARD && mPreferences != null &&
-            TERMUX_APP.VALUE_START_SCREEN_DASHBOARD.equals(mPreferences.getStartScreen())) {
+        } else if (mCurrentTab != TAB_DASHBOARD) {
             switchTab(TAB_DASHBOARD);
         } else {
             finishActivityIfNotFinishing();
