@@ -68,6 +68,7 @@ fun McpBaseApp(
   viewModel: McpBaseViewModel = viewModel(),
   contentWindowInsets: WindowInsets = WindowInsets.safeDrawing,
   showSettingsTab: Boolean = true,
+  onOpenMenu: (() -> Unit)? = null,
 ) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
   val context = LocalContext.current
@@ -266,6 +267,7 @@ fun McpBaseApp(
                   SensitiveClipboard.copyPlain(context, "McpBase Local URL", localEndpoint)
                   scope.launch { snackbarHostState.showSnackbar(localUrlCopiedMsg) }
                 },
+                onOpenMenu = onOpenMenu,
                 onOpenSettings =
                   if (showSettingsTab) {
                     { showSettingsPage = true }
