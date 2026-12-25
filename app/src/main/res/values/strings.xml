@@ -592,5 +592,10 @@
     <string name="ai_share_truncated">The shared text was long, so only the first part was added.</string>
     <string name="sidebar_open_desc">Open menu</string>
     <string name="sidebar_sessions_format">Terminal sessions (%1$d)</string>
+    <string name="dashboard_battery_label">battery</string>
+    <string name="dashboard_ask_hint">Ask AI…</string>
+    <string name="dashboard_ask_send">Send to AI</string>
+    <string name="sidebar_recent_chats">Recent chats</string>
+    <string name="sidebar_all_history">All history →</string>
 </resources>
 
