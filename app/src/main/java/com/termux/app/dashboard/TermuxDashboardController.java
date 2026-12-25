@@ -1,5 +1,14 @@
 package com.termux.app.dashboard;
 
+import android.app.ActivityManager;
+import android.content.Context;
+import android.content.IntentFilter;
+import android.os.BatteryManager;
+import android.view.Gravity;
+import android.view.inputmethod.EditorInfo;
+import androidx.drawerlayout.widget.DrawerLayout;
+import com.termux.shared.view.KeyboardUtils;
+import kotlin.Pair;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.res.ColorStateList;
@@ -188,11 +197,6 @@ public class TermuxDashboardController {
             });
         }
 
-        View sessionsCard = mActivity.findViewById(R.id.dashboard_sessions_card);
-        if (sessionsCard != null) {
-            sessionsCard.setOnClickListener(v -> mActivity.switchToWorkspaceTab());
-        }
-
         if (mDesktopPrimaryButton != null) {
             mDesktopPrimaryButton.setOnClickListener(v -> handleDesktopPrimaryClick());
         }
@@ -248,7 +252,118 @@ public class TermuxDashboardController {
             diagnosticsBtn.setOnClickListener(v -> openSystemDiagnosticsReport());
         }
 
+        setupFeatureTiles();
+        setupAskAi();
+        setupRecentChats();
+
         refresh();
+    }
+
+    /** Kotak fitur membuka/menutup rinciannya; hanya satu yang terbuka sekaligus. */
+    private void setupFeatureTiles() {
+        bindTile(R.id.dashboard_tile_desktop, R.id.dashboard_desktop_card);
+        bindTile(R.id.dashboard_tile_mcp, R.id.dashboard_mcp_card);
+        bindTile(R.id.dashboard_tile_scripts, R.id.dashboard_widget_card);
+        bindTile(R.id.dashboard_sessions_card, R.id.dashboard_sessions_section);
+    }
+
+    private void bindTile(int tileId, int sectionId) {
+        View tile = mActivity.findViewById(tileId);
+        if (tile == null) return;
+        tile.setOnClickListener(v -> {
+            View section = mActivity.findViewById(sectionId);
+            boolean open = section.getVisibility() != View.VISIBLE;
+            mActivity.findViewById(R.id.dashboard_desktop_card).setVisibility(View.GONE);
+            mActivity.findViewById(R.id.dashboard_mcp_card).setVisibility(View.GONE);
+            mActivity.findViewById(R.id.dashboard_widget_card).setVisibility(View.GONE);
+            mActivity.findViewById(R.id.dashboard_sessions_section).setVisibility(View.GONE);
+            section.setVisibility(open ? View.VISIBLE : View.GONE);
+        });
+    }
+
+    private void setupAskAi() {
+        EditText input = mActivity.findViewById(R.id.dashboard_ask_input);
+        View send = mActivity.findViewById(R.id.dashboard_ask_send);
+        if (input == null || send == null) return;
+        send.setOnClickListener(v -> sendAskAi(input));
+        input.setOnEditorActionListener((v, actionId, event) -> {
+            if (actionId != EditorInfo.IME_ACTION_SEND) return false;
+            sendAskAi(input);
+            return true;
+        });
+    }
+
+    private void sendAskAi(@NonNull EditText input) {
+        String prompt = input.getText().toString().trim();
+        if (prompt.isEmpty()) return;
+        input.setText("");
+        input.clearFocus();
+        KeyboardUtils.hideSoftKeyboard(mActivity, input);
+        McpBaseRuntime.startAiChat(mActivity, prompt);
+        mActivity.switchToAiTab();
+    }
+
+    /** Daftar "Chat terbaru" di sidebar diisi ulang tiap kali sidebar mulai bergerak. */
+    private void setupRecentChats() {
+        DrawerLayout drawer = mActivity.findViewById(R.id.app_drawer);
+        LinearLayout list = mActivity.findViewById(R.id.sidebar_recent_chats);
+        View allHistory = mActivity.findViewById(R.id.sidebar_all_history);
+        if (drawer == null || list == null || allHistory == null) return;
+        drawer.addDrawerListener(new DrawerLayout.SimpleDrawerListener() {
+            @Override
+            public void onDrawerStateChanged(int newState) {
+                if (newState != DrawerLayout.STATE_IDLE) updateRecentChats(drawer, list);
+            }
+        });
+        allHistory.setOnClickListener(v -> {
+            drawer.closeDrawers();
+            McpBaseRuntime.requestAiHistory();
+            mActivity.switchToAiTab();
+        });
+    }
+
+    private void updateRecentChats(@NonNull DrawerLayout drawer, @NonNull LinearLayout list) {
+        list.removeAllViews();
+        int height = Math.round(44 * mActivity.getResources().getDisplayMetrics().density);
+        for (Pair<String, String> chat : McpBaseRuntime.recentAiChats(mActivity, 3)) {
+            TextView item = new TextView(mActivity);
+            item.setText(chat.getSecond());
+            item.setSingleLine(true);
+            item.setEllipsize(TextUtils.TruncateAt.END);
+            item.setGravity(Gravity.CENTER_VERTICAL);
+            item.setPadding(height / 4, 0, height / 4, 0);
+            item.setTextSize(14);
+            item.setTextColor(TermuxAppThemeUtils.getThemeColor(mActivity, R.attr.consoleTextPrimary, R.color.console_text_primary));
+            item.setBackgroundResource(R.drawable.sidebar_item_bg);
+            item.setOnClickListener(v -> {
+                drawer.closeDrawers();
+                McpBaseRuntime.openAiChat(mActivity, chat.getFirst());
+                mActivity.switchToAiTab();
+            });
+            list.addView(item, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, height));
+        }
+    }
+
+    private void updateDeviceStats() {
+        TextView ram = mActivity.findViewById(R.id.dashboard_ram_value);
+        ActivityManager manager = (ActivityManager) mActivity.getSystemService(Context.ACTIVITY_SERVICE);
+        if (ram != null && manager != null) {
+            ActivityManager.MemoryInfo info = new ActivityManager.MemoryInfo();
+            manager.getMemoryInfo(info);
+            ram.setText(Formatter.formatShortFileSize(mActivity, info.availMem));
+        }
+        TextView battery = mActivity.findViewById(R.id.dashboard_battery_value);
+        Intent status = mActivity.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+        if (battery != null && status != null) {
+            int level = status.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
+            int scale = status.getIntExtra(BatteryManager.EXTRA_SCALE, -1);
+            if (level >= 0 && scale > 0) battery.setText((level * 100 / scale) + "%");
+        }
+    }
+
+    private void setTileStatus(int viewId, CharSequence text) {
+        TextView view = mActivity.findViewById(viewId);
+        if (view != null) view.setText(text);
     }
 
     public void refresh() {
@@ -273,6 +388,7 @@ public class TermuxDashboardController {
             TermuxAppSharedPreferences prefs = mActivity.getPreferences();
             mFloatButton.setVisibility(prefs != null && prefs.isFloatingTerminalEnabled() ? View.VISIBLE : View.GONE);
         }
+        updateDeviceStats();
         updateStorageMetrics();
         refreshDesktopCard();
         applyMcpUiState(McpBaseRuntime.getDashboardSnapshot(mActivity));
@@ -307,6 +423,8 @@ public class TermuxDashboardController {
             mMcpStatusBadge.setText(R.string.dashboard_mcp_status_stopped);
             mMcpStatusBadge.setTextColor(secondaryColor);
         }
+
+        setTileStatus(R.id.dashboard_tile_mcp_status, mMcpStatusBadge.getText());
 
         if (mMcpSummary != null) {
             mMcpSummary.setText(mActivity.getString(
@@ -425,6 +543,7 @@ public class TermuxDashboardController {
             mDesktopPrimaryButton.setEnabled(false);
             mDesktopPrimaryButton.setText(R.string.desktop_status_starting);
             mDesktopStopButton.setVisibility(View.GONE);
+            setTileStatus(R.id.dashboard_tile_desktop_status, mDesktopStatusBadge.getText());
             return;
         }
 
@@ -455,6 +574,7 @@ public class TermuxDashboardController {
                 TermuxAppThemeUtils.getThemeColor(mActivity, R.attr.consoleBlue, R.color.console_blue)));
             mDesktopStopButton.setVisibility(View.GONE);
         }
+        setTileStatus(R.id.dashboard_tile_desktop_status, mDesktopStatusBadge.getText());
     }
 
     private void handleDesktopPrimaryClick() {
@@ -768,6 +888,8 @@ public class TermuxDashboardController {
                 if (mWidgetCountBadge != null) {
                     mWidgetCountBadge.setText(mActivity.getString(R.string.widget_count_fmt, scripts.size()));
                 }
+                setTileStatus(R.id.dashboard_tile_scripts_status,
+                    mActivity.getString(R.string.widget_count_fmt, scripts.size()));
                 mWidgetScriptsContainer.removeAllViews();
                 if (scripts.isEmpty()) {
                     if (mWidgetEmptyText != null) mWidgetEmptyText.setVisibility(View.VISIBLE);

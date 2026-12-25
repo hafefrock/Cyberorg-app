@@ -13,6 +13,10 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import io.github.hafefrock.mcpbase.ai.AiSharedDraft
+import io.github.hafefrock.mcpbase.ai.AiProviderPreset
+import io.github.hafefrock.mcpbase.ai.AiHistoryRequest
+import io.github.hafefrock.mcpbase.ai.AiEngineMode
 import io.github.hafefrock.mcpbase.ai.AiAgentController
 import io.github.hafefrock.mcpbase.ai.AiHostBridge
 import io.github.hafefrock.mcpbase.apps.AutomationHostBridge
@@ -311,6 +315,46 @@ object McpBaseRuntime {
         }
       }
     }
+  }
+
+  /**
+   * Mengirim pesan dari Dashboard sebagai obrolan baru. Bila belum bisa dikirim (AI masih menjawab,
+   * ada lampiran menunggu, atau API key belum diisi), teksnya ditaruh di kolom chat agar tidak hilang.
+   */
+  @JvmStatic
+  fun startAiChat(context: Context, prompt: String) {
+    val controller = getOrCreateContainer(context).aiAgentController
+    if (controller.uiState.value.activeThread?.messages?.isEmpty() != true) {
+      controller.createNewThread()
+    }
+    val state = controller.uiState.value
+    val missingKey = state.config.engineMode == AiEngineMode.CLOUD &&
+      state.config.cloudPreset != AiProviderPreset.CUSTOM &&
+      !state.hasActiveCloudApiKey()
+    if (state.isGenerating || state.pendingAttachments.isNotEmpty() || missingKey) {
+      AiSharedDraft.offer(prompt)
+    } else {
+      controller.sendMessage(prompt)
+    }
+  }
+
+  /** Obrolan berisi pesan, terbaru dulu, sebagai pasangan (id, judul). */
+  @JvmStatic
+  fun recentAiChats(context: Context, limit: Int): List<Pair<String, String>> =
+    getOrCreateContainer(context).aiAgentController.uiState.value.threads
+      .filter { it.messages.isNotEmpty() }
+      .sortedByDescending { it.updatedAtMs }
+      .take(limit)
+      .map { it.id to it.title }
+
+  @JvmStatic
+  fun openAiChat(context: Context, threadId: String) {
+    getOrCreateContainer(context).aiAgentController.selectThread(threadId)
+  }
+
+  @JvmStatic
+  fun requestAiHistory() {
+    AiHistoryRequest.request()
   }
 
   @JvmStatic

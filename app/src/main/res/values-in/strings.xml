@@ -555,4 +555,9 @@
     <string name="ai_share_truncated">Teksnya panjang, jadi hanya bagian awal yang dimasukkan.</string>
     <string name="sidebar_open_desc">Buka menu</string>
     <string name="sidebar_sessions_format">Sesi terminal (%1$d)</string>
+    <string name="dashboard_battery_label">baterai</string>
+    <string name="dashboard_ask_hint">Tanya AI…</string>
+    <string name="dashboard_ask_send">Kirim ke AI</string>
+    <string name="sidebar_recent_chats">Chat terbaru</string>
+    <string name="sidebar_all_history">Semua riwayat →</string>
 </resources>
