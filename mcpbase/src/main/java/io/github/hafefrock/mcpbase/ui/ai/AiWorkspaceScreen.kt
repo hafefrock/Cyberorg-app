@@ -118,6 +118,7 @@ import io.github.hafefrock.mcpbase.ai.AiProviderPreset
 import io.github.hafefrock.mcpbase.ai.AiSandboxFile
 import io.github.hafefrock.mcpbase.ai.AiSandboxFilesController
 import io.github.hafefrock.mcpbase.ai.AiSandboxFilesState
+import io.github.hafefrock.mcpbase.ai.AiHistoryRequest
 import io.github.hafefrock.mcpbase.ai.AiSharedDraft
 import io.github.hafefrock.mcpbase.ai.AiUiState
 import io.github.hafefrock.mcpbase.ai.DiffLineType
@@ -155,6 +156,14 @@ fun AiWorkspaceScreen(
   LaunchedEffect(sharedDraft) {
     if (sharedDraft != null) {
       AiSharedDraft.take()?.let { promptInput = AiSharedDraft.merge(promptInput, it) }
+    }
+  }
+
+  val historyRequested by AiHistoryRequest.pending.collectAsStateWithLifecycle()
+  LaunchedEffect(historyRequested) {
+    if (historyRequested) {
+      showThreadsSheet = true
+      AiHistoryRequest.consume()
     }
   }
 
