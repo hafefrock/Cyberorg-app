@@ -95,12 +95,6 @@
             app:title="@string/pref_start_screen_title"
             app:useSimpleSummaryProvider="true" />
 
-        <SwitchPreferenceCompat
-            app:defaultValue="true"
-            app:key="auto_hide_bottom_bar"
-            app:summaryOff="@string/pref_auto_hide_bottom_bar_off"
-            app:summaryOn="@string/pref_auto_hide_bottom_bar_on"
-            app:title="@string/pref_auto_hide_bottom_bar_title" />
 
     </PreferenceCategory>
 

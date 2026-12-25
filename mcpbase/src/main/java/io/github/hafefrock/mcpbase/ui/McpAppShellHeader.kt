@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -68,6 +69,7 @@ internal fun McpAppShellHeader(
   onSelectTab: (McpAppSubTab) -> Unit,
   onCopyLocalUrl: () -> Unit,
   onOpenSettings: (() -> Unit)?,
+  onOpenMenu: (() -> Unit)? = null,
 ) {
   val colorScheme = MaterialTheme.colorScheme
   val theme = LocalAppTheme.current
@@ -125,6 +127,12 @@ internal fun McpAppShellHeader(
           verticalAlignment = Alignment.CenterVertically,
           horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+          if (onOpenMenu != null) {
+            IconButton(onClick = onOpenMenu, modifier = Modifier.testTag("header_menu_button")) {
+              Icon(imageVector = Icons.Rounded.Menu, contentDescription = "Buka menu")
+            }
+          }
+
           Box(
             modifier =
               Modifier.size(40.dp).background(

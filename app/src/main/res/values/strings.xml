@@ -590,5 +590,7 @@
     <string name="ai_entry_label" translatable="false">Cyberorg AI</string>
     <string name="ai_share_no_text">No text was shared with the AI.</string>
     <string name="ai_share_truncated">The shared text was long, so only the first part was added.</string>
+    <string name="sidebar_open_desc">Open menu</string>
+    <string name="sidebar_sessions_format">Terminal sessions (%1$d)</string>
 </resources>
 

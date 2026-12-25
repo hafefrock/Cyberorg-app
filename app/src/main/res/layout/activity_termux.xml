@@ -7,11 +7,16 @@
     android:orientation="vertical"
     android:fitsSystemWindows="true">
 
-    <FrameLayout
-        android:id="@+id/tab_content_frame"
+    <androidx.drawerlayout.widget.DrawerLayout
+        android:id="@+id/app_drawer"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1">
+
+    <FrameLayout
+        android:id="@+id/tab_content_frame"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent">
 
         <!-- Tab 0: Dashboard -->
         <include layout="@layout/tab_dashboard" />
@@ -138,6 +143,14 @@
                             android:layout_height="wrap_content"
                             android:orientation="horizontal">
                             <ImageButton
+                                android:id="@+id/session_drawer_menu_button"
+                                android:layout_width="48dp"
+                                android:layout_height="48dp"
+                                android:background="?attr/selectableItemBackgroundBorderless"
+                                android:contentDescription="@string/sidebar_open_desc"
+                                android:src="@drawable/ic_menu"
+                                app:tint="?attr/termuxActivityDrawerImageTint" />
+                            <ImageButton
                                 android:id="@+id/settings_button"
                                 android:layout_width="48dp"
                                 android:layout_height="48dp"
@@ -231,6 +244,15 @@
                 android:paddingHorizontal="12dp">
 
                 <ImageButton
+                    android:id="@+id/settings_menu_button"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/sidebar_open_desc"
+                    android:src="@drawable/ic_menu"
+                    app:tint="?attr/consoleTextPrimary" />
+
+                <ImageButton
                     android:id="@+id/settings_tab_back_button"
                     android:layout_width="48dp"
                     android:layout_height="48dp"
@@ -266,23 +288,9 @@
 
     </FrameLayout>
 
-    <View
-        android:id="@+id/bottom_navigation_divider"
-        android:layout_width="match_parent"
-        android:layout_height="1dp"
-        android:background="?attr/consoleBorder" />
+        <include layout="@layout/app_sidebar" />
 
-    <com.google.android.material.bottomnavigation.BottomNavigationView
-        android:id="@+id/bottom_navigation"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="?attr/consoleNavBg"
-        app:elevation="0dp"
-        app:itemIconTint="@color/bottom_nav_color_state"
-        app:itemRippleColor="?attr/consoleAccentSoft"
-        app:itemTextColor="@color/bottom_nav_color_state"
-        app:labelVisibilityMode="labeled"
-        app:menu="@menu/bottom_nav_menu" />
+    </androidx.drawerlayout.widget.DrawerLayout>
 
     <View
         android:id="@+id/activity_termux_bottom_space_view"

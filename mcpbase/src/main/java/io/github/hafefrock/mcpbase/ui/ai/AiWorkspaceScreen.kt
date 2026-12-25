@@ -50,6 +50,7 @@ import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -135,6 +136,7 @@ fun AiWorkspaceScreen(
   selectedTheme: AppTheme,
   contentWindowInsets: WindowInsets = WindowInsets(0, 0, 0, 0),
   onBack: () -> Unit = {},
+  onOpenMenu: (() -> Unit)? = null,
 ) {
   val uiState by controller.uiState.collectAsStateWithLifecycle()
   val streamingText by controller.streamingText.collectAsStateWithLifecycle()
@@ -286,12 +288,13 @@ fun AiWorkspaceScreen(
           verticalAlignment = Alignment.CenterVertically,
         ) {
           IconButton(
-            onClick = onBack,
+            onClick = onOpenMenu ?: onBack,
             modifier = Modifier.testTag("ai_back_button"),
           ) {
             Icon(
-              imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-              contentDescription = "Kembali",
+              imageVector =
+                if (onOpenMenu != null) Icons.Rounded.Menu else Icons.AutoMirrored.Rounded.ArrowBack,
+              contentDescription = if (onOpenMenu != null) "Buka menu" else "Kembali",
               tint = colorScheme.onSurface,
             )
           }
