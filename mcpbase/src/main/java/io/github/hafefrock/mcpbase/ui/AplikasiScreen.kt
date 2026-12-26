@@ -96,7 +96,7 @@ fun AplikasiScreen(
     contentAlignment = Alignment.TopCenter,
   ) {
     Column(modifier = Modifier.fillMaxSize().widthIn(max = 600.dp)) {
-      Column(
+      if (showHeader) Column(
         modifier =
           Modifier.fillMaxWidth().padding(
             start = 16.dp,
@@ -127,22 +127,6 @@ fun AplikasiScreen(
             color = if (isStylized) colorScheme.primary else colorScheme.onSurface,
           )
         }
-        val subtitle = stringResource(R.string.aplikasi_subtitle)
-        Text(
-          text =
-            when (theme) {
-              AppTheme.DEFAULT -> subtitle
-              AppTheme.CYBERPUNK -> "> $subtitle"
-              AppTheme.HACKER -> "$ $subtitle"
-            },
-          style =
-            if (isHacker) {
-              MaterialTheme.typography.bodySmall.copy(fontFamily = JetBrainsMonoFontFamily)
-            } else {
-              MaterialTheme.typography.bodySmall
-            },
-          color = colorScheme.onSurfaceVariant,
-        )
       }
 
       LazyColumn(

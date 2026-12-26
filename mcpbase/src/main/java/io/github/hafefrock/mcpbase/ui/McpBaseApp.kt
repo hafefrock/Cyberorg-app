@@ -205,9 +205,6 @@ fun McpBaseApp(
               uiState.serverState.status == ServerStatus.RUNNING ||
                 uiState.serverState.status == ServerStatus.STARTING
             val activeApps = remember(uiState.apps) { uiState.apps.filter { it.isActive } }
-            val activeToolCount = remember(activeApps) { activeApps.sumOf { it.tools.size } }
-            val localEndpoint = "http://${uiState.serverState.host}:${uiState.serverState.port}/mcp"
-
             val matrixPhase =
               if (isHacker) {
                 val transition = rememberInfiniteTransition(label = "shellHackerMatrix")
@@ -227,25 +224,6 @@ fun McpBaseApp(
                 0.25f
               }
 
-            val cursorVisible =
-              if (isHacker) {
-                val transition = rememberInfiniteTransition(label = "shellHackerCursor")
-                val blink by
-                  transition.animateFloat(
-                    initialValue = 0f,
-                    targetValue = 1f,
-                    animationSpec =
-                      infiniteRepeatable(
-                        animation = tween(durationMillis = 550, easing = LinearEasing),
-                        repeatMode = RepeatMode.Reverse,
-                      ),
-                    label = "shellCursorBlink",
-                  )
-                blink >= 0.45f
-              } else {
-                false
-              }
-
             Column(
               modifier =
                 Modifier.fillMaxSize().themeAtmosphereBackground(
@@ -257,16 +235,8 @@ fun McpBaseApp(
             ) {
               McpAppShellHeader(
                 selectedTab = selectedSubTab,
-                serverStatus = uiState.serverState.status,
-                serverPort = uiState.serverState.port,
-                activeToolCount = activeToolCount,
                 activeAppCount = activeApps.size,
-                cursorVisible = cursorVisible,
                 onSelectTab = { selectedSubTab = it },
-                onCopyLocalUrl = {
-                  SensitiveClipboard.copyPlain(context, "McpBase Local URL", localEndpoint)
-                  scope.launch { snackbarHostState.showSnackbar(localUrlCopiedMsg) }
-                },
                 onOpenMenu = onOpenMenu,
                 onOpenSettings =
                   if (showSettingsTab) {
@@ -290,6 +260,10 @@ fun McpBaseApp(
                         SensitiveClipboard.copyPlain(context, "McpBase Public URL", url)
                         scope.launch { snackbarHostState.showSnackbar(urlCopiedMsg) }
                       },
+                      onCopyLocalUrl = { url ->
+                        SensitiveClipboard.copyPlain(context, "McpBase Local URL", url)
+                        scope.launch { snackbarHostState.showSnackbar(localUrlCopiedMsg) }
+                      },
                       onCopyPreset = { preset ->
                         val payload = viewModel.formatClientPreset(preset)
                         SensitiveClipboard.copySensitive(context, "McpBase ${preset.label}", payload)
@@ -297,8 +271,6 @@ fun McpBaseApp(
                         scope.launch { snackbarHostState.showSnackbar(msg) }
                       },
                       onTestConnection = viewModel::testSelfConnection,
-                      showTopHeader = false,
-                      applyBackground = false,
                     )
 
                   McpAppSubTab.APLIKASI ->
