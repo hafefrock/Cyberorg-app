@@ -5,6 +5,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -34,6 +35,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AddComment
 import androidx.compose.material.icons.rounded.AttachFile
 import androidx.compose.material.icons.rounded.AutoAwesome
@@ -77,14 +79,14 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -149,6 +151,7 @@ fun AiWorkspaceScreen(
   var promptInput by rememberSaveable { mutableStateOf("") }
   var showThreadsSheet by rememberSaveable { mutableStateOf(false) }
   var showMenu by remember { mutableStateOf(false) }
+  var showAddMenu by remember { mutableStateOf(false) }
   var showEngineMenu by remember { mutableStateOf(false) }
 
   // Teks dari menu "Bagikan" Android masuk ke kolom chat, tidak langsung dikirim.
@@ -289,7 +292,8 @@ fun AiWorkspaceScreen(
           .fillMaxSize()
           .widthIn(max = 600.dp),
       ) {
-        // Header ringkas: kembali, nama engine (ketuk untuk ganti Cloud/Lokal), obrolan baru, menu.
+        // Header ringkas: menu, mode AI (Cloud/Lokal), obrolan baru, menu lainnya.
+        // Model dan penyedia cloud diatur di Pengaturan AI.
         Row(
           modifier = Modifier
             .fillMaxWidth()
@@ -308,50 +312,53 @@ fun AiWorkspaceScreen(
             )
           }
 
-          val engineReady = if (uiState.config.engineMode == AiEngineMode.CLOUD) {
+          val isCloud = uiState.config.engineMode == AiEngineMode.CLOUD
+          val engineReady = if (isCloud) {
             uiState.hasActiveCloudApiKey()
           } else {
             uiState.localServerStatus.isRunning || uiState.config.localSelectedModelPath.isNotBlank()
           }
           Box(modifier = Modifier.weight(1f)) {
-            Row(
-              modifier = Modifier
-                .clip(RoundedCornerShape(20.dp))
-                .clickable { showEngineMenu = true }
-                .padding(horizontal = 10.dp, vertical = 8.dp)
-                .testTag("ai_engine_pill"),
-              verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(8.dp),
+            Surface(
+              onClick = { showEngineMenu = true },
+              shape = RoundedCornerShape(18.dp),
+              color = colorScheme.surface,
+              border = BorderStroke(1.dp, colorScheme.outline.copy(alpha = 0.45f)),
+              modifier = Modifier.testTag("ai_engine_pill"),
             ) {
-              Box(
-                modifier = Modifier
-                  .size(8.dp)
-                  .clip(CircleShape)
-                  .background(if (engineReady) colorScheme.primary else colorScheme.error),
-              )
-              Text(
-                text = uiState.activeEngineBadge(),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
-              )
-              Icon(
-                imageVector = Icons.Rounded.KeyboardArrowDown,
-                contentDescription = null,
-                tint = colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(18.dp),
-              )
+              Row(
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+              ) {
+                // Titik merah hanya muncul bila mode ini belum siap (API key/model belum diisi).
+                if (!engineReady) {
+                  Box(
+                    modifier = Modifier
+                      .size(8.dp)
+                      .clip(CircleShape)
+                      .background(colorScheme.error),
+                  )
+                }
+                Text(
+                  text = if (isCloud) "Cloud" else "Lokal",
+                  style = MaterialTheme.typography.titleSmall,
+                  fontWeight = FontWeight.SemiBold,
+                  color = colorScheme.onSurface,
+                )
+                Icon(
+                  imageVector = Icons.Rounded.KeyboardArrowDown,
+                  contentDescription = null,
+                  tint = colorScheme.onSurfaceVariant,
+                  modifier = Modifier.size(18.dp),
+                )
+              }
             }
             DropdownMenu(expanded = showEngineMenu, onDismissRequest = { showEngineMenu = false }) {
               DropdownMenuItem(
-                text = { Text("Cloud · internet + API Key") },
+                text = { Text("Cloud") },
                 trailingIcon = {
-                  if (uiState.config.engineMode == AiEngineMode.CLOUD) {
-                    Icon(Icons.Rounded.Check, contentDescription = null)
-                  }
+                  if (isCloud) Icon(Icons.Rounded.Check, contentDescription = null)
                 },
                 onClick = {
                   showEngineMenu = false
@@ -360,58 +367,15 @@ fun AiWorkspaceScreen(
                 modifier = Modifier.testTag("ai_engine_cloud"),
               )
               DropdownMenuItem(
-                text = { Text("Lokal · offline di HP") },
+                text = { Text("Lokal") },
                 trailingIcon = {
-                  if (uiState.config.engineMode == AiEngineMode.LOCAL) {
-                    Icon(Icons.Rounded.Check, contentDescription = null)
-                  }
+                  if (!isCloud) Icon(Icons.Rounded.Check, contentDescription = null)
                 },
                 onClick = {
                   showEngineMenu = false
                   controller.setEngineMode(AiEngineMode.LOCAL)
                 },
                 modifier = Modifier.testTag("ai_engine_local"),
-              )
-              HorizontalDivider(color = colorScheme.outline.copy(alpha = 0.45f))
-              Text(
-                text = "Mode cloud",
-                style = MaterialTheme.typography.labelSmall,
-                color = colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-              )
-              // Cepat = Gemini biasa yang langsung menjawab; Agen = Antigravity yang menyiapkan sandbox dan
-              // menjalankan langkah-langkah dulu, jadi jauh lebih lama (menit) untuk pertanyaan sederhana.
-              DropdownMenuItem(
-                text = { Text("Cepat · Gemini, langsung menjawab") },
-                trailingIcon = {
-                  if (uiState.config.engineMode == AiEngineMode.CLOUD &&
-                    uiState.config.cloudPreset == AiProviderPreset.GEMINI
-                  ) {
-                    Icon(Icons.Rounded.Check, contentDescription = null)
-                  }
-                },
-                onClick = {
-                  showEngineMenu = false
-                  controller.setEngineMode(AiEngineMode.CLOUD)
-                  controller.selectCloudPreset(AiProviderPreset.GEMINI)
-                },
-                modifier = Modifier.testTag("ai_engine_fast"),
-              )
-              DropdownMenuItem(
-                text = { Text("Agen · Antigravity, sandbox (lebih lama)") },
-                trailingIcon = {
-                  if (uiState.config.engineMode == AiEngineMode.CLOUD &&
-                    uiState.config.cloudPreset == AiProviderPreset.ANTIGRAVITY
-                  ) {
-                    Icon(Icons.Rounded.Check, contentDescription = null)
-                  }
-                },
-                onClick = {
-                  showEngineMenu = false
-                  controller.setEngineMode(AiEngineMode.CLOUD)
-                  controller.selectCloudPreset(AiProviderPreset.ANTIGRAVITY)
-                },
-                modifier = Modifier.testTag("ai_engine_agent"),
               )
             }
           }
@@ -439,15 +403,18 @@ fun AiWorkspaceScreen(
               )
             }
             DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
-              DropdownMenuItem(
-                text = { Text("Riwayat Sesi") },
-                leadingIcon = { Icon(Icons.Rounded.Forum, contentDescription = null) },
-                onClick = {
-                  showMenu = false
-                  showThreadsSheet = true
-                },
-                modifier = Modifier.testTag("ai_threads_button"),
-              )
+              // Dengan sidebar, riwayat dibuka lewat "Semua riwayat"; jendela mengambang tidak punya sidebar.
+              if (onOpenMenu == null) {
+                DropdownMenuItem(
+                  text = { Text("Riwayat Sesi") },
+                  leadingIcon = { Icon(Icons.Rounded.Forum, contentDescription = null) },
+                  onClick = {
+                    showMenu = false
+                    showThreadsSheet = true
+                  },
+                  modifier = Modifier.testTag("ai_threads_button"),
+                )
+              }
               DropdownMenuItem(
                 text = { Text("AI Mengambang") },
                 leadingIcon = { Icon(Icons.Rounded.PictureInPictureAlt, contentDescription = null) },
@@ -590,66 +557,61 @@ fun AiWorkspaceScreen(
           )
         }
 
-        // Kolom input: tanpa panel dan garis pemisah, menyatu dengan latar layar chat.
+        // Kolom input: satu bentuk bulat berisi tombol tambah, teks, dan tombol kirim.
         Row(
           modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = if (compact) 6.dp else 10.dp),
+            .padding(horizontal = 12.dp, vertical = if (compact) 6.dp else 10.dp)
+            .clip(RoundedCornerShape(28.dp))
+            .background(colorScheme.surface.copy(alpha = 0.95f))
+            .border(1.dp, colorScheme.outline.copy(alpha = 0.45f), RoundedCornerShape(28.dp))
+            .padding(horizontal = 6.dp, vertical = 4.dp),
           verticalAlignment = Alignment.Bottom,
-          horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-          OutlinedTextField(
+          Box(modifier = Modifier.padding(bottom = 4.dp)) {
+            IconButton(
+              onClick = { showAddMenu = true },
+              modifier = Modifier.testTag("ai_add_button"),
+            ) {
+              Icon(
+                imageVector = Icons.Rounded.Add,
+                contentDescription = "Tambah lampiran",
+                tint = colorScheme.onSurface,
+              )
+            }
+            DropdownMenu(expanded = showAddMenu, onDismissRequest = { showAddMenu = false }) {
+              DropdownMenuItem(
+                text = { Text("Lampirkan berkas") },
+                leadingIcon = { Icon(Icons.Rounded.AttachFile, contentDescription = null) },
+                onClick = {
+                  showAddMenu = false
+                  attachPickerLauncher.launch(arrayOf("*/*"))
+                },
+                modifier = Modifier.testTag("ai_attach_button"),
+              )
+              DropdownMenuItem(
+                text = { Text("Analisis error terminal") },
+                leadingIcon = { Icon(Icons.Rounded.BugReport, contentDescription = null) },
+                enabled = !uiState.isGenerating,
+                onClick = {
+                  showAddMenu = false
+                  controller.analyzeTerminalError()
+                },
+                modifier = Modifier.testTag("ai_terminal_analyze_button"),
+              )
+            }
+          }
+
+          TextField(
             value = promptInput,
             onValueChange = { promptInput = it },
-            placeholder = {
-              Text(
-                text = "Tanya Cyberorg AI…",
-                style = MaterialTheme.typography.bodyLarge,
-              )
-            },
-            leadingIcon = {
-              Icon(
-                imageVector = Icons.Rounded.AutoAwesome,
-                contentDescription = null,
-                modifier = Modifier.size(20.dp),
-              )
-            },
-            trailingIcon = {
-              Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(
-                  onClick = { controller.analyzeTerminalError() },
-                  enabled = !uiState.isGenerating,
-                  modifier = Modifier.testTag("ai_terminal_analyze_button"),
-                ) {
-                  Icon(
-                    imageVector = Icons.Rounded.BugReport,
-                    contentDescription = "Analisis error terminal",
-                    modifier = Modifier.size(20.dp),
-                  )
-                }
-                IconButton(
-                  onClick = { attachPickerLauncher.launch(arrayOf("*/*")) },
-                  modifier = Modifier.testTag("ai_attach_button"),
-                ) {
-                  Icon(
-                    imageVector = Icons.Rounded.AttachFile,
-                    contentDescription = "Lampirkan file atau gambar",
-                    modifier = Modifier.size(20.dp),
-                  )
-                }
-              }
-            },
+            placeholder = { Text("Tanya AI…", style = MaterialTheme.typography.bodyLarge) },
             maxLines = 5,
-            shape = RoundedCornerShape(28.dp),
-            colors = OutlinedTextFieldDefaults.colors(
-              focusedContainerColor = colorScheme.surface.copy(alpha = 0.92f),
-              unfocusedContainerColor = colorScheme.surface.copy(alpha = 0.92f),
-              focusedBorderColor = colorScheme.primary.copy(alpha = 0.7f),
-              unfocusedBorderColor = colorScheme.outline.copy(alpha = 0.35f),
-              focusedPlaceholderColor = colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
-              unfocusedPlaceholderColor = colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
-              focusedLeadingIconColor = colorScheme.primary,
-              unfocusedLeadingIconColor = colorScheme.primary.copy(alpha = 0.75f),
+            colors = TextFieldDefaults.colors(
+              focusedContainerColor = Color.Transparent,
+              unfocusedContainerColor = Color.Transparent,
+              focusedIndicatorColor = Color.Transparent,
+              unfocusedIndicatorColor = Color.Transparent,
             ),
             modifier = Modifier
               .weight(1f)
@@ -666,7 +628,8 @@ fun AiWorkspaceScreen(
                 contentColor = colorScheme.onErrorContainer,
               ),
               modifier = Modifier
-                .size(56.dp)
+                .padding(bottom = 6.dp)
+                .size(44.dp)
                 .testTag("ai_stop_button"),
             ) {
               Icon(
@@ -685,7 +648,8 @@ fun AiWorkspaceScreen(
               shape = CircleShape,
               contentPadding = PaddingValues(0.dp),
               modifier = Modifier
-                .size(56.dp)
+                .padding(bottom = 6.dp)
+                .size(44.dp)
                 .testTag("ai_send_button"),
             ) {
               Icon(
@@ -1047,8 +1011,8 @@ private fun AiMessageBubble(
     Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
       Surface(
         color = colorScheme.primaryContainer,
-        shape = RoundedCornerShape(20.dp),
-        modifier = Modifier.widthIn(max = 480.dp),
+        shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomEnd = 4.dp, bottomStart = 18.dp),
+        modifier = Modifier.widthIn(max = 320.dp),
       ) {
         Column(
           modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
