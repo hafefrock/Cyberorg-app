@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -34,6 +35,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
@@ -378,6 +380,58 @@ fun McpSettingsScreen(
   }
 }
 
+/** Pengaturan MCP tanpa gulir sendiri, untuk ditaruh di dalam halaman Pengaturan gabungan. */
+@Composable
+fun McpSettingsSection(viewModel: McpBaseViewModel = viewModel()) {
+  val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+  val context = LocalContext.current
+  val snackbarHostState = remember { SnackbarHostState() }
+  val lifecycleOwner = LocalLifecycleOwner.current
+  var showRequestLogs by rememberSaveable { mutableStateOf(false) }
+
+  DisposableEffect(lifecycleOwner, viewModel) {
+    val observer = LifecycleEventObserver { _, event ->
+      if (event == Lifecycle.Event.ON_RESUME) {
+        viewModel.refreshSpecialPermissions()
+      }
+    }
+    lifecycleOwner.lifecycle.addObserver(observer)
+    onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+  }
+
+  LaunchedEffect(viewModel) {
+    viewModel.events.collect { message -> snackbarHostState.showSnackbar(message) }
+  }
+
+  // Di dalam daftar pengaturan tidak ada tempat snackbar, jadi pesannya tampil sebagai toast.
+  val message = snackbarHostState.currentSnackbarData
+  LaunchedEffect(message) {
+    message?.let {
+      Toast.makeText(context, it.visuals.message, Toast.LENGTH_SHORT).show()
+      it.dismiss()
+    }
+  }
+
+  McpBaseTheme(appTheme = uiState.selectedTheme) {
+    Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxWidth()) {
+      McpSettingsContent(
+        uiState = uiState,
+        viewModel = viewModel,
+        snackbarHostState = snackbarHostState,
+        showHeader = false,
+        onOpenRequestLogs = { showRequestLogs = true },
+        embedded = true,
+      )
+    }
+    if (showRequestLogs) {
+      RequestLogModalSheet(
+        logs = uiState.requestLogs,
+        onDismiss = { showRequestLogs = false },
+      )
+    }
+  }
+}
+
 @Composable
 private fun McpSettingsContent(
   uiState: McpBaseUiState,
@@ -385,6 +439,7 @@ private fun McpSettingsContent(
   snackbarHostState: SnackbarHostState,
   showHeader: Boolean,
   onOpenRequestLogs: () -> Unit,
+  embedded: Boolean = false,
 ) {
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
@@ -438,6 +493,7 @@ private fun McpSettingsContent(
     onSelectDefaultPinnedAccessMode = viewModel::setDefaultPinnedAccessMode,
     onSetShowSystemAppsInPicker = viewModel::setShowSystemAppsInPicker,
     showHeader = showHeader,
+    embedded = embedded,
   )
 }
 

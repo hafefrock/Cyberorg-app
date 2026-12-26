@@ -99,6 +99,7 @@ fun PengaturanScreen(
   onSelectDefaultPinnedAccessMode: (PinnedAppAccessMode) -> Unit = {},
   onSetShowSystemAppsInPicker: (Boolean) -> Unit = {},
   showHeader: Boolean = true,
+  embedded: Boolean = false,
 ) {
   val colorScheme = MaterialTheme.colorScheme
   val theme = LocalAppTheme.current
@@ -140,63 +141,24 @@ fun PengaturanScreen(
         )
     }
 
-  Box(
-    modifier = Modifier.fillMaxSize().themeAtmosphereBackground(theme = theme, colorScheme = colorScheme),
-    contentAlignment = Alignment.TopCenter,
-  ) {
-    Column(modifier = Modifier.fillMaxSize().widthIn(max = 600.dp)) {
-      if (showHeader) {
-        Box(
-          modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 12.dp),
-        ) {
-          val headerTitle = stringResource(R.string.pengaturan_title)
-          Text(
-            text =
-              when (theme) {
-                AppTheme.DEFAULT -> headerTitle
-                AppTheme.CYBERPUNK -> "// ${headerTitle.uppercase()}"
-                AppTheme.HACKER -> "# ${headerTitle.lowercase()}"
-              },
-            style =
-              if (isStylized) {
-                MaterialTheme.typography.headlineMedium.copy(
-                  fontFamily = JetBrainsMonoFontFamily,
-                  letterSpacing = if (isCyberpunk) 1.4.sp else 0.8.sp,
-                )
-              } else {
-                MaterialTheme.typography.headlineMedium
-              },
-            color = if (isStylized) colorScheme.primary else colorScheme.onSurface,
-          )
-        }
-      }
+  val sections = SettingsSections().apply {
+    // Di halaman Pengaturan gabungan status server tidak perlu diulang (ada di layar MCP).
+    if (!embedded) {
+          section("overview_card") {
+            McpStatusOverviewCard(
+              serverStatus = uiState.serverState.status,
+              port = uiState.serverState.port,
+              tunnelDisplayName = uiState.selectedTunnelDisplayName,
+            )
+          }
+    }
 
-      LazyColumn(
-        modifier = Modifier.weight(1f).fillMaxWidth(),
-        contentPadding =
-          PaddingValues(
-            start = 16.dp,
-            end = 16.dp,
-            top = if (showHeader) 8.dp else 16.dp,
-            bottom = 28.dp,
-          ),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
-      ) {
-        item(key = "overview_card") {
-          McpStatusOverviewCard(
-            serverStatus = uiState.serverState.status,
-            port = uiState.serverState.port,
-            tunnelDisplayName = uiState.selectedTunnelDisplayName,
-          )
-        }
-
-        item(key = "section_tunnel") {
+        section("section_tunnel") {
           SettingsSection(title = stringResource(R.string.pengaturan_section_tunnel)) {
             Box {
               SettingsRow(
                 icon = Icons.Rounded.Public,
                 title = stringResource(R.string.pengaturan_provider_label),
-                subtitle = stringResource(R.string.pengaturan_provider_subtitle),
                 trailingText = uiState.selectedTunnelDisplayName,
                 trailingColor = colorScheme.onSurface,
                 trailingIcon = Icons.Rounded.UnfoldMore,
@@ -301,7 +263,6 @@ fun PengaturanScreen(
                 iconTint = colorScheme.error,
                 iconContainerColor = colorScheme.errorContainer.copy(alpha = 0.65f),
                 title = stringResource(R.string.pengaturan_reset_ssh_key),
-                subtitle = stringResource(R.string.pengaturan_reset_ssh_key_subtitle),
                 trailingIcon = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                 trailingIconTint = colorScheme.error.copy(alpha = 0.8f),
                 tag = "settings_reset_ssh_key_row",
@@ -311,7 +272,7 @@ fun PengaturanScreen(
           }
         }
 
-        item(key = "section_security") {
+        section("section_security") {
           SettingsSection(title = stringResource(R.string.pengaturan_section_security)) {
             SettingsRow(
               icon = Icons.Rounded.Key,
@@ -331,7 +292,6 @@ fun PengaturanScreen(
               iconTint = colorScheme.error,
               iconContainerColor = colorScheme.errorContainer.copy(alpha = 0.65f),
               title = stringResource(R.string.pengaturan_regenerate_token),
-              subtitle = stringResource(R.string.pengaturan_regenerate_token_subtitle),
               trailingIcon = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
               trailingIconTint = colorScheme.error.copy(alpha = 0.8f),
               tag = "settings_regenerate_token_row",
@@ -340,7 +300,7 @@ fun PengaturanScreen(
           }
         }
 
-        item(key = "section_pinned_apps") {
+        section("section_pinned_apps") {
           val pinnedPrefs = uiState.pinnedAppsPreferences
           val currentModeLabel = localizedAccessModeLabel(pinnedPrefs.defaultAccessMode)
           SettingsSection(title = stringResource(R.string.pengaturan_section_pinned_apps)) {
@@ -348,7 +308,6 @@ fun PengaturanScreen(
               SettingsRow(
                 icon = Icons.Rounded.Apps,
                 title = stringResource(R.string.pengaturan_pinned_default_mode),
-                subtitle = stringResource(R.string.pengaturan_pinned_default_mode_subtitle),
                 trailingText = currentModeLabel,
                 trailingColor = colorScheme.onSurface,
                 trailingIcon = Icons.Rounded.UnfoldMore,
@@ -434,11 +393,6 @@ fun PengaturanScreen(
                   style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
                   color = colorScheme.onSurface,
                 )
-                Text(
-                  text = stringResource(R.string.pengaturan_pinned_show_system_subtitle),
-                  style = MaterialTheme.typography.bodySmall,
-                  color = colorScheme.onSurfaceVariant,
-                )
               }
               Switch(
                 checked = pinnedPrefs.showSystemAppsInPicker,
@@ -454,7 +408,6 @@ fun PengaturanScreen(
               iconTint = colorScheme.primary,
               iconContainerColor = colorScheme.primaryContainer.copy(alpha = 0.7f),
               title = stringResource(R.string.pengaturan_pinned_sensitive_guard),
-              subtitle = stringResource(R.string.pengaturan_pinned_sensitive_guard_subtitle),
               trailingBadgeText = stringResource(R.string.pengaturan_pinned_sensitive_guard_badge),
               trailingBadgeColor = colorScheme.primary,
               trailingBadgeBackground = colorScheme.primaryContainer,
@@ -463,19 +416,11 @@ fun PengaturanScreen(
           }
         }
 
-        item(key = "section_advanced") {
-          val logsCount = uiState.requestLogs.size
-          val logsSubtitle =
-            if (logsCount == 0) {
-              stringResource(R.string.pengaturan_request_log_empty_subtitle)
-            } else {
-              stringResource(R.string.pengaturan_request_log_count_subtitle, logsCount)
-            }
+        section("section_advanced") {
           SettingsSection(title = stringResource(R.string.pengaturan_section_advanced)) {
             SettingsRow(
               icon = Icons.Rounded.ReceiptLong,
               title = stringResource(R.string.pengaturan_request_log),
-              subtitle = logsSubtitle,
               trailingText = stringResource(R.string.pengaturan_view_action),
               trailingColor = colorScheme.primary,
               trailingIcon = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
@@ -486,7 +431,6 @@ fun PengaturanScreen(
             SettingsRow(
               icon = Icons.Rounded.Lan,
               title = stringResource(R.string.pengaturan_server_port),
-              subtitle = stringResource(R.string.pengaturan_server_port_subtitle),
               trailingBadgeText = uiState.serverState.port.toString(),
               trailingBadgeColor = colorScheme.onSurface,
               trailingBadgeBackground = colorScheme.surfaceVariant,
@@ -494,6 +438,60 @@ fun PengaturanScreen(
               tag = "settings_server_port_row",
             )
           }
+        }
+  }
+
+  if (embedded) {
+    Column(
+      modifier = Modifier.fillMaxWidth().padding(16.dp),
+      verticalArrangement = Arrangement.spacedBy(18.dp),
+    ) {
+      sections.items.forEach { (_, content) -> content() }
+    }
+  } else {
+    Box(
+      modifier = Modifier.fillMaxSize().themeAtmosphereBackground(theme = theme, colorScheme = colorScheme),
+      contentAlignment = Alignment.TopCenter,
+    ) {
+      Column(modifier = Modifier.fillMaxSize().widthIn(max = 600.dp)) {
+        if (showHeader) {
+          Box(
+            modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 12.dp),
+          ) {
+            val headerTitle = stringResource(R.string.pengaturan_title)
+            Text(
+              text =
+                when (theme) {
+                  AppTheme.DEFAULT -> headerTitle
+                  AppTheme.CYBERPUNK -> "// ${headerTitle.uppercase()}"
+                  AppTheme.HACKER -> "# ${headerTitle.lowercase()}"
+                },
+              style =
+                if (isStylized) {
+                  MaterialTheme.typography.headlineMedium.copy(
+                    fontFamily = JetBrainsMonoFontFamily,
+                    letterSpacing = if (isCyberpunk) 1.4.sp else 0.8.sp,
+                  )
+                } else {
+                  MaterialTheme.typography.headlineMedium
+                },
+              color = if (isStylized) colorScheme.primary else colorScheme.onSurface,
+            )
+          }
+        }
+
+        LazyColumn(
+          modifier = Modifier.weight(1f).fillMaxWidth(),
+          contentPadding =
+            PaddingValues(
+              start = 16.dp,
+              end = 16.dp,
+              top = if (showHeader) 8.dp else 16.dp,
+              bottom = 28.dp,
+            ),
+          verticalArrangement = Arrangement.spacedBy(18.dp),
+        ) {
+          sections.items.forEach { (key, content) -> item(key = key) { content() } }
         }
       }
     }
@@ -672,6 +670,14 @@ fun PengaturanScreen(
         }
       },
     )
+  }
+}
+
+private class SettingsSections {
+  val items = mutableListOf<Pair<String, @Composable () -> Unit>>()
+
+  fun section(key: String, content: @Composable () -> Unit) {
+    items.add(key to content)
   }
 }
 

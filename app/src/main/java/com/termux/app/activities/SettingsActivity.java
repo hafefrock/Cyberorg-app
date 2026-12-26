@@ -122,6 +122,7 @@ public class SettingsActivity extends AppCompatActivity implements PreferenceFra
             {"group_appearance", TERMUX_APP.KEY_APP_LANGUAGE, TERMUX_APP.KEY_APP_THEME, TERMUX_APP.KEY_START_SCREEN},
             {"group_ai", "ai_settings", "lan_gateway"},
             {"group_terminal", "terminal_settings", TERMUX_APP.KEY_ALLOW_EXTERNAL_APPS, TERMUX_APP.KEY_UNIFIED_WAKE_LOCK},
+            {"group_mcp", "mcp_inline"},
             {"group_permissions", "all_files_access", "battery_unrestricted", "notifications_permission",
                 "accessibility_permission", "usage_stats_permission", "write_settings_permission", "overlay_permission"},
         };

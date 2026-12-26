@@ -32,6 +32,7 @@ import io.github.hafefrock.mcpbase.tunnel.AndroidSecurityProviders
 import io.github.hafefrock.mcpbase.tunnel.TunnelState
 import io.github.hafefrock.mcpbase.ui.McpBaseApp
 import io.github.hafefrock.mcpbase.ui.McpSettingsScreen
+import io.github.hafefrock.mcpbase.ui.McpSettingsSection
 import io.github.hafefrock.mcpbase.ui.TerminalSettingsCallbacks
 import io.github.hafefrock.mcpbase.ui.TerminalSettingsScreen
 import io.github.hafefrock.mcpbase.ui.TerminalSettingsStateHolder
@@ -401,6 +402,15 @@ object McpBaseRuntime {
           showHeader = false,
         )
       }
+    }
+  }
+
+  @JvmStatic
+  fun createMcpSettingsSectionView(context: Context): View {
+    getOrCreateContainer(context)
+    return ComposeView(context).apply {
+      setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
+      setContent { McpSettingsSection() }
     }
   }
 
