@@ -79,6 +79,14 @@
             style="@style/Widget.Cyberorg.SidebarItem"
             android:text="@string/tab_workspace" />
 
+        <LinearLayout
+            android:id="@+id/sidebar_sessions_list"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingStart="12dp"
+            android:visibility="gone" />
+
         <Space
             android:layout_width="match_parent"
             android:layout_height="0dp"
