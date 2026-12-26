@@ -78,10 +78,13 @@
         app:title="@string/pref_unified_wakelock_title" />
 
     <com.termux.app.activities.GroupHeaderPreference
-        app:fragment="com.termux.app.mcp.McpSettingsFragment"
-        app:key="mcp_settings"
+        app:key="group_mcp"
         app:persistent="false"
         app:title="MCP" />
+    <com.termux.app.activities.McpSettingsPreference
+        app:isPreferenceVisible="false"
+        app:key="mcp_inline"
+        app:persistent="false" />
 
     <com.termux.app.activities.GroupHeaderPreference
         app:key="group_permissions"
