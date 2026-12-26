@@ -140,14 +140,6 @@ fun PengaturanScreen(
         )
     }
 
-  val perms = uiState.specialPermissions
-  val grantedPermissionsCount =
-    listOf(
-      perms.accessibilityEnabled,
-      perms.usageStatsGranted,
-      perms.writeSettingsGranted,
-    ).count { it }
-
   Box(
     modifier = Modifier.fillMaxSize().themeAtmosphereBackground(theme = theme, colorScheme = colorScheme),
     contentAlignment = Alignment.TopCenter,
@@ -195,7 +187,6 @@ fun PengaturanScreen(
             serverStatus = uiState.serverState.status,
             port = uiState.serverState.port,
             tunnelDisplayName = uiState.selectedTunnelDisplayName,
-            grantedPermissionsCount = grantedPermissionsCount,
           )
         }
 
@@ -345,82 +336,6 @@ fun PengaturanScreen(
               trailingIconTint = colorScheme.error.copy(alpha = 0.8f),
               tag = "settings_regenerate_token_row",
               onClick = { showRegenerateDialog = true },
-            )
-          }
-        }
-
-        item(key = "section_system_access") {
-          val activeLabel = stringResource(R.string.pengaturan_perm_granted)
-          val missingLabel = stringResource(R.string.pengaturan_perm_missing)
-          SettingsSection(
-            title = stringResource(R.string.pengaturan_section_system),
-            trailingHeaderText =
-              stringResource(R.string.pengaturan_section_system_count, grantedPermissionsCount),
-          ) {
-            SettingsRow(
-              icon = Icons.Rounded.TouchApp,
-              iconTint =
-                if (perms.accessibilityEnabled) colorScheme.primary else colorScheme.onSurfaceVariant,
-              iconContainerColor =
-                if (perms.accessibilityEnabled) {
-                  colorScheme.primaryContainer.copy(alpha = 0.7f)
-                } else {
-                  colorScheme.surfaceVariant
-                },
-              title = stringResource(R.string.pengaturan_perm_accessibility),
-              subtitle = stringResource(R.string.pengaturan_perm_accessibility_subtitle),
-              trailingBadgeText = if (perms.accessibilityEnabled) activeLabel else missingLabel,
-              trailingBadgeColor =
-                if (perms.accessibilityEnabled) colorScheme.primary else colorScheme.onSurfaceVariant,
-              trailingBadgeBackground =
-                if (perms.accessibilityEnabled) colorScheme.primaryContainer else colorScheme.surfaceVariant,
-              trailingIcon = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-              tag = "settings_perm_accessibility_row",
-              onClick = onOpenAccessibilitySettings,
-            )
-            SettingsDivider()
-            SettingsRow(
-              icon = Icons.Rounded.QueryStats,
-              iconTint =
-                if (perms.usageStatsGranted) colorScheme.primary else colorScheme.onSurfaceVariant,
-              iconContainerColor =
-                if (perms.usageStatsGranted) {
-                  colorScheme.primaryContainer.copy(alpha = 0.7f)
-                } else {
-                  colorScheme.surfaceVariant
-                },
-              title = stringResource(R.string.pengaturan_perm_usage_stats),
-              subtitle = stringResource(R.string.pengaturan_perm_usage_stats_subtitle),
-              trailingBadgeText = if (perms.usageStatsGranted) activeLabel else missingLabel,
-              trailingBadgeColor =
-                if (perms.usageStatsGranted) colorScheme.primary else colorScheme.onSurfaceVariant,
-              trailingBadgeBackground =
-                if (perms.usageStatsGranted) colorScheme.primaryContainer else colorScheme.surfaceVariant,
-              trailingIcon = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-              tag = "settings_perm_usage_stats_row",
-              onClick = onOpenUsageStatsSettings,
-            )
-            SettingsDivider()
-            SettingsRow(
-              icon = Icons.Rounded.Tune,
-              iconTint =
-                if (perms.writeSettingsGranted) colorScheme.primary else colorScheme.onSurfaceVariant,
-              iconContainerColor =
-                if (perms.writeSettingsGranted) {
-                  colorScheme.primaryContainer.copy(alpha = 0.7f)
-                } else {
-                  colorScheme.surfaceVariant
-                },
-              title = stringResource(R.string.pengaturan_perm_write_settings),
-              subtitle = stringResource(R.string.pengaturan_perm_write_settings_subtitle),
-              trailingBadgeText = if (perms.writeSettingsGranted) activeLabel else missingLabel,
-              trailingBadgeColor =
-                if (perms.writeSettingsGranted) colorScheme.primary else colorScheme.onSurfaceVariant,
-              trailingBadgeBackground =
-                if (perms.writeSettingsGranted) colorScheme.primaryContainer else colorScheme.surfaceVariant,
-              trailingIcon = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-              tag = "settings_perm_write_settings_row",
-              onClick = onOpenWriteSettings,
             )
           }
         }
@@ -765,7 +680,6 @@ private fun McpStatusOverviewCard(
   serverStatus: ServerStatus,
   port: Int,
   tunnelDisplayName: String,
-  grantedPermissionsCount: Int,
 ) {
   val colorScheme = MaterialTheme.colorScheme
   val theme = LocalAppTheme.current
@@ -867,19 +781,6 @@ private fun McpStatusOverviewCard(
           overflow = TextOverflow.Ellipsis,
         )
       }
-
-      StatusBadgePill(
-        text = stringResource(R.string.pengaturan_overview_perms_badge, grantedPermissionsCount),
-        textColor =
-          if (grantedPermissionsCount == 3) colorScheme.primary else colorScheme.onSurfaceVariant,
-        backgroundColor =
-          if (grantedPermissionsCount == 3) {
-            colorScheme.primaryContainer
-          } else {
-            colorScheme.surfaceVariant
-          },
-        monospace = isHacker,
-      )
     }
   }
 }
