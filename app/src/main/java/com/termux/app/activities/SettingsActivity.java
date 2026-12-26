@@ -2,6 +2,8 @@ package com.termux.app.activities;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AppOpsManager;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -9,6 +11,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
+import android.os.Process;
 import android.os.SystemClock;
 import android.provider.Settings;
 import android.text.TextUtils;
@@ -48,6 +51,7 @@ import com.termux.shared.activity.media.AppCompatActivityUtils;
 import com.termux.shared.theme.NightMode;
 
 import io.github.hafefrock.mcpbase.McpBaseRuntime;
+import java.util.ArrayList;
 
 public class SettingsActivity extends AppCompatActivity implements PreferenceFragmentCompat.OnPreferenceStartFragmentCallback {
 
@@ -112,12 +116,27 @@ public class SettingsActivity extends AppCompatActivity implements PreferenceFra
 
     public static class RootPreferencesFragment extends PreferenceFragmentCompat {
 
+        private static final String STATE_EXPANDED_GROUPS = "expanded_settings_groups";
+
+        private static final String[][] GROUPS = {
+            {"group_appearance", TERMUX_APP.KEY_APP_LANGUAGE, TERMUX_APP.KEY_APP_THEME, TERMUX_APP.KEY_START_SCREEN},
+            {"group_ai", "ai_settings", "lan_gateway"},
+            {"group_terminal", "terminal_settings", TERMUX_APP.KEY_ALLOW_EXTERNAL_APPS, TERMUX_APP.KEY_UNIFIED_WAKE_LOCK},
+            {"group_permissions", "all_files_access", "battery_unrestricted", "notifications_permission",
+                "accessibility_permission", "usage_stats_permission", "write_settings_permission", "overlay_permission"},
+        };
+
+        private final ArrayList<String> mExpandedGroups = new ArrayList<>();
         private boolean mPendingAllFilesPermission = false;
         private long mNotificationPermissionRequestStartMs = 0L;
         private ActivityResultLauncher<String> mNotificationPermissionLauncher;
 
         @Override
         public void onCreate(Bundle savedInstanceState) {
+            if (savedInstanceState != null) {
+                ArrayList<String> expanded = savedInstanceState.getStringArrayList(STATE_EXPANDED_GROUPS);
+                if (expanded != null) mExpandedGroups.addAll(expanded);
+            }
             super.onCreate(savedInstanceState);
             mNotificationPermissionLauncher = registerForActivityResult(
                 new ActivityResultContracts.RequestPermission(),
@@ -146,6 +165,7 @@ public class SettingsActivity extends AppCompatActivity implements PreferenceFra
 
             setPreferencesFromResource(R.xml.root_preferences, rootKey);
             configureSystemAccessPreferences(context);
+            configureGroups();
 
             new Thread() {
                 @Override
@@ -153,6 +173,34 @@ public class SettingsActivity extends AppCompatActivity implements PreferenceFra
                     configureAboutPreference(context);
                 }
             }.start();
+        }
+
+        @Override
+        public void onSaveInstanceState(@NonNull Bundle outState) {
+            super.onSaveInstanceState(outState);
+            outState.putStringArrayList(STATE_EXPANDED_GROUPS, mExpandedGroups);
+        }
+
+        private void configureGroups() {
+            for (String[] group : GROUPS) {
+                GroupHeaderPreference header = findPreference(group[0]);
+                if (header == null) continue;
+                setGroupExpanded(header, group, mExpandedGroups.contains(group[0]));
+                header.setOnPreferenceClickListener(preference -> {
+                    setGroupExpanded(header, group, !header.isExpanded());
+                    return true;
+                });
+            }
+        }
+
+        private void setGroupExpanded(@NonNull GroupHeaderPreference header, @NonNull String[] group, boolean expanded) {
+            header.setExpanded(expanded);
+            mExpandedGroups.remove(group[0]);
+            if (expanded) mExpandedGroups.add(group[0]);
+            for (int i = 1; i < group.length; i++) {
+                Preference child = findPreference(group[i]);
+                if (child != null) child.setVisible(expanded);
+            }
         }
 
         @Override
@@ -164,6 +212,20 @@ public class SettingsActivity extends AppCompatActivity implements PreferenceFra
         }
 
         private void configureSystemAccessPreferences(@NonNull Context context) {
+            for (String key : GROUPS[GROUPS.length - 1]) {
+                Preference permissionSwitch = findPreference(key);
+                if (permissionSwitch != null && !key.startsWith("group_")) {
+                    permissionSwitch.setOnPreferenceChangeListener((preference, value) -> false);
+                }
+            }
+
+            setSettingsPageOpener("accessibility_permission", Settings.ACTION_ACCESSIBILITY_SETTINGS, false);
+            setSettingsPageOpener("usage_stats_permission", Settings.ACTION_USAGE_ACCESS_SETTINGS, false);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                setSettingsPageOpener("write_settings_permission", Settings.ACTION_MANAGE_WRITE_SETTINGS, true);
+                setSettingsPageOpener("overlay_permission", Settings.ACTION_MANAGE_OVERLAY_PERMISSION, true);
+            }
+
             Preference allFilesPref = findPreference("all_files_access");
             if (allFilesPref != null) {
                 allFilesPref.setOnPreferenceClickListener(preference -> {
@@ -237,6 +299,45 @@ public class SettingsActivity extends AppCompatActivity implements PreferenceFra
             }
         }
 
+        private void setSettingsPageOpener(@NonNull String key, @NonNull String action, boolean withPackageUri) {
+            Preference preference = findPreference(key);
+            if (preference == null) return;
+            preference.setOnPreferenceClickListener(clicked -> {
+                Activity activity = getActivity();
+                if (activity == null) return false;
+                openSystemSettingsWithFallback(activity, action, withPackageUri,
+                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                return true;
+            });
+        }
+
+        private void setSwitchState(@NonNull String key, boolean checked) {
+            SwitchPreferenceCompat preference = findPreference(key);
+            if (preference != null) preference.setChecked(checked);
+        }
+
+        private boolean isAccessibilityEnabled(@NonNull Context context) {
+            String enabled = Settings.Secure.getString(context.getContentResolver(),
+                Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+            if (enabled == null) return false;
+            for (String name : enabled.split(":")) {
+                ComponentName component = ComponentName.unflattenFromString(name);
+                if (component != null && context.getPackageName().equals(component.getPackageName())
+                    && component.getClassName().endsWith(".McpAccessibilityService")) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        @SuppressWarnings("deprecation")
+        private boolean hasUsageStatsAccess(@NonNull Context context) {
+            AppOpsManager appOps = (AppOpsManager) context.getSystemService(Context.APP_OPS_SERVICE);
+            if (appOps == null) return false;
+            return appOps.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(),
+                context.getPackageName()) == AppOpsManager.MODE_ALLOWED;
+        }
+
         private void openAppNotificationSettings(@NonNull Context context) {
             Intent intent = new Intent();
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -293,25 +394,18 @@ public class SettingsActivity extends AppCompatActivity implements PreferenceFra
             }
             mPendingAllFilesPermission = false;
 
-            Preference allFilesPref = findPreference("all_files_access");
-            if (allFilesPref != null) {
-                allFilesPref.setSummary(allFilesGranted ? R.string.pref_all_files_access_on : R.string.pref_all_files_access_off);
-            }
-
-            boolean batteryUnrestricted = PermissionUtils.checkIfBatteryOptimizationsDisabled(context);
-            Preference batteryPref = findPreference("battery_unrestricted");
-            if (batteryPref != null) {
-                batteryPref.setSummary(batteryUnrestricted ? R.string.pref_battery_unrestricted_on : R.string.pref_battery_unrestricted_off);
-            }
+            setSwitchState("all_files_access", allFilesGranted);
+            setSwitchState("battery_unrestricted", PermissionUtils.checkIfBatteryOptimizationsDisabled(context));
 
             boolean notificationsEnabled = NotificationManagerCompat.from(context).areNotificationsEnabled();
             McpBaseRuntime.onNotificationPermissionResult(context, notificationsEnabled);
-            Preference notificationsPref = findPreference("notifications_permission");
-            if (notificationsPref != null) {
-                notificationsPref.setSummary(notificationsEnabled
-                    ? R.string.pref_notifications_permission_on
-                    : R.string.pref_notifications_permission_off);
-            }
+            setSwitchState("notifications_permission", notificationsEnabled);
+
+            setSwitchState("accessibility_permission", isAccessibilityEnabled(context));
+            setSwitchState("usage_stats_permission", hasUsageStatsAccess(context));
+            boolean atLeastM = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M;
+            setSwitchState("write_settings_permission", !atLeastM || Settings.System.canWrite(context));
+            setSwitchState("overlay_permission", !atLeastM || Settings.canDrawOverlays(context));
         }
 
         private void configureAboutPreference(@NonNull Context context) {

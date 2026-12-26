@@ -1,106 +1,138 @@
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
-    <Preference
-        app:fragment="com.termux.app.mcp.McpSettingsFragment"
-        app:key="mcp_settings"
-        app:layout="@layout/preference_mcp_entry"
-        app:summary="@string/pref_mcp_entry_summary"
-        app:title="@string/pref_mcp_entry_title" />
+    <com.termux.app.activities.GroupHeaderPreference
+        app:key="group_appearance"
+        app:persistent="false"
+        app:title="@string/settings_group_appearance" />
+    <ListPreference
+        app:defaultValue="system"
+        app:entries="@array/pref_app_language_entries"
+        app:entryValues="@array/pref_app_language_values"
+        app:iconSpaceReserved="false"
+        app:isPreferenceVisible="false"
+        app:key="app_language"
+        app:title="@string/pref_app_language_title"
+        app:useSimpleSummaryProvider="true" />
+    <ListPreference
+        app:defaultValue="default"
+        app:entries="@array/pref_app_theme_entries"
+        app:entryValues="@array/pref_app_theme_values"
+        app:iconSpaceReserved="false"
+        app:isPreferenceVisible="false"
+        app:key="app_theme"
+        app:title="@string/pref_app_theme_title"
+        app:useSimpleSummaryProvider="true" />
+    <ListPreference
+        app:defaultValue="dashboard"
+        app:entries="@array/pref_start_screen_entries"
+        app:entryValues="@array/pref_start_screen_values"
+        app:iconSpaceReserved="false"
+        app:isPreferenceVisible="false"
+        app:key="start_screen"
+        app:title="@string/pref_start_screen_title"
+        app:useSimpleSummaryProvider="true" />
 
-    <Preference
-        app:fragment="com.termux.app.fragments.settings.TerminalSettingsFragment"
-        app:key="terminal_settings"
-        app:layout="@layout/preference_terminal_entry"
-        app:summary="@string/pref_terminal_entry_summary"
-        app:title="@string/pref_terminal_entry_title" />
-
+    <com.termux.app.activities.GroupHeaderPreference
+        app:key="group_ai"
+        app:persistent="false"
+        app:title="AI" />
     <Preference
         app:fragment="com.termux.app.ai.AiSettingsFragment"
+        app:iconSpaceReserved="false"
+        app:isPreferenceVisible="false"
         app:key="ai_settings"
-        app:layout="@layout/preference_ai_entry"
-        app:summary="@string/pref_ai_entry_summary"
-        app:title="@string/pref_ai_entry_title" />
-
+        app:title="@string/settings_open_ai" />
     <Preference
+        app:iconSpaceReserved="false"
+        app:isPreferenceVisible="false"
         app:key="lan_gateway"
         app:persistent="false"
-        app:summary="@string/pref_lan_gateway_summary"
         app:title="@string/pref_lan_gateway_title">
         <intent
             android:targetClass="io.github.hafefrock.mcpbase.gateway.LanGatewayActivity"
             android:targetPackage="com.termux" />
     </Preference>
 
-    <PreferenceCategory
-        app:key="terminal_access_category"
-        app:title="@string/pref_terminal_access_header">
-
-        <SwitchPreferenceCompat
-            app:defaultValue="false"
-            app:key="allow_external_apps"
-            app:summaryOff="@string/pref_allow_external_apps_off"
-            app:summaryOn="@string/pref_allow_external_apps_on"
-            app:title="@string/pref_allow_external_apps_title" />
-
-        <SwitchPreferenceCompat
-            app:defaultValue="false"
-            app:key="unified_wake_lock"
-            app:summaryOff="@string/pref_unified_wakelock_off"
-            app:summaryOn="@string/pref_unified_wakelock_on"
-            app:title="@string/pref_unified_wakelock_title" />
-
-        <Preference
-            app:key="all_files_access"
-            app:persistent="false"
-            app:title="@string/pref_all_files_access_title" />
-
-        <Preference
-            app:key="battery_unrestricted"
-            app:persistent="false"
-            app:title="@string/pref_battery_unrestricted_title" />
-
-        <Preference
-            app:key="notifications_permission"
-            app:persistent="false"
-            app:title="@string/pref_notifications_permission_title" />
-
-    </PreferenceCategory>
-
-    <PreferenceCategory
-        app:key="ui_navigation"
-        app:title="@string/termux_ui_navigation_header">
-
-        <ListPreference
-            app:defaultValue="system"
-            app:entries="@array/pref_app_language_entries"
-            app:entryValues="@array/pref_app_language_values"
-            app:key="app_language"
-            app:title="@string/pref_app_language_title"
-            app:useSimpleSummaryProvider="true" />
-
-        <ListPreference
-            app:defaultValue="default"
-            app:entries="@array/pref_app_theme_entries"
-            app:entryValues="@array/pref_app_theme_values"
-            app:key="app_theme"
-            app:title="@string/pref_app_theme_title"
-            app:useSimpleSummaryProvider="true" />
-
-        <ListPreference
-            app:defaultValue="dashboard"
-            app:entries="@array/pref_start_screen_entries"
-            app:entryValues="@array/pref_start_screen_values"
-            app:key="start_screen"
-            app:title="@string/pref_start_screen_title"
-            app:useSimpleSummaryProvider="true" />
-
-
-    </PreferenceCategory>
-
+    <com.termux.app.activities.GroupHeaderPreference
+        app:key="group_terminal"
+        app:persistent="false"
+        app:title="Terminal" />
     <Preference
+        app:fragment="com.termux.app.fragments.settings.TerminalSettingsFragment"
+        app:iconSpaceReserved="false"
+        app:isPreferenceVisible="false"
+        app:key="terminal_settings"
+        app:title="@string/settings_open_terminal" />
+    <SwitchPreferenceCompat
+        app:defaultValue="false"
+        app:iconSpaceReserved="false"
+        app:isPreferenceVisible="false"
+        app:key="allow_external_apps"
+        app:title="@string/pref_allow_external_apps_title" />
+    <SwitchPreferenceCompat
+        app:defaultValue="false"
+        app:iconSpaceReserved="false"
+        app:isPreferenceVisible="false"
+        app:key="unified_wake_lock"
+        app:title="@string/pref_unified_wakelock_title" />
+
+    <com.termux.app.activities.GroupHeaderPreference
+        app:fragment="com.termux.app.mcp.McpSettingsFragment"
+        app:key="mcp_settings"
+        app:persistent="false"
+        app:title="MCP" />
+
+    <com.termux.app.activities.GroupHeaderPreference
+        app:key="group_permissions"
+        app:persistent="false"
+        app:title="@string/settings_group_permissions" />
+    <SwitchPreferenceCompat
+        app:persistent="false"
+        app:iconSpaceReserved="false"
+        app:isPreferenceVisible="false"
+        app:key="all_files_access"
+        app:title="@string/pref_all_files_access_title" />
+    <SwitchPreferenceCompat
+        app:persistent="false"
+        app:iconSpaceReserved="false"
+        app:isPreferenceVisible="false"
+        app:key="battery_unrestricted"
+        app:title="@string/pref_battery_unrestricted_title" />
+    <SwitchPreferenceCompat
+        app:persistent="false"
+        app:iconSpaceReserved="false"
+        app:isPreferenceVisible="false"
+        app:key="notifications_permission"
+        app:title="@string/pref_notifications_permission_title" />
+    <SwitchPreferenceCompat
+        app:persistent="false"
+        app:iconSpaceReserved="false"
+        app:isPreferenceVisible="false"
+        app:key="accessibility_permission"
+        app:title="@string/settings_perm_accessibility" />
+    <SwitchPreferenceCompat
+        app:persistent="false"
+        app:iconSpaceReserved="false"
+        app:isPreferenceVisible="false"
+        app:key="usage_stats_permission"
+        app:title="@string/settings_perm_usage_stats" />
+    <SwitchPreferenceCompat
+        app:persistent="false"
+        app:iconSpaceReserved="false"
+        app:isPreferenceVisible="false"
+        app:key="write_settings_permission"
+        app:title="@string/settings_perm_write_settings" />
+    <SwitchPreferenceCompat
+        app:persistent="false"
+        app:iconSpaceReserved="false"
+        app:isPreferenceVisible="false"
+        app:key="overlay_permission"
+        app:title="@string/settings_perm_overlay" />
+
+    <com.termux.app.activities.GroupHeaderPreference
         app:key="about"
-        app:title="@string/about_preference_title"
-        app:persistent="false"/>
+        app:persistent="false"
+        app:title="@string/about_preference_title" />
 
 </PreferenceScreen>

@@ -563,4 +563,12 @@
     <string name="action_ask_ai">Tanya AI</string>
     <string name="action_toggle_extra_keys">Tampil/sembunyikan tombol bantu</string>
     <string name="ask_ai_terminal_prefix">Dari terminal saya:</string>
+    <string name="settings_group_appearance">Tampilan</string>
+    <string name="settings_group_permissions">Izin</string>
+    <string name="settings_open_terminal">Pengaturan Terminal</string>
+    <string name="settings_open_ai">Pengaturan AI</string>
+    <string name="settings_perm_accessibility">Aksesibilitas</string>
+    <string name="settings_perm_usage_stats">Statistik penggunaan</string>
+    <string name="settings_perm_write_settings">Ubah pengaturan sistem</string>
+    <string name="settings_perm_overlay">Tampil di atas aplikasi lain</string>
 </resources>

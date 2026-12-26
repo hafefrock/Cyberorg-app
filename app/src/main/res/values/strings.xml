@@ -600,5 +600,13 @@
     <string name="action_ask_ai">Ask AI</string>
     <string name="action_toggle_extra_keys">Show/hide extra keys</string>
     <string name="ask_ai_terminal_prefix">From my terminal:</string>
+    <string name="settings_group_appearance">Appearance</string>
+    <string name="settings_group_permissions">Permissions</string>
+    <string name="settings_open_terminal">Terminal settings</string>
+    <string name="settings_open_ai">AI settings</string>
+    <string name="settings_perm_accessibility">Accessibility</string>
+    <string name="settings_perm_usage_stats">Usage statistics</string>
+    <string name="settings_perm_write_settings">Modify system settings</string>
+    <string name="settings_perm_overlay">Display over other apps</string>
 </resources>
 
