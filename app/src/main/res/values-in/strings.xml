@@ -560,4 +560,7 @@
     <string name="dashboard_ask_send">Kirim ke AI</string>
     <string name="sidebar_recent_chats">Chat terbaru</string>
     <string name="sidebar_all_history">Semua riwayat →</string>
+    <string name="action_ask_ai">Tanya AI</string>
+    <string name="action_toggle_extra_keys">Tampil/sembunyikan tombol bantu</string>
+    <string name="ask_ai_terminal_prefix">Dari terminal saya:</string>
 </resources>

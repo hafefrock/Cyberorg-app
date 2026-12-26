@@ -338,6 +338,16 @@ object McpBaseRuntime {
     }
   }
 
+  /** Menaruh teks di kolom ketik obrolan baru tanpa mengirimnya. */
+  @JvmStatic
+  fun draftAiChat(context: Context, text: String) {
+    val controller = getOrCreateContainer(context).aiAgentController
+    if (controller.uiState.value.activeThread?.messages?.isEmpty() != true) {
+      controller.createNewThread()
+    }
+    AiSharedDraft.offer(text)
+  }
+
   /** Obrolan berisi pesan, terbaru dulu, sebagai pasangan (id, judul). */
   @JvmStatic
   fun recentAiChats(context: Context, limit: Int): List<Pair<String, String>> =
