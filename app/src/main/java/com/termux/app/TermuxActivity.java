@@ -1,5 +1,6 @@
 package com.termux.app;
 
+import com.termux.shared.shell.ShellUtils;
 import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.AlertDialog;
@@ -73,6 +74,7 @@ import com.termux.shared.view.ViewUtils;
 import com.termux.terminal.TerminalSession;
 import com.termux.terminal.TerminalSessionClient;
 import com.termux.view.TerminalView;
+import com.termux.view.textselection.TextSelectionCursorController;
 import com.termux.view.TerminalViewClient;
 
 import androidx.activity.result.ActivityResultLauncher;
@@ -217,11 +219,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private static final int CONTEXT_MENU_AUTOFILL_PASSWORD = 2;
     private static final int CONTEXT_MENU_RESET_TERMINAL_ID = 3;
     private static final int CONTEXT_MENU_KILL_PROCESS_ID = 4;
-    private static final int CONTEXT_MENU_STYLING_ID = 5;
     private static final int CONTEXT_MENU_TOGGLE_KEEP_SCREEN_ON = 6;
-    private static final int CONTEXT_MENU_HELP_ID = 7;
-    private static final int CONTEXT_MENU_SETTINGS_ID = 8;
-    private static final int CONTEXT_MENU_REPORT_ID = 9;
+    private static final int CONTEXT_MENU_ASK_AI_ID = 12;
+    private static final int CONTEXT_MENU_KEYBOARD_ID = 13;
+    private static final int CONTEXT_MENU_EXTRA_KEYS_ID = 14;
+    private static final int CONTEXT_MENU_FLOATING_ID = 15;
 
     private static final String ARG_TERMINAL_TOOLBAR_TEXT_INPUT = "terminal_toolbar_text_input";
     private static final String ARG_ACTIVITY_RECREATED = "activity_recreated";
@@ -254,7 +256,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private boolean mMcpViewMounted = false;
     private View mSettingsContainer;
     private View mWorkspaceTopBar;
-    private View mWorkspaceFloatButton;
     private TextView mWorkspaceSessionTitle;
     private DrawerLayout mAppDrawer;
     private ImageButton mSettingsTabBackButton;
@@ -887,7 +888,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mMcpContainer = findViewById(R.id.tab_mcp_container);
         mSettingsContainer = findViewById(R.id.tab_settings_container);
         mWorkspaceTopBar = findViewById(R.id.workspace_top_bar);
-        mWorkspaceFloatButton = findViewById(R.id.workspace_float_button);
         mWorkspaceSessionTitle = findViewById(R.id.workspace_session_title);
         mSettingsTabBackButton = findViewById(R.id.settings_tab_back_button);
         mSettingsTabTitle = findViewById(R.id.settings_tab_title);
@@ -933,41 +933,57 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * Sidebar aplikasi. Geser tepi dikunci selagi tertutup agar tidak bentrok dengan laci sesi
-     * terminal dan gestur "kembali" Android; dibuka lewat tombol menu.
+     * Sidebar aplikasi, satu untuk semua layar. Di Terminal bisa digeser dari tepi kiri; di layar
+     * lain hanya lewat tombol menu agar tidak bentrok dengan gestur "kembali" Android.
      */
     private void setupAppSidebar() {
         mAppDrawer = findViewById(R.id.app_drawer);
-        mAppDrawer.setDrawerLockMode(DrawerLayout.LOCK_MODE_LOCKED_CLOSED);
+        // Laci sesi lama tidak dipakai lagi; daftar sesinya ada di sidebar.
+        ((DrawerLayout) findViewById(R.id.drawer_layout))
+            .setDrawerLockMode(DrawerLayout.LOCK_MODE_LOCKED_CLOSED);
+        AppSidebarSessions sessions = new AppSidebarSessions(this, mAppDrawer);
         mAppDrawer.addDrawerListener(new DrawerLayout.SimpleDrawerListener() {
             @Override
-            public void onDrawerOpened(@NonNull View drawerView) {
-                mAppDrawer.setDrawerLockMode(DrawerLayout.LOCK_MODE_UNLOCKED);
-            }
-
-            @Override
-            public void onDrawerClosed(@NonNull View drawerView) {
-                mAppDrawer.setDrawerLockMode(DrawerLayout.LOCK_MODE_LOCKED_CLOSED);
+            public void onDrawerStateChanged(int newState) {
+                if (newState == DrawerLayout.STATE_IDLE) {
+                    updateSidebarLock();
+                    return;
+                }
+                if (!mAppDrawer.isDrawerOpen(Gravity.LEFT)) {
+                    onSidebarShowing();
+                    sessions.onSidebarShowing(mCurrentTab == TAB_WORKSPACE);
+                }
             }
         });
+        updateSidebarLock();
 
         findViewById(R.id.dashboard_menu_button).setOnClickListener(v -> openAppSidebar());
         findViewById(R.id.settings_menu_button).setOnClickListener(v -> openAppSidebar());
-        findViewById(R.id.session_drawer_menu_button).setOnClickListener(v -> {
-            getDrawer().closeDrawers();
-            openAppSidebar();
-        });
 
         bindSidebarTab(R.id.sidebar_dashboard, TAB_DASHBOARD);
         bindSidebarTab(R.id.sidebar_terminal, TAB_WORKSPACE);
         bindSidebarTab(R.id.sidebar_ai, TAB_AI);
         bindSidebarTab(R.id.sidebar_mcp, TAB_MCP);
         bindSidebarTab(R.id.sidebar_settings, TAB_SETTINGS);
-        findViewById(R.id.sidebar_sessions).setOnClickListener(v -> {
-            mAppDrawer.closeDrawers();
-            switchTab(TAB_WORKSPACE);
-            getDrawer().openDrawer(Gravity.LEFT);
-        });
+    }
+
+    private void updateSidebarLock() {
+        if (mAppDrawer == null) return;
+        boolean swipeable = mCurrentTab == TAB_WORKSPACE || mAppDrawer.isDrawerOpen(Gravity.LEFT);
+        mAppDrawer.setDrawerLockMode(swipeable
+            ? DrawerLayout.LOCK_MODE_UNLOCKED : DrawerLayout.LOCK_MODE_LOCKED_CLOSED);
+    }
+
+    private void onSidebarShowing() {
+        View focused = getCurrentFocus();
+        if (focused != null) {
+            KeyboardUtils.hideSoftKeyboard(this, focused);
+        }
+        findViewById(R.id.sidebar_dashboard).setSelected(mCurrentTab == TAB_DASHBOARD);
+        findViewById(R.id.sidebar_terminal).setSelected(mCurrentTab == TAB_WORKSPACE);
+        findViewById(R.id.sidebar_ai).setSelected(mCurrentTab == TAB_AI);
+        findViewById(R.id.sidebar_mcp).setSelected(mCurrentTab == TAB_MCP);
+        findViewById(R.id.sidebar_settings).setSelected(mCurrentTab == TAB_SETTINGS);
     }
 
     private void bindSidebarTab(int viewId, int tab) {
@@ -982,20 +998,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     public void openAppSidebar() {
-        if (mAppDrawer == null) return;
-        View focused = getCurrentFocus();
-        if (focused != null) {
-            KeyboardUtils.hideSoftKeyboard(this, focused);
-        }
-        findViewById(R.id.sidebar_dashboard).setSelected(mCurrentTab == TAB_DASHBOARD);
-        findViewById(R.id.sidebar_terminal).setSelected(mCurrentTab == TAB_WORKSPACE);
-        findViewById(R.id.sidebar_ai).setSelected(mCurrentTab == TAB_AI);
-        findViewById(R.id.sidebar_mcp).setSelected(mCurrentTab == TAB_MCP);
-        findViewById(R.id.sidebar_settings).setSelected(mCurrentTab == TAB_SETTINGS);
-        int sessions = mTermuxService != null ? mTermuxService.getTermuxSessionsSize() : 0;
-        ((TextView) findViewById(R.id.sidebar_sessions))
-            .setText(getString(R.string.sidebar_sessions_format, sessions));
-        mAppDrawer.openDrawer(Gravity.LEFT);
+        if (mAppDrawer != null) mAppDrawer.openDrawer(Gravity.LEFT);
     }
 
     @SuppressLint("RtlHardcoded")
@@ -1003,23 +1006,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         View menuBtn = findViewById(R.id.workspace_menu_button);
         if (menuBtn != null) {
             menuBtn.setOnClickListener(v -> openAppSidebar());
-        }
-
-        if (mWorkspaceFloatButton != null) {
-            mWorkspaceFloatButton.setOnClickListener(v -> launchFloatingTerminalFromUi());
-        }
-
-        View keyboardBtn = findViewById(R.id.workspace_keyboard_button);
-        if (keyboardBtn != null) {
-            keyboardBtn.setOnClickListener(v -> {
-                if (mTermuxTerminalViewClient != null) {
-                    mTermuxTerminalViewClient.onToggleSoftKeyboardRequest();
-                }
-            });
-            keyboardBtn.setOnLongClickListener(v -> {
-                toggleTerminalToolbar();
-                return true;
-            });
         }
 
         View newSessionBtn = findViewById(R.id.workspace_new_session_button);
@@ -1042,6 +1028,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (moreBtn != null) {
             moreBtn.setOnClickListener(v -> {
                 if (mTerminalView != null) {
+                    // Menutup seleksi menyimpan teksnya untuk "Tanya AI" dan "Bagikan teks".
+                    if (mTerminalView.isSelectingText()) {
+                        mTerminalView.stopTextSelectionMode();
+                    } else {
+                        mTerminalView.unsetStoredSelectedText();
+                    }
                     mTerminalView.showContextMenu();
                 }
             });
@@ -1204,6 +1196,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     public void switchTab(int tab) {
         int previousTab = mCurrentTab;
         mCurrentTab = tab;
+        updateSidebarLock();
         if (tab == TAB_AI && previousTab != TAB_AI) {
             mTabBeforeAi = previousTab;
         }
@@ -1280,9 +1273,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void applyUiNavigationPreferences() {
         if (mWorkspaceTopBar != null && mPreferences != null) {
             mWorkspaceTopBar.setVisibility(mPreferences.shouldShowWorkspaceHeader() ? View.VISIBLE : View.GONE);
-        }
-        if (mWorkspaceFloatButton != null && mPreferences != null) {
-            mWorkspaceFloatButton.setVisibility(mPreferences.isFloatingTerminalEnabled() ? View.VISIBLE : View.GONE);
+            TextSelectionCursorController.sMoreEnabled = !mPreferences.shouldShowWorkspaceHeader();
         }
     }
 
@@ -1391,6 +1382,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         boolean autoFillEnabled = mTerminalView.isAutoFillEnabled();
 
+        menu.add(Menu.NONE, CONTEXT_MENU_ASK_AI_ID, Menu.NONE, R.string.action_ask_ai);
+        menu.add(Menu.NONE, CONTEXT_MENU_KEYBOARD_ID, Menu.NONE, R.string.workspace_keyboard_desc);
+        menu.add(Menu.NONE, CONTEXT_MENU_EXTRA_KEYS_ID, Menu.NONE, R.string.action_toggle_extra_keys);
+        if (mPreferences.isFloatingTerminalEnabled())
+            menu.add(Menu.NONE, CONTEXT_MENU_FLOATING_ID, Menu.NONE, R.string.workspace_float_desc);
         menu.add(Menu.NONE, CONTEXT_MENU_SELECT_URL_ID, Menu.NONE, R.string.action_select_url);
         menu.add(Menu.NONE, CONTEXT_MENU_SHARE_TRANSCRIPT_ID, Menu.NONE, R.string.action_share_transcript);
         if (!DataUtils.isNullOrEmpty(mTerminalView.getStoredSelectedText()))
@@ -1401,11 +1397,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             menu.add(Menu.NONE, CONTEXT_MENU_AUTOFILL_PASSWORD, Menu.NONE, R.string.action_autofill_password);
         menu.add(Menu.NONE, CONTEXT_MENU_RESET_TERMINAL_ID, Menu.NONE, R.string.action_reset_terminal);
         menu.add(Menu.NONE, CONTEXT_MENU_KILL_PROCESS_ID, Menu.NONE, getResources().getString(R.string.action_kill_process, getCurrentSession().getPid())).setEnabled(currentSession.isRunning());
-        menu.add(Menu.NONE, CONTEXT_MENU_STYLING_ID, Menu.NONE, R.string.action_style_terminal);
         menu.add(Menu.NONE, CONTEXT_MENU_TOGGLE_KEEP_SCREEN_ON, Menu.NONE, R.string.action_toggle_keep_screen_on).setCheckable(true).setChecked(mPreferences.shouldKeepScreenOn());
-        menu.add(Menu.NONE, CONTEXT_MENU_HELP_ID, Menu.NONE, R.string.action_open_help);
-        menu.add(Menu.NONE, CONTEXT_MENU_SETTINGS_ID, Menu.NONE, R.string.action_open_settings);
-        menu.add(Menu.NONE, CONTEXT_MENU_REPORT_ID, Menu.NONE, R.string.action_report_issue);
     }
 
     /** Hook system menu to show context menu instead. */
@@ -1420,6 +1412,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         TerminalSession session = getCurrentSession();
 
         switch (item.getItemId()) {
+            case CONTEXT_MENU_ASK_AI_ID:
+                askAiAboutTerminal(session);
+                return true;
+            case CONTEXT_MENU_KEYBOARD_ID:
+                mTermuxTerminalViewClient.onToggleSoftKeyboardRequest();
+                return true;
+            case CONTEXT_MENU_EXTRA_KEYS_ID:
+                toggleTerminalToolbar();
+                return true;
+            case CONTEXT_MENU_FLOATING_ID:
+                launchFloatingTerminalFromUi();
+                return true;
             case CONTEXT_MENU_SELECT_URL_ID:
                 mTermuxTerminalViewClient.showUrlSelection();
                 return true;
@@ -1441,20 +1445,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             case CONTEXT_MENU_KILL_PROCESS_ID:
                 showKillSessionDialog(session);
                 return true;
-            case CONTEXT_MENU_STYLING_ID:
-                showStylingDialog();
-                return true;
             case CONTEXT_MENU_TOGGLE_KEEP_SCREEN_ON:
                 toggleKeepScreenOn();
-                return true;
-            case CONTEXT_MENU_HELP_ID:
-                ActivityUtils.startActivity(this, new Intent(this, HelpActivity.class));
-                return true;
-            case CONTEXT_MENU_SETTINGS_ID:
-                switchTab(TAB_SETTINGS);
-                return true;
-            case CONTEXT_MENU_REPORT_ID:
-                mTermuxTerminalViewClient.reportIssueFromTranscript();
                 return true;
             default:
                 return super.onContextItemSelected(item);
@@ -1466,6 +1458,22 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         super.onContextMenuClosed(menu);
         // onContextMenuClosed() is triggered twice if back button is pressed to dismiss instead of tap for some reason
         mTerminalView.onContextMenuClosed(menu);
+    }
+
+    /** Membuka chat AI baru dengan teks terminal sebagai draf; pengguna yang memutuskan mengirim. */
+    private void askAiAboutTerminal(TerminalSession session) {
+        String text = mTerminalView.getStoredSelectedText();
+        if (TextUtils.isEmpty(text) && session != null) {
+            String transcript = ShellUtils.getTerminalSessionTranscriptText(session, true, true);
+            if (transcript != null) {
+                String[] lines = transcript.trim().split("\n");
+                text = TextUtils.join("\n",
+                    Arrays.copyOfRange(lines, Math.max(0, lines.length - 40), lines.length));
+            }
+        }
+        if (TextUtils.isEmpty(text)) return;
+        McpBaseRuntime.draftAiChat(this, getString(R.string.ask_ai_terminal_prefix) + "\n" + text);
+        switchToAiTab();
     }
 
     private void showKillSessionDialog(TerminalSession session) {
@@ -1614,7 +1622,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     public DrawerLayout getDrawer() {
-        return (DrawerLayout) findViewById(R.id.drawer_layout);
+        return (DrawerLayout) findViewById(R.id.app_drawer);
     }
 
 
