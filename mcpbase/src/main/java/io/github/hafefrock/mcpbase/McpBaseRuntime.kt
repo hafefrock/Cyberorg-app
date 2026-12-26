@@ -369,8 +369,10 @@ object McpBaseRuntime {
   }
 
   @JvmStatic
+  @JvmOverloads
   fun createAiSettingsComposeView(
     context: Context,
+    embedded: Boolean = false,
   ): View {
     val container = getOrCreateContainer(context)
     return ComposeView(context).apply {
@@ -385,6 +387,7 @@ object McpBaseRuntime {
             controller = container.aiAgentController,
             selectedTheme = selectedTheme,
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
+            embedded = embedded,
           )
         }
       }
