@@ -123,8 +123,6 @@ internal fun UnifiedAppsListCard(
         UnifiedAppRow(
           app = app,
           theme = theme,
-          selectedSafFolderName = if (isFilesApp) selectedSafFolderName else null,
-          allFilesGranted = if (isFilesApp) allFilesGranted else false,
           accessibilityEnabled = accessibilityEnabled,
           onRowClick = if (isFilesApp) onPickSafFolder else null,
           onRevokeApproval =
@@ -159,8 +157,6 @@ internal fun UnifiedAppsListCard(
 private fun UnifiedAppRow(
   app: McpAppSummary,
   theme: AppTheme,
-  selectedSafFolderName: String?,
-  allFilesGranted: Boolean,
   accessibilityEnabled: Boolean,
   onRowClick: (() -> Unit)?,
   onRevokeApproval: (() -> Unit)?,
@@ -172,7 +168,6 @@ private fun UnifiedAppRow(
   val isCyberpunk = theme == AppTheme.CYBERPUNK
   val isHacker = theme == AppTheme.HACKER
   val isStylized = isCyberpunk || isHacker
-  val isFilesApp = app.id == FilesMcpApp.ID
   var detailsExpanded by rememberSaveable(app.id) { mutableStateOf(false) }
   var showEditNoteDialog by rememberSaveable(app.id) { mutableStateOf(false) }
 
@@ -181,21 +176,9 @@ private fun UnifiedAppRow(
   val currentMode = app.userAppAccessMode ?: PinnedAppAccessMode.LAUNCH_AND_INTENT
   val accessModeLabel = localizedAccessModeLabel(currentMode)
 
-  val subtitle =
-    when {
-      isFilesApp && app.isActive && selectedSafFolderName != null -> selectedSafFolderName
-      isFilesApp && app.isActive && allFilesGranted ->
-        stringResource(R.string.aplikasi_tools_all_files_format, app.tools.size, app.id)
-      isFilesApp && !app.isActive && selectedSafFolderName == null && !allFilesGranted ->
-        stringResource(R.string.aplikasi_pick_folder_hint, app.id)
-      app.isUserApp ->
-        stringResource(R.string.pinned_app_row_package_format, app.packageName.orEmpty(), accessModeLabel)
-      app.isExternal -> {
-        val statusText = app.connectionStatus ?: stringResource(R.string.external_connector_status_unknown)
-        app.connectionReason ?: statusText
-      }
-      else -> "${app.id}_"
-    }
+  // Tanpa teks keterangan; hanya masalah connector yang ditampilkan.
+  val problemText =
+    if (app.isExternal && !app.isActive) app.connectionReason else null
 
   val expandable = app.isExternal || app.isUserApp
 
@@ -280,79 +263,27 @@ private fun UnifiedAppRow(
             modifier = Modifier.weight(1f, fill = false),
           )
 
-          Surface(
-            color =
-              if (app.isActive) {
-                colorScheme.primaryContainer
-              } else {
-                colorScheme.surfaceVariant
-              },
-            shape = CyberShapes.pill(theme),
-          ) {
-            Text(
-              text =
-                if (app.isActive) {
-                  stringResource(R.string.mcp_tool_count_badge, app.tools.size)
-                } else {
-                  stringResource(R.string.mcp_status_off_badge)
-                },
-              style =
-                MaterialTheme.typography.labelSmall.copy(
-                  fontFamily = if (isStylized) JetBrainsMonoFontFamily else MaterialTheme.typography.labelSmall.fontFamily,
-                  fontWeight = FontWeight.SemiBold,
-                ),
-              color = if (app.isActive) colorScheme.primary else colorScheme.onSurfaceVariant,
-              modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-            )
-          }
-
-          if (app.isUserApp || app.isExternal) {
-            Surface(
-              color =
-                if (app.isSensitiveProtected) {
-                  colorScheme.errorContainer
-                } else {
-                  colorScheme.secondaryContainer.copy(alpha = 0.7f)
-                },
-              shape = CyberShapes.pill(theme),
-            ) {
+          if (app.isSensitiveProtected) {
+            Surface(color = colorScheme.errorContainer, shape = CyberShapes.pill(theme)) {
               Text(
-                text =
-                  when {
-                    app.isSensitiveProtected -> stringResource(R.string.pinned_app_picker_sensitive_badge)
-                    app.isUserApp -> stringResource(R.string.app_type_badge_phone)
-                    else -> stringResource(R.string.app_type_badge_connector)
-                  },
+                text = stringResource(R.string.pinned_app_picker_sensitive_badge),
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
-                color =
-                  if (app.isSensitiveProtected) {
-                    colorScheme.onErrorContainer
-                  } else {
-                    colorScheme.onSecondaryContainer
-                  },
+                color = colorScheme.onErrorContainer,
                 modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
               )
             }
           }
         }
 
-        Text(
-          text = subtitle,
-          style =
-            if (isStylized) {
-              MaterialTheme.typography.bodySmall.copy(fontFamily = JetBrainsMonoFontFamily)
-            } else {
-              MaterialTheme.typography.bodySmall
-            },
-          color =
-            if (app.isExternal && app.connectionReason != null && !app.isActive) {
-              colorScheme.error
-            } else {
-              colorScheme.onSurfaceVariant
-            },
-          maxLines = 1,
-          overflow = TextOverflow.Ellipsis,
-        )
+        problemText?.let {
+          Text(
+            text = it,
+            style = MaterialTheme.typography.bodySmall,
+            color = colorScheme.error,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+          )
+        }
       }
 
       if (expandable) {
