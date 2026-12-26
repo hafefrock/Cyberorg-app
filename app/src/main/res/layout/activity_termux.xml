@@ -62,24 +62,7 @@
                     android:textSize="13sp"
                     android:textStyle="bold" />
 
-                <ImageButton
-                    android:id="@+id/workspace_float_button"
-                    android:layout_width="48dp"
-                    android:layout_height="48dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="@string/workspace_float_desc"
-                    android:src="@drawable/ic_float_window"
-                    android:visibility="gone"
-                    app:tint="?attr/consoleWorkspaceBarText" />
 
-                <ImageButton
-                    android:id="@+id/workspace_keyboard_button"
-                    android:layout_width="48dp"
-                    android:layout_height="48dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="@string/workspace_keyboard_desc"
-                    android:src="@drawable/ic_keyboard"
-                    app:tint="?attr/consoleWorkspaceBarText" />
 
                 <ImageButton
                     android:id="@+id/workspace_new_session_button"

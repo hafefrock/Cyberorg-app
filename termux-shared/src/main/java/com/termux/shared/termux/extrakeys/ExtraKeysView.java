@@ -414,6 +414,16 @@ public final class ExtraKeysView extends GridLayout {
                 button.setAllCaps(mButtonTextAllCaps);
                 button.setPadding(0, 0, 0, 0);
 
+                float density = getResources().getDisplayMetrics().density;
+                button.setCornerRadius(Math.round(8 * density));
+                button.setInsetTop(0);
+                button.setInsetBottom(0);
+                button.setMinWidth(0);
+                button.setMinimumWidth(0);
+                button.setMinHeight(0);
+                button.setMinimumHeight(0);
+                button.setBackgroundColor(mButtonBackgroundColor);
+
                 button.setOnClickListener(view -> {
                     performExtraKeyButtonHapticFeedback(view, buttonInfo, button);
                     onAnyExtraKeyButtonClick(view, buttonInfo, button);
@@ -476,7 +486,8 @@ public final class ExtraKeysView extends GridLayout {
                 } else {
                     param.height = 0;
                 }
-                param.setMargins(0, 0, 0, 0);
+                int gap = Math.round(1.5f * density);
+                param.setMargins(gap, gap, gap, gap);
                 param.columnSpec = GridLayout.spec(col, GridLayout.FILL, 1.f);
                 param.rowSpec = GridLayout.spec(row, GridLayout.FILL, 1.f);
                 button.setLayoutParams(param);

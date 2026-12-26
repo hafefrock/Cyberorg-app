@@ -597,5 +597,8 @@
     <string name="dashboard_ask_send">Send to AI</string>
     <string name="sidebar_recent_chats">Recent chats</string>
     <string name="sidebar_all_history">All history →</string>
+    <string name="action_ask_ai">Ask AI</string>
+    <string name="action_toggle_extra_keys">Show/hide extra keys</string>
+    <string name="ask_ai_terminal_prefix">From my terminal:</string>
 </resources>
 

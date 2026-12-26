@@ -34,6 +34,9 @@ public class TextSelectionCursorController implements CursorController {
     public final int ACTION_PASTE = 2;
     public final int ACTION_MORE = 3;
 
+    /** Tombol "More" pada toolbar seleksi; aplikasi mematikannya bila menunya ada di tempat lain. */
+    public static boolean sMoreEnabled = true;
+
     public TextSelectionCursorController(TerminalView terminalView) {
         this.terminalView = terminalView;
         mStartHandle = new TextSelectionHandleView(terminalView, this, TextSelectionHandleView.LEFT);
@@ -63,6 +66,9 @@ public class TextSelectionCursorController implements CursorController {
         if (System.currentTimeMillis() - mShowStartTime < 300) {
             return false;
         }
+
+        // Disimpan agar menu konteks yang dibuka setelah seleksi ditutup masih bisa memakainya.
+        mStoredSelectedText = getSelectedText();
 
         mStartHandle.hide();
         mEndHandle.hide();
@@ -116,7 +122,8 @@ public class TextSelectionCursorController implements CursorController {
                 ClipboardManager clipboard = (ClipboardManager) terminalView.getContext().getSystemService(Context.CLIPBOARD_SERVICE);
                 menu.add(Menu.NONE, ACTION_COPY, Menu.NONE, R.string.copy_text).setShowAsAction(show);
                 menu.add(Menu.NONE, ACTION_PASTE, Menu.NONE, R.string.paste_text).setEnabled(clipboard != null && clipboard.hasPrimaryClip()).setShowAsAction(show);
-                menu.add(Menu.NONE, ACTION_MORE, Menu.NONE, R.string.text_selection_more);
+                if (sMoreEnabled)
+                    menu.add(Menu.NONE, ACTION_MORE, Menu.NONE, R.string.text_selection_more);
                 return true;
             }
 
