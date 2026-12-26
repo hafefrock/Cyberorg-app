@@ -349,4 +349,11 @@
     <string name="pengaturan_pinned_sensitive_guard">Proteksi aplikasi sensitif</string>
     <string name="pengaturan_pinned_sensitive_guard_subtitle">Mengunci aplikasi bank, sandi, dan OTP via SensitiveScreenGuard</string>
     <string name="pengaturan_pinned_sensitive_guard_badge">Aktif</string>
+    <string name="mcp_title">MCP</string>
+    <string name="mcp_tab_server">Server</string>
+    <string name="mcp_server_running">Server berjalan</string>
+    <string name="mcp_server_starting">Memulai server…</string>
+    <string name="mcp_server_stopped">Server mati</string>
+    <string name="mcp_server_error">Server gagal</string>
+    <string name="mcp_tunnel_down">Tunnel terputus</string>
 </resources>

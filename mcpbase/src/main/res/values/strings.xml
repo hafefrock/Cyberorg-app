@@ -349,4 +349,11 @@
     <string name="pengaturan_pinned_sensitive_guard">Sensitive app protection</string>
     <string name="pengaturan_pinned_sensitive_guard_subtitle">Locks banking, password, and OTP screens via SensitiveScreenGuard</string>
     <string name="pengaturan_pinned_sensitive_guard_badge">Protected</string>
+    <string name="mcp_title">MCP</string>
+    <string name="mcp_tab_server">Server</string>
+    <string name="mcp_server_running">Server running</string>
+    <string name="mcp_server_starting">Starting server…</string>
+    <string name="mcp_server_stopped">Server off</string>
+    <string name="mcp_server_error">Server failed</string>
+    <string name="mcp_tunnel_down">Tunnel disconnected</string>
 </resources>
