@@ -1,0 +1,178 @@
+name: Build native libs (display)
+
+# Membuat server Wayland + XWayland untuk Desktop Cyberorg dan menyimpannya di release "display-libs".
+# build-apk.yml mengunduhnya dari sana. Jalankan ulang hanya kalau isi file ini berubah.
+
+on:
+  push:
+    paths:
+      - .github/workflows/build-display-libs.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bangun:
+    name: ${{ matrix.abi }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - abi: arm64-v8a
+            skrip: aarch64
+          - abi: armeabi-v7a
+            skrip: armv7
+          - abi: x86_64
+            skrip: x86_64
+
+    steps:
+      - name: Ambil sumber tawc
+        run: |
+          git clone https://github.com/wmww/tawc.git
+          git -C tawc checkout dbbb0028b95c229b61c32f65f5d3138e68b210e1
+
+      - name: Pasang alat build
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential make pkg-config curl libarchive-tools file \
+            meson ninja-build bison autoconf automake libtool libtool-bin libltdl-dev perl \
+            python3 python3-libxml2 xsltproc libexpat1-dev libwayland-dev libwayland-bin wayland-protocols
+
+      - name: Pasang NDK
+        run: |
+          SDKMANAGER="$(command -v sdkmanager || find "$ANDROID_HOME/cmdline-tools" -path '*/bin/sdkmanager' | sort -V | tail -n 1)"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" "ndk;27.2.12479018"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+
+      - name: Pasang Rust target dan cargo-ndk
+        working-directory: tawc
+        run: |
+          rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
+          cargo install cargo-ndk --version 4.1.2 --locked
+
+      - name: Tambah 32-bit (armeabi-v7a)
+        working-directory: tawc
+        run: |
+          python3 - <<'PY'
+          def ganti(berkas, lama, baru):
+              isi = open(berkas).read()
+              if isi.count(lama) != 1:
+                  raise SystemExit(f"{berkas}: teks tidak ditemukan tepat satu kali: {lama!r}")
+              open(berkas, "w").write(isi.replace(lama, baru))
+
+          f = "scripts/build-libxkbcommon.sh"
+          ganti(f, '--abi=x86_64)  ABI="x86_64" ;;\n', '--abi=x86_64)  ABI="x86_64" ;;\n        --abi=armv7)   ABI="armv7" ;;\n')
+          ganti(f, 'gen_crossfile x86_64-linux-android29  x86_64  "$LIBXKB_DIR/android-cross-x86_64.txt"\n',
+                   'gen_crossfile x86_64-linux-android29  x86_64  "$LIBXKB_DIR/android-cross-x86_64.txt"\n'
+                   'gen_crossfile armv7a-linux-androideabi29 arm "$LIBXKB_DIR/android-cross-armv7.txt"\n')
+          ganti(f, '        *) echo "internal error: unknown abi $abi"',
+                   '        armv7)   crossfile="$LIBXKB_DIR/android-cross-armv7.txt";  build_dir="$LIBXKB_DIR/builddir-armv7" ;;\n'
+                   '        *) echo "internal error: unknown abi $abi"')
+          ganti(f, 'aarch64|x86_64) build_one "$ABI" ;;', 'aarch64|x86_64|armv7) build_one "$ABI" ;;')
+
+          f = "compositor/build.rs"
+          ganti(f, '"x86_64" => "builddir-x86_64",', '"x86_64" => "builddir-x86_64",\n            "arm" => "builddir-armv7",')
+
+          f = "scripts/build-xwayland.sh"
+          ganti(f, '        --abi=x86_64) ABI=x86_64 ;;\n', '        --abi=x86_64) ABI=x86_64 ;;\n        --abi=armv7) ABI=armv7 ;;\n')
+          ganti(f, '    *) echo "ERROR: unsupported ABI',
+                   '    armv7)\n'
+                   '        TRIPLE=armv7a-linux-androideabi\n'
+                   '        MESON_CPU_FAMILY=arm\n'
+                   '        MESON_CPU=armv7\n'
+                   '        ;;\n'
+                   '    *) echo "ERROR: unsupported ABI')
+
+          # pixman di ARM 32-bit memerlukan pustaka cpufeatures bawaan NDK.
+          ganti(f, '    build_meson pixman -Dtests=disabled -Ddemos=disabled -Dgtk=disabled\n',
+                   '    local extra=()\n'
+                   '    if [ "$ABI" = armv7 ]; then\n'
+                   '        local cf="$ANDROID_NDK_HOME/sources/android/cpufeatures"\n'
+                   '        cp "$cf/cpu-features.h" "$PREFIX/include/"\n'
+                   '        "$CC" -fPIC -O2 -c "$cf/cpu-features.c" -o "$PREFIX/lib/cpu-features.o"\n'
+                   '        extra=("-Dc_link_args=[\'-L$PREFIX/lib\',\'-Wl,-rpath-link,$PREFIX/lib\',\'-Wl,-z,max-page-size=16384\',\'$PREFIX/lib/cpu-features.o\',\'-ldl\']")\n'
+                   '    fi\n'
+                   '    build_meson pixman -Dtests=disabled -Ddemos=disabled -Dgtk=disabled "${extra[@]}"\n')
+
+          # Soket X11 harus berada di folder tmp yang dipakai aplikasi terminal.
+          ganti(f, 'TAWC_TMP_PREFIX="share/xtmp"', 'TAWC_TMP_PREFIX="/data/data/com.termux/files/usr/tmp"')
+          PY
+
+      - name: Build libxkbcommon
+        working-directory: tawc
+        run: scripts/build-libxkbcommon.sh --abi=${{ matrix.skrip }}
+
+      - name: Build compositor (server Wayland)
+        id: compositor
+        working-directory: tawc
+        run: |
+          scripts/ensure-deps.sh smithay
+          scripts/ensure-deps.sh --patches rutabaga_gfx deps/rutabaga-patches/rutabaga_gfx
+          cd compositor
+          cargo ndk --target ${{ matrix.abi }} --platform 29 -- build --release --no-default-features
+
+      - name: Build XWayland
+        if: success() || steps.compositor.conclusion == 'failure'
+        working-directory: tawc
+        run: scripts/build-xwayland.sh --abi=${{ matrix.skrip }}
+
+      - name: Kemas
+        working-directory: tawc
+        run: |
+          I=build/xwayland-${{ matrix.skrip }}/install
+          L="$GITHUB_WORKSPACE/out/jniLibs/${{ matrix.abi }}"
+          mkdir -p "$L"
+          cp compositor/target/*/release/libcompositor.so "$L/"
+          cp "$I/bin/Xwayland" "$L/libxwayland.so"
+          cp "$I/bin/xkbcomp" "$L/libxkbcomp.so"
+          cp "$I"/lib/*.so "$L/"
+          "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" --strip-unneeded "$L"/*.so
+          ls -l "$L"
+          # Data keyboard sama untuk semua arsitektur, cukup dikemas sekali.
+          if [ "${{ matrix.abi }}" = arm64-v8a ]; then
+            mkdir -p "$GITHUB_WORKSPACE/out/assets/xwayland"
+            tar -C "$I" -cf "$GITHUB_WORKSPACE/out/assets/xwayland/share.tar" share/X11/xkb share/xkeyboard-config-2
+          fi
+
+      - name: Unggah hasil sementara
+        uses: actions/upload-artifact@v4
+        with:
+          name: display-${{ matrix.abi }}
+          path: out
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    name: Publish ke release display-libs
+    needs: bangun
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Ambil hasil compile
+        uses: actions/download-artifact@v4
+        with:
+          pattern: display-*
+          merge-multiple: true
+          path: out
+
+      - name: Kemas dan publish
+        run: |
+          test "$(find out/jniLibs -name libcompositor.so | wc -l)" -eq 3
+          test -f out/assets/xwayland/share.tar
+          tar czf display-libs.tar.gz -C out .
+          sha256sum display-libs.tar.gz > display-libs.sha256
+          NOTES="Server Wayland (tawc dbbb002) dan XWayland untuk arm64-v8a, armeabi-v7a, x86_64. Sumber: https://github.com/wmww/tawc"
+          if gh release view display-libs >/dev/null 2>&1; then
+            gh release edit display-libs --notes "$NOTES"
+          else
+            gh release create display-libs --title "Library display" --notes "$NOTES" --latest=false
+          fi
+          gh release upload display-libs display-libs.tar.gz display-libs.sha256 --clobber

@@ -49,6 +49,23 @@ jobs:
           find app/build/mcp-jniLibs -type f -name '*.so' | sort
           test "$(find app/build/mcp-jniLibs -type f -name '*.so' | wc -l)" -ge 1 || { echo "::error::Tidak ada file .so di release native-libs"; exit 1; }
 
+      - name: Ambil library display (kalau sudah ada)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          mkdir -p display-dl display-isi
+          if gh release download display-libs --dir display-dl --pattern 'display-libs.*'; then
+            (cd display-dl && sha256sum -c display-libs.sha256)
+            tar xzf display-dl/display-libs.tar.gz -C display-isi
+            # Library ikut folder jniLibs yang sudah dipakai tunnel; data keyboard masuk assets.
+            cp -r display-isi/jniLibs/. app/build/mcp-jniLibs/
+            mkdir -p app/src/main/assets
+            cp -r display-isi/assets/. app/src/main/assets/
+          else
+            echo "::warning::Release 'display-libs' belum ada. APK dibuat tanpa tombol Wayland."
+          fi
+
       - name: Setup JDK 17
         uses: actions/setup-java@v4
         with:
