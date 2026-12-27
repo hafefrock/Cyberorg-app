@@ -1,5 +1,7 @@
 package com.termux.app.dashboard;
 
+import android.provider.DocumentsContract;
+import android.net.Uri;
 import android.app.ActivityManager;
 import android.content.Context;
 import android.content.IntentFilter;
@@ -13,7 +15,6 @@ import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.os.Build;
-import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.StatFs;
@@ -34,26 +35,19 @@ import com.termux.BuildConfig;
 import com.termux.R;
 import com.termux.app.TermuxActivity;
 import com.termux.app.TermuxService;
-import com.termux.app.activities.HelpActivity;
 import com.termux.app.desktop.DesktopActivity;
 import com.termux.app.desktop.DesktopDialogs;
 import com.termux.app.desktop.DesktopProfile;
 import com.termux.app.desktop.DeviceHardwareScanner;
 import com.termux.app.desktop.TermuxDesktopManager;
-import com.termux.app.models.UserAction;
 import com.termux.app.theme.TermuxAppThemeUtils;
 import com.termux.app.widget.WidgetDialogs;
 import com.termux.app.widget.WidgetScript;
 import com.termux.app.widget.WidgetScriptRepository;
-import com.termux.shared.activities.ReportActivity;
 import com.termux.shared.activity.ActivityUtils;
-import com.termux.shared.android.AndroidUtils;
 import com.termux.shared.android.PermissionUtils;
-import com.termux.shared.file.FileUtils;
-import com.termux.shared.models.ReportInfo;
 import com.termux.shared.termux.TermuxConstants;
 import com.termux.shared.termux.TermuxConstants.TERMUX_APP.TERMUX_SERVICE;
-import com.termux.shared.termux.TermuxUtils;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
 import com.termux.shared.termux.shell.command.runner.terminal.TermuxSession;
@@ -106,8 +100,6 @@ public class TermuxDashboardController {
     private MaterialButton mFloatButton;
     private TextView mStorageValue;
     private TextView mStorageStatus;
-    private TextView mSessionsCountValue;
-    private TextView mTasksDetail;
 
     private TextView mDesktopStatusBadge;
     private TextView mDesktopHwSpecs;
@@ -143,8 +135,6 @@ public class TermuxDashboardController {
         mFloatButton = mActivity.findViewById(R.id.dashboard_float_button);
         mStorageValue = mActivity.findViewById(R.id.dashboard_storage_value);
         mStorageStatus = mActivity.findViewById(R.id.dashboard_storage_status);
-        mSessionsCountValue = mActivity.findViewById(R.id.dashboard_sessions_count_value);
-        mTasksDetail = mActivity.findViewById(R.id.dashboard_tasks_detail);
 
         mDesktopStatusBadge = mActivity.findViewById(R.id.dashboard_desktop_status_badge);
         mDesktopHwSpecs = mActivity.findViewById(R.id.dashboard_desktop_hw_specs);
@@ -241,17 +231,6 @@ public class TermuxDashboardController {
             pinWidgetListBtn.setOnClickListener(v -> WidgetDialogs.showAddHomeWidgetHelper(mActivity));
         }
 
-        View helpBtn = mActivity.findViewById(R.id.dashboard_help_button);
-        if (helpBtn != null) {
-            helpBtn.setOnClickListener(v ->
-                ActivityUtils.startActivity(mActivity, new Intent(mActivity, HelpActivity.class)));
-        }
-
-        View diagnosticsBtn = mActivity.findViewById(R.id.dashboard_diagnostics_button);
-        if (diagnosticsBtn != null) {
-            diagnosticsBtn.setOnClickListener(v -> openSystemDiagnosticsReport());
-        }
-
         setupFeatureTiles();
         setupAskAi();
         setupRecentChats();
@@ -264,7 +243,22 @@ public class TermuxDashboardController {
         bindTile(R.id.dashboard_tile_desktop, R.id.dashboard_desktop_card);
         bindTile(R.id.dashboard_tile_mcp, R.id.dashboard_mcp_card);
         bindTile(R.id.dashboard_tile_scripts, R.id.dashboard_widget_card);
-        bindTile(R.id.dashboard_sessions_card, R.id.dashboard_sessions_section);
+        View filesTile = mActivity.findViewById(R.id.dashboard_tile_files);
+        if (filesTile != null) filesTile.setOnClickListener(v -> openTermuxFiles());
+    }
+
+    /** Membuka folder rumah Termux di pengelola berkas Android. */
+    private void openTermuxFiles() {
+        Uri root = DocumentsContract.buildRootUri(mActivity.getPackageName() + ".documents",
+            TermuxConstants.TERMUX_HOME_DIR.getAbsolutePath());
+        Intent intent = new Intent(Intent.ACTION_VIEW)
+            .setDataAndType(root, DocumentsContract.Root.MIME_TYPE_ITEM)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try {
+            mActivity.startActivity(intent);
+        } catch (Exception e) {
+            Toast.makeText(mActivity, R.string.dashboard_files_unavailable, Toast.LENGTH_LONG).show();
+        }
     }
 
     private void bindTile(int tileId, int sectionId) {
@@ -361,11 +355,6 @@ public class TermuxDashboardController {
         }
     }
 
-    private void setTileStatus(int viewId, CharSequence text) {
-        TextView view = mActivity.findViewById(viewId);
-        if (view != null) view.setText(text);
-    }
-
     public void refresh() {
         if (mServiceBadge == null) return;
 
@@ -424,7 +413,6 @@ public class TermuxDashboardController {
             mMcpStatusBadge.setTextColor(secondaryColor);
         }
 
-        setTileStatus(R.id.dashboard_tile_mcp_status, mMcpStatusBadge.getText());
 
         if (mMcpSummary != null) {
             mMcpSummary.setText(mActivity.getString(
@@ -543,7 +531,6 @@ public class TermuxDashboardController {
             mDesktopPrimaryButton.setEnabled(false);
             mDesktopPrimaryButton.setText(R.string.desktop_status_starting);
             mDesktopStopButton.setVisibility(View.GONE);
-            setTileStatus(R.id.dashboard_tile_desktop_status, mDesktopStatusBadge.getText());
             return;
         }
 
@@ -574,7 +561,6 @@ public class TermuxDashboardController {
                 TermuxAppThemeUtils.getThemeColor(mActivity, R.attr.consoleBlue, R.color.console_blue)));
             mDesktopStopButton.setVisibility(View.GONE);
         }
-        setTileStatus(R.id.dashboard_tile_desktop_status, mDesktopStatusBadge.getText());
     }
 
     private void handleDesktopPrimaryClick() {
@@ -703,12 +689,6 @@ public class TermuxDashboardController {
         int sessionCount = service != null ? service.getTermuxSessionsSize() : 0;
         int taskCount = service != null ? service.getTermuxTasksSize() : 0;
 
-        if (mSessionsCountValue != null) {
-            mSessionsCountValue.setText(String.valueOf(sessionCount));
-        }
-        if (mTasksDetail != null) {
-            mTasksDetail.setText(mActivity.getString(R.string.dashboard_tasks_detail_fmt, sessionCount, taskCount));
-        }
 
         mSessionsListContainer.removeAllViews();
 
@@ -888,8 +868,6 @@ public class TermuxDashboardController {
                 if (mWidgetCountBadge != null) {
                     mWidgetCountBadge.setText(mActivity.getString(R.string.widget_count_fmt, scripts.size()));
                 }
-                setTileStatus(R.id.dashboard_tile_scripts_status,
-                    mActivity.getString(R.string.widget_count_fmt, scripts.size()));
                 mWidgetScriptsContainer.removeAllViews();
                 if (scripts.isEmpty()) {
                     if (mWidgetEmptyText != null) mWidgetEmptyText.setVisibility(View.VISIBLE);
@@ -1055,25 +1033,5 @@ public class TermuxDashboardController {
             })
             .setNegativeButton(android.R.string.cancel, null)
             .show();
-    }
-
-    private void openSystemDiagnosticsReport() {
-        new Thread(() -> {
-            String title = mActivity.getString(R.string.about_preference_title);
-            StringBuilder aboutString = new StringBuilder();
-            aboutString.append(TermuxUtils.getAppInfoMarkdownString(mActivity, TermuxUtils.AppInfoMode.TERMUX_AND_PLUGIN_PACKAGES));
-            aboutString.append("\n\n").append(AndroidUtils.getDeviceInfoMarkdownString(mActivity, true));
-            aboutString.append("\n\n").append(TermuxUtils.getImportantLinksMarkdownString(mActivity));
-
-            String userActionName = UserAction.ABOUT.getName();
-            ReportInfo reportInfo = new ReportInfo(userActionName,
-                TermuxConstants.TERMUX_APP.TERMUX_ACTIVITY_NAME, title);
-            reportInfo.setReportString(aboutString.toString());
-            reportInfo.setReportSaveFileLabelAndPath(userActionName,
-                Environment.getExternalStorageDirectory() + "/" +
-                    FileUtils.sanitizeFileName(TermuxConstants.TERMUX_APP_NAME + "-" + userActionName + ".log", true, true));
-
-            ReportActivity.startReportActivity(mActivity, reportInfo);
-        }).start();
     }
 }
