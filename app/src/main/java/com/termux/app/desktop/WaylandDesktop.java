@@ -201,7 +201,9 @@ final class WaylandDesktop {
     private static Process startXwayland(Context context, File xwaylandDir, int width, int height) throws IOException {
         ProcessBuilder builder = new ProcessBuilder(
             new File(xwaylandDir, "bin/Xwayland").getAbsolutePath(), ":1",
-            "-geometry", width + "x" + height, "-nolisten", "local");
+            "-geometry", width + "x" + height, "-nolisten", "local",
+            // MIT-SHM memakai memori bersama SysV (shmat), yang diblokir seccomp Android.
+            "-extension", "MIT-SHM");
         // Lokasi data XKB di dalam Xwayland ditulis relatif terhadap folder data aplikasi.
         builder.directory(new File(context.getApplicationInfo().dataDir));
         Map<String, String> env = builder.environment();
