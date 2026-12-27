@@ -351,7 +351,7 @@ public class TermuxPluginUtils {
         // Send a notification to show the error which when clicked will open the ReportActivity
         // to show the details of the error
         if (title == null || title.toString().isEmpty())
-            title = TermuxConstants.TERMUX_APP_NAME + " Plugin Execution Command Error";
+            title = TermuxUtils.APP_DISPLAY_NAME + " Plugin Execution Command Error";
 
         Logger.logDebug(logTag, "Sending \"" + title + "\" notification.");
 
@@ -372,7 +372,7 @@ public class TermuxPluginUtils {
         reportInfo.setAddReportInfoHeaderToMarkdown(true);
         reportInfo.setReportSaveFileLabelAndPath(userActionName,
             Environment.getExternalStorageDirectory() + "/" +
-                FileUtils.sanitizeFileName(TermuxConstants.TERMUX_APP_NAME + "-" + userActionName + ".log", true, true));
+                FileUtils.sanitizeFileName(TermuxUtils.APP_DISPLAY_NAME + "-" + userActionName + ".log", true, true));
 
         ReportActivity.NewInstanceResult result = ReportActivity.newInstance(termuxPackageContext, reportInfo);
         if (result.contentIntent == null) return;
@@ -443,7 +443,7 @@ public class TermuxPluginUtils {
     public static void setupPluginCommandErrorsNotificationChannel(final Context context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
         NotificationUtils.setupNotificationChannel(context, TermuxConstants.TERMUX_PLUGIN_COMMAND_ERRORS_NOTIFICATION_CHANNEL_ID,
-            TermuxConstants.TERMUX_PLUGIN_COMMAND_ERRORS_NOTIFICATION_CHANNEL_NAME, NotificationManager.IMPORTANCE_HIGH);
+            TermuxUtils.APP_DISPLAY_NAME + " Plugin Commands Errors", NotificationManager.IMPORTANCE_HIGH);
     }
 
 
