@@ -80,7 +80,7 @@
 
     <string name="action_report_issue">Laporkan Masalah</string>
     <string name="msg_generating_report">Membuat Laporan</string>
-    <string name="msg_add_termux_debug_info">Tambahkan info diagnostik Termux ke laporan?</string>
+    <string name="msg_add_termux_debug_info">Tambahkan info diagnostik Cyberorg ke laporan?</string>
 
     <string name="error_styling_not_installed">Aplikasi pengaya &TERMUX_STYLING_APP_NAME; belum terpasang.</string>
     <string name="action_styling_install">Pasang</string>
@@ -174,7 +174,7 @@
 
     <!-- Layar Dasbor -->
     <string name="dashboard_brand_tagline">Pusat Kendali Linux &amp; MCP</string>
-    <string name="dashboard_terminal_title">Termux</string>
+    <string name="dashboard_terminal_title">Terminal</string>
     <string name="dashboard_header_subtitle">Lingkungan Terminal Linux &amp; Shell</string>
     <string name="dashboard_service_active">Layanan Aktif</string>
     <string name="dashboard_service_connecting">Menghubungkan…</string>
@@ -233,7 +233,7 @@
     <string name="pref_battery_unrestricted_off">Dioptimalkan · Ketuk untuk mengecualikan dari penghemat baterai</string>
     <string name="pref_notifications_permission_title">Izin Notifikasi</string>
     <string name="pref_notifications_permission_on">Diizinkan · Notifikasi layanan Terminal, Termux:API &amp; MCP aktif</string>
-    <string name="pref_notifications_permission_off">Diblokir · Ketuk untuk mengaktifkan notifikasi Termux &amp; MCP</string>
+    <string name="pref_notifications_permission_off">Diblokir · Ketuk untuk mengaktifkan notifikasi Cyberorg &amp; MCP</string>
     <string name="termux_ui_navigation_header">Navigasi &amp; Tampilan</string>
     <string name="pref_app_language_title">Bahasa</string>
     <string name="pref_app_language_indonesian">Bahasa Indonesia</string>
@@ -465,7 +465,7 @@
     <string name="api_test_notif_btn">Sapa</string>
     <string name="api_test_notif_btn_toast">Tombol notifikasi ditekan!</string>
     <string name="api_dialog_prompt_title">Kotak dialog menunggu masukan</string>
-    <string name="api_dialog_prompt_body">Ketuk untuk membuka dialog Termux</string>
+    <string name="api_dialog_prompt_body">Ketuk untuk membuka dialog Cyberorg</string>
     <string name="api_dialog_default_confirm_title">Konfirmasi</string>
     <string name="api_dialog_default_text_title">Masukkan Teks</string>
     <string name="api_dialog_default_choice_title">Pilih Opsi</string>
@@ -496,7 +496,7 @@
     <string name="automation_default_notif_title">Tugas Otomatis</string>
     <string name="automation_api_sample_done">Tugas berhasil dijalankan</string>
     <string name="automation_api_sample_reminder_name">Pengingat Harian</string>
-    <string name="automation_api_sample_reminder_body">Pengingat terjadwal dari Termux</string>
+    <string name="automation_api_sample_reminder_body">Pengingat terjadwal dari Cyberorg</string>
 
     <!-- Tab MCP & Kartu MCP Dashboard -->
     <string name="tab_mcp">MCP</string>
@@ -516,7 +516,7 @@
     <string name="pref_mcp_entry_title">MCP</string>
     <string name="pref_mcp_entry_summary">Pengaturan server, tunnel, keamanan token &amp; akses sistem</string>
     <string name="pref_terminal_entry_title">TERMINAL</string>
-    <string name="pref_terminal_entry_summary">Pengaturan workspace, shell &amp; sesi Termux</string>
+    <string name="pref_terminal_entry_summary">Pengaturan workspace, shell &amp; sesi terminal</string>
     <string name="terminal_settings_overview_active_fmt">Terminal Aktif (%1$d sesi)</string>
     <string name="terminal_settings_overview_idle">Terminal Siaga</string>
     <string name="terminal_settings_overview_subtitle_fmt">Mengambang: %1$s · Otomatisasi: %2$d aturan</string>

@@ -1,5 +1,6 @@
 package com.termux.app;
 
+import com.termux.shared.termux.TermuxUtils;
 import android.app.Notification;
 import android.app.NotificationManager;
 import android.app.Service;
@@ -274,7 +275,7 @@ public class RunCommandService extends Service {
         // Build the notification
         Notification.Builder builder =  NotificationUtils.geNotificationBuilder(this,
             TermuxConstants.TERMUX_RUN_COMMAND_NOTIFICATION_CHANNEL_ID, Notification.PRIORITY_LOW,
-            TermuxConstants.TERMUX_RUN_COMMAND_NOTIFICATION_CHANNEL_NAME, null, null,
+            TermuxUtils.APP_DISPLAY_NAME + " RunCommandService", null, null,
             null, null, NotificationUtils.NOTIFICATION_MODE_SILENT);
         if (builder == null)  return null;
 
@@ -294,7 +295,7 @@ public class RunCommandService extends Service {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
 
         NotificationUtils.setupNotificationChannel(this, TermuxConstants.TERMUX_RUN_COMMAND_NOTIFICATION_CHANNEL_ID,
-            TermuxConstants.TERMUX_RUN_COMMAND_NOTIFICATION_CHANNEL_NAME, NotificationManager.IMPORTANCE_LOW);
+            TermuxUtils.APP_DISPLAY_NAME + " RunCommandService", NotificationManager.IMPORTANCE_LOW);
     }
 
 }
