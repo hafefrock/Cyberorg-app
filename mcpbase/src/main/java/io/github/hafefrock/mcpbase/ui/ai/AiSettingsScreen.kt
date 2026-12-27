@@ -446,7 +446,7 @@ private fun AiSettingsContent(
             Text(
               text = when {
                 server.isBusy -> server.statusMessage
-                !server.isLlamaInstalled -> "llama-server belum terpasang di Termux (127.0.0.1:${cfg.localServerPort})."
+                !server.isLlamaInstalled -> "llama-server belum terpasang di terminal (127.0.0.1:${cfg.localServerPort})."
                 server.isRunning -> "llama-server aktif di port ${cfg.localServerPort} dan siap offline."
                 else -> "llama-server terpasang dan siap dijalankan."
               },
