@@ -90,6 +90,12 @@ jobs:
             base64 -d debug.keystore.base64 > debug.keystore
           fi
 
+      - name: Lewati APK x86 dan universal
+        run: |
+          sed -i "s/include 'x86', 'x86_64', 'armeabi-v7a', 'arm64-v8a'/include 'x86_64', 'armeabi-v7a', 'arm64-v8a'/; s/universalApk true/universalApk false/" app/build.gradle
+          grep -q "include 'x86_64', 'armeabi-v7a', 'arm64-v8a'" app/build.gradle
+          grep -q "universalApk false" app/build.gradle
+
       - name: Build Debug APK
         env:
           TERMUX_PACKAGE_VARIANT: apt-android-7
