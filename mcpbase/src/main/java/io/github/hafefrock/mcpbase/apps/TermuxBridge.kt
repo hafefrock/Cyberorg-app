@@ -70,7 +70,7 @@ class TermuxResultReceiver : BroadcastReceiver() {
           stdout = "",
           stderr = "",
           errCode = -1,
-          errMsg = "Bundle hasil dari Termux kosong.",
+          errMsg = "Bundle hasil dari terminal kosong.",
         )
       } else {
         TermuxRawResult(
@@ -243,14 +243,14 @@ class AndroidTermuxBridge(
 
         if (startError != null) {
           return@withContext TermuxExecutionResult.Err(
-            "Gagal menjalankan layanan Termux: ${startError.message ?: startError.javaClass.simpleName}"
+            "Gagal menjalankan layanan terminal: ${startError.message ?: startError.javaClass.simpleName}"
           )
         }
 
         if (!background || deferred == null) {
           return@withContext TermuxExecutionResult.Ok(
             exitCode = 0,
-            stdout = "Perintah dijalankan di sesi terminal Termux.",
+            stdout = "Perintah dijalankan di sesi terminal.",
             stderr = "",
             launchedInForeground = true,
           )
@@ -259,14 +259,14 @@ class AndroidTermuxBridge(
         val raw =
           withTimeoutOrNull(safeTimeout * 1_000L) { deferred.await() }
             ?: return@withContext TermuxExecutionResult.Err(
-              "Timeout (${safeTimeout}d) menunggu output dari Termux. Pastikan 'allow-external-apps = true' sudah ada di ~/.termux/termux.properties."
+              "Timeout (${safeTimeout}d) menunggu output dari terminal. Pastikan 'allow-external-apps = true' sudah ada di ~/.termux/termux.properties."
             )
 
         if (raw.errCode > 0 || !raw.errMsg.isNullOrBlank()) {
           val detail = raw.errMsg ?: "Perintah ditolak oleh Termux"
           return@withContext TermuxExecutionResult.Err(
             message =
-              "Termux menolak perintah (kode ${raw.errCode}): $detail. Pastikan 'allow-external-apps = true' aktif di ~/.termux/termux.properties.",
+              "Terminal menolak perintah (kode ${raw.errCode}): $detail. Pastikan 'allow-external-apps = true' aktif di ~/.termux/termux.properties.",
             errCode = raw.errCode,
           )
         }
@@ -307,7 +307,7 @@ class AndroidTermuxBridge(
     val resolvedExec = resolution.executablePath
     val resolvedWorkdir = resolution.workingDirectory
     if (!errorMsg.isNullOrBlank() || resolvedExec.isNullOrBlank() || resolvedWorkdir.isNullOrBlank()) {
-      return TermuxExecutionResult.Err(errorMsg ?: "Perintah atau direktori kerja Termux tidak valid.")
+      return TermuxExecutionResult.Err(errorMsg ?: "Perintah atau direktori kerja tidak valid.")
     }
 
     val safeTimeout = timeoutSeconds.coerceIn(1, 300)
@@ -329,13 +329,13 @@ class AndroidTermuxBridge(
           pendingIntent = pendingIntent,
         )
       if (!startError.isNullOrBlank()) {
-        return TermuxExecutionResult.Err("Gagal menjalankan layanan Termux: $startError")
+        return TermuxExecutionResult.Err("Gagal menjalankan layanan terminal: $startError")
       }
 
       if (!background || deferred == null) {
         return TermuxExecutionResult.Ok(
           exitCode = 0,
-          stdout = "Perintah dijalankan di sesi terminal Termux.",
+          stdout = "Perintah dijalankan di sesi terminal.",
           stderr = "",
           launchedInForeground = true,
         )
@@ -344,13 +344,13 @@ class AndroidTermuxBridge(
       val raw =
         withTimeoutOrNull(safeTimeout * 1_000L) { deferred.await() }
           ?: return TermuxExecutionResult.Err(
-            "Timeout (${safeTimeout}d) menunggu output dari layanan terminal Termux."
+            "Timeout (${safeTimeout}d) menunggu output dari layanan terminal."
           )
 
       if (raw.errCode > 0 || !raw.errMsg.isNullOrBlank()) {
         val detail = raw.errMsg ?: "Perintah gagal dijalankan"
         return TermuxExecutionResult.Err(
-          message = "Termux gagal menjalankan perintah (kode ${raw.errCode}): $detail",
+          message = "Terminal gagal menjalankan perintah (kode ${raw.errCode}): $detail",
           errCode = raw.errCode,
         )
       }
@@ -395,9 +395,9 @@ class AndroidTermuxBridge(
     const val TERMUX_BASH_PATH = "/data/data/com.termux/files/usr/bin/bash"
     const val TERMUX_HOME_DIR = "/data/data/com.termux/files/home"
     const val NOT_INSTALLED_MESSAGE =
-      "Aplikasi Termux (com.termux) belum terpasang di perangkat ini."
+      "Aplikasi Cyberorg (com.termux) belum terpasang di perangkat ini."
     const val PERMISSION_DENIED_MESSAGE =
-      "Izin Termux (RUN_COMMAND) belum aktif."
+      "Izin terminal (RUN_COMMAND) belum aktif."
     const val UNIFIED_PERMISSION_DENIED_MESSAGE =
       "Kontrol terminal (MCP & aplikasi luar) belum aktif. Aktifkan di Pengaturan Utama → Kontrol Terminal."
   }
