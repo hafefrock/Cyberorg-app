@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wayland_button">Wayland</string>
+    <string name="wayland_starting">Starting display…</string>
+    <string name="wayland_keyboard">Keyboard</string>
+    <string name="wayland_stop">Stop</string>
+    <string name="wayland_failed">Display failed:\n%1$s</string>
+</resources>

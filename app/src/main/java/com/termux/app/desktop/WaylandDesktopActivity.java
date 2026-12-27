@@ -1,0 +1,252 @@
+package com.termux.app.desktop;
+
+import android.annotation.SuppressLint;
+import android.content.Context;
+import android.os.Bundle;
+import android.text.InputType;
+import android.view.Gravity;
+import android.view.InputDevice;
+import android.view.KeyCharacterMap;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
+import android.view.SurfaceHolder;
+import android.view.SurfaceView;
+import android.view.View;
+import android.view.WindowManager;
+import android.view.inputmethod.BaseInputConnection;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputConnection;
+import android.view.inputmethod.InputMethodManager;
+import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
+
+import com.termux.R;
+import com.termux.app.locale.TermuxLocaleUtils;
+
+import me.phie.tawc.compositor.NativeBridge;
+
+/** Layar untuk sesi {@link WaylandDesktop}. */
+public class WaylandDesktopActivity extends AppCompatActivity
+    implements SurfaceHolder.Callback, NativeBridge.Listener {
+
+    /** Nomor jendela dari compositor; dipertahankan selama proses hidup agar layar bisa dibuka lagi. */
+    private static String sWindowId;
+
+    private DisplayView mSurface;
+    private TextView mStatus;
+    private boolean mSurfaceReady;
+    private boolean mRegistered;
+    private int mWidth;
+    private int mHeight;
+    private final Runnable mTimeout = () -> {
+        if (!mRegistered && mSurfaceReady)
+            mStatus.setText(getString(R.string.wayland_failed, WaylandDesktop.logTail()));
+    };
+
+    @Override
+    protected void attachBaseContext(Context newBase) {
+        super.attachBaseContext(TermuxLocaleUtils.wrapContext(newBase));
+    }
+
+    @Override
+    protected void onCreate(@Nullable Bundle savedInstanceState) {
+        setTheme(R.style.Theme_TermuxApp_DayNight_NoActionBar);
+        super.onCreate(savedInstanceState);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(0xFF000000);
+        mSurface = new DisplayView(this);
+        mSurface.getHolder().addCallback(this);
+        root.addView(mSurface, new FrameLayout.LayoutParams(-1, -1));
+
+        mStatus = new TextView(this);
+        mStatus.setTextColor(0xFFF0F6FC);
+        mStatus.setPadding(32, 32, 32, 32);
+        mStatus.setText(R.string.wayland_starting);
+        root.addView(mStatus, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
+
+        LinearLayout bar = new LinearLayout(this);
+        bar.addView(button(R.string.wayland_keyboard, v -> showKeyboard()));
+        bar.addView(button(R.string.wayland_stop, v -> {
+            WaylandDesktop.stop();
+            sWindowId = null;
+            finish();
+        }));
+        root.addView(bar, new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.END));
+        setContentView(root);
+
+        WindowInsetsControllerCompat insets =
+            WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+        if (insets != null) {
+            insets.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            insets.hide(WindowInsetsCompat.Type.statusBars());
+        }
+    }
+
+    private Button button(int text, View.OnClickListener listener) {
+        Button button = new Button(this);
+        button.setText(text);
+        button.setAllCaps(false);
+        button.setAlpha(0.7f);
+        button.setFocusable(false);
+        button.setOnClickListener(listener);
+        return button;
+    }
+
+    private void showKeyboard() {
+        mSurface.requestFocus();
+        InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+        if (imm != null) imm.showSoftInput(mSurface, InputMethodManager.SHOW_FORCED);
+    }
+
+    @Override
+    public void surfaceCreated(@NonNull SurfaceHolder holder) {}
+
+    @Override
+    public void surfaceChanged(@NonNull SurfaceHolder holder, int format, int width, int height) {
+        mWidth = width;
+        mHeight = height;
+        mSurfaceReady = true;
+        if (mRegistered) {
+            NativeBridge.nativeOnActivitySurfaceChanged(sWindowId, width, height);
+            return;
+        }
+        if (!WaylandDesktop.isRunning()) sWindowId = null;
+        WaylandDesktop.start(this, width, height, this, message -> runOnUiThread(() -> {
+            mStatus.setVisibility(View.VISIBLE);
+            mStatus.setText(getString(R.string.wayland_failed, message));
+        }));
+        attachWindow();
+        // Kalau jendela tidak muncul juga, tampilkan log supaya penyebabnya bisa dilaporkan.
+        mStatus.removeCallbacks(mTimeout);
+        mStatus.postDelayed(mTimeout, 20000);
+    }
+
+    @Override
+    public void surfaceDestroyed(@NonNull SurfaceHolder holder) {
+        mSurfaceReady = false;
+        if (mRegistered) NativeBridge.nativeOnActivitySurfaceDestroyed(sWindowId);
+        mRegistered = false;
+    }
+
+    private void attachWindow() {
+        if (!mSurfaceReady || mRegistered || sWindowId == null) return;
+        NativeBridge.nativeRegisterActivitySurface(sWindowId, mSurface.getHolder().getSurface(), mWidth, mHeight);
+        NativeBridge.nativeOnActivityFocusChanged(sWindowId, hasWindowFocus());
+        mRegistered = true;
+        mStatus.setVisibility(View.GONE);
+    }
+
+    @Override
+    public void onActivationRequested() {
+        if (mWidth > 0) WaylandDesktop.startCompositor(mWidth, mHeight);
+    }
+
+    @Override
+    public void onSpawnActivity(String activityId) {
+        if (mRegistered && !activityId.equals(sWindowId)) {
+            NativeBridge.nativeOnActivitySurfaceDestroyed(sWindowId);
+            mRegistered = false;
+        }
+        sWindowId = activityId;
+        attachWindow();
+    }
+
+    @Override
+    public void onFinishActivity(String activityId) {
+        if (!activityId.equals(sWindowId)) return;
+        sWindowId = null;
+        mRegistered = false;
+        mStatus.setVisibility(View.VISIBLE);
+        mStatus.setText(getString(R.string.wayland_failed, WaylandDesktop.logTail()));
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (mRegistered) NativeBridge.nativeOnActivityFocusChanged(sWindowId, hasFocus);
+    }
+
+    private boolean sendKey(KeyEvent event) {
+        if (!mRegistered) return false;
+        if (event.getAction() != KeyEvent.ACTION_DOWN && event.getAction() != KeyEvent.ACTION_UP) return false;
+        // Tombol Back tetap milik Android supaya pengguna bisa keluar.
+        if (event.getKeyCode() == KeyEvent.KEYCODE_BACK) return false;
+        return NativeBridge.nativeOnHardwareKeyEvent(sWindowId, event.getKeyCode(),
+            event.getAction() == KeyEvent.ACTION_DOWN, event.getRepeatCount());
+    }
+
+    /** Permukaan gambar yang meneruskan sentuhan dan ketikan ke compositor. */
+    private final class DisplayView extends SurfaceView {
+
+        DisplayView(Context context) {
+            super(context);
+            setFocusable(true);
+            setFocusableInTouchMode(true);
+        }
+
+        @SuppressLint("ClickableViewAccessibility")
+        @Override
+        public boolean onTouchEvent(MotionEvent event) {
+            if (!mRegistered || event.isFromSource(InputDevice.SOURCE_MOUSE)) return true;
+            int action = event.getActionMasked();
+            if (action == MotionEvent.ACTION_MOVE || action == MotionEvent.ACTION_CANCEL) {
+                int sent = action == MotionEvent.ACTION_CANCEL ? MotionEvent.ACTION_UP : action;
+                for (int i = 0; i < event.getPointerCount(); i++) send(event, sent, i);
+            } else {
+                send(event, action, event.getActionIndex());
+            }
+            return true;
+        }
+
+        private void send(MotionEvent event, int action, int index) {
+            NativeBridge.nativeOnTouchEvent(sWindowId, action, event.getPointerId(index),
+                event.getX(index), event.getY(index), event.getEventTime());
+        }
+
+        @Override
+        public boolean onKeyDown(int keyCode, KeyEvent event) {
+            return sendKey(event) || super.onKeyDown(keyCode, event);
+        }
+
+        @Override
+        public boolean onKeyUp(int keyCode, KeyEvent event) {
+            return sendKey(event) || super.onKeyUp(keyCode, event);
+        }
+
+        @Override
+        public boolean onCheckIsTextEditor() {
+            return true;
+        }
+
+        @Override
+        public InputConnection onCreateInputConnection(EditorInfo outAttrs) {
+            outAttrs.inputType = InputType.TYPE_NULL;
+            outAttrs.imeOptions = EditorInfo.IME_FLAG_NO_FULLSCREEN;
+            return new BaseInputConnection(this, false) {
+                @Override
+                public boolean commitText(CharSequence text, int newCursorPosition) {
+                    KeyEvent[] events = KeyCharacterMap.load(KeyCharacterMap.VIRTUAL_KEYBOARD)
+                        .getEvents(text.toString().toCharArray());
+                    if (events != null) for (KeyEvent event : events) sendKey(event);
+                    return true;
+                }
+
+                @Override
+                public boolean sendKeyEvent(KeyEvent event) {
+                    return sendKey(event) || super.sendKeyEvent(event);
+                }
+            };
+        }
+    }
+}

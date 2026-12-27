@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wayland_button">Wayland</string>
+    <string name="wayland_starting">Menyalakan tampilan…</string>
+    <string name="wayland_keyboard">Keyboard</string>
+    <string name="wayland_stop">Matikan</string>
+    <string name="wayland_failed">Tampilan gagal:\n%1$s</string>
+</resources>
