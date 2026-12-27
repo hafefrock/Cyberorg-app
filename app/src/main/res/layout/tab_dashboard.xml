@@ -313,30 +313,27 @@
                     android:clickable="true"
                     android:focusable="true"
                     android:foreground="?attr/selectableItemBackground"
-                    android:gravity="center_vertical"
-                    android:orientation="vertical"
-                    android:paddingHorizontal="14dp">
+                    android:gravity="center"
+                    android:orientation="vertical">
+
+                    <ImageView
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ic_tile_desktop"
+                        app:tint="?attr/consoleAccent" />
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:maxLines="1"
+                        android:layout_marginTop="6dp"
                         android:ellipsize="end"
-                        android:text="@string/desktop_card_title"
+                        android:maxLines="1"
+                        android:text="@string/dashboard_tile_desktop_label"
                         android:textColor="?attr/consoleTextPrimary"
-                        android:textSize="14sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:id="@+id/dashboard_tile_desktop_status"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:maxLines="1"
-                        android:ellipsize="end"
-                        android:textColor="?attr/consoleTextSecondary"
-                        android:textSize="12sp" />
+                        android:textSize="13sp" />
                 </LinearLayout>
+
                 <LinearLayout
                     android:id="@+id/dashboard_tile_mcp"
                     android:layout_width="0dp"
@@ -347,37 +344,26 @@
                     android:clickable="true"
                     android:focusable="true"
                     android:foreground="?attr/selectableItemBackground"
-                    android:gravity="center_vertical"
-                    android:orientation="vertical"
-                    android:paddingHorizontal="14dp">
+                    android:gravity="center"
+                    android:orientation="vertical">
+
+                    <ImageView
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ic_tile_mcp"
+                        app:tint="?attr/consoleAccent" />
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:maxLines="1"
+                        android:layout_marginTop="6dp"
                         android:ellipsize="end"
-                        android:text="@string/dashboard_mcp_card_title"
+                        android:maxLines="1"
+                        android:text="@string/dashboard_tile_mcp_label"
                         android:textColor="?attr/consoleTextPrimary"
-                        android:textSize="14sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:id="@+id/dashboard_tile_mcp_status"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:maxLines="1"
-                        android:ellipsize="end"
-                        android:textColor="?attr/consoleTextSecondary"
-                        android:textSize="12sp" />
+                        android:textSize="13sp" />
                 </LinearLayout>
-            </LinearLayout>
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginHorizontal="-4dp"
-                android:baselineAligned="false"
-                android:orientation="horizontal">
 
                 <LinearLayout
                     android:id="@+id/dashboard_tile_scripts"
@@ -389,32 +375,29 @@
                     android:clickable="true"
                     android:focusable="true"
                     android:foreground="?attr/selectableItemBackground"
-                    android:gravity="center_vertical"
-                    android:orientation="vertical"
-                    android:paddingHorizontal="14dp">
+                    android:gravity="center"
+                    android:orientation="vertical">
+
+                    <ImageView
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ic_tile_scripts"
+                        app:tint="?attr/consoleAccent" />
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:maxLines="1"
+                        android:layout_marginTop="6dp"
                         android:ellipsize="end"
-                        android:text="@string/widget_card_title"
+                        android:maxLines="1"
+                        android:text="@string/dashboard_tile_scripts_label"
                         android:textColor="?attr/consoleTextPrimary"
-                        android:textSize="14sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:id="@+id/dashboard_tile_scripts_status"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:maxLines="1"
-                        android:ellipsize="end"
-                        android:textColor="?attr/consoleTextSecondary"
-                        android:textSize="12sp" />
+                        android:textSize="13sp" />
                 </LinearLayout>
+
                 <LinearLayout
-                    android:id="@+id/dashboard_sessions_card"
+                    android:id="@+id/dashboard_tile_files"
                     android:layout_width="0dp"
                     android:layout_height="76dp"
                     android:layout_weight="1"
@@ -423,35 +406,25 @@
                     android:clickable="true"
                     android:focusable="true"
                     android:foreground="?attr/selectableItemBackground"
-                    android:gravity="center_vertical"
-                    android:orientation="vertical"
-                    android:paddingHorizontal="14dp">
+                    android:gravity="center"
+                    android:orientation="vertical">
+
+                    <ImageView
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ic_tile_files"
+                        app:tint="?attr/consoleAccent" />
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:maxLines="1"
+                        android:layout_marginTop="6dp"
                         android:ellipsize="end"
-                        android:text="@string/dashboard_sessions_title"
+                        android:maxLines="1"
+                        android:text="@string/dashboard_tile_files_label"
                         android:textColor="?attr/consoleTextPrimary"
-                        android:textSize="14sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:id="@+id/dashboard_sessions_count_value"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:visibility="gone" />
-
-                    <TextView
-                        android:id="@+id/dashboard_tasks_detail"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:maxLines="1"
-                        android:ellipsize="end"
-                        android:textColor="?attr/consoleTextSecondary"
-                        android:textSize="12sp" />
+                        android:textSize="13sp" />
                 </LinearLayout>
             </LinearLayout>
 
@@ -982,47 +955,6 @@
                     android:orientation="vertical" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
-
-        <!-- Minimal Help & Diagnostics Footer -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center"
-            android:orientation="horizontal"
-            android:paddingTop="4dp">
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/dashboard_help_button"
-                style="@style/Widget.MaterialComponents.Button.TextButton"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:minHeight="48dp"
-                android:text="@string/dashboard_open_help"
-                android:textAllCaps="false"
-                android:textColor="?attr/consoleTextSecondary"
-                android:textSize="12sp"
-                app:icon="@drawable/ic_help"
-                app:iconGravity="textStart"
-                app:iconSize="16dp"
-                app:iconTint="?attr/consoleTextSecondary" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/dashboard_diagnostics_button"
-                style="@style/Widget.MaterialComponents.Button.TextButton"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:minHeight="48dp"
-                android:text="@string/dashboard_open_diagnostics"
-                android:textAllCaps="false"
-                android:textColor="?attr/consoleTextSecondary"
-                android:textSize="12sp"
-                app:icon="@drawable/ic_bug_report"
-                app:iconGravity="textStart"
-                app:iconSize="16dp"
-                app:iconTint="?attr/consoleTextSecondary" />
-        </LinearLayout>
 
         </LinearLayout>
     </ScrollView>
