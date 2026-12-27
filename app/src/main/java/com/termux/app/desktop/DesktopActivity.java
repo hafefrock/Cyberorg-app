@@ -3,6 +3,7 @@ package com.termux.app.desktop;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.content.res.ColorStateList;
 import android.os.Bundle;
@@ -137,6 +138,13 @@ public class DesktopActivity extends AppCompatActivity implements VncClient.List
             mCanvasView.sendKeyCombo(KEYSYM_CTRL_L, KEYSYM_ALT_L, 't'));
 
         mRetryButton.setOnClickListener(v -> connectVnc());
+
+        View waylandButton = findViewById(R.id.desktop_wayland_button);
+        waylandButton.setVisibility(WaylandDesktop.isSupported(this) ? View.VISIBLE : View.GONE);
+        waylandButton.setOnClickListener(v -> {
+            startActivity(new Intent(this, WaylandDesktopActivity.class));
+            finish();
+        });
         findViewById(R.id.desktop_close_error_button).setOnClickListener(v -> finish());
     }
 
