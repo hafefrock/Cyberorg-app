@@ -2,7 +2,7 @@
 
 <!DOCTYPE resources [
     <!ENTITY TERMUX_PACKAGE_NAME "com.termux">
-    <!ENTITY TERMUX_APP_NAME "Termux">
+    <!ENTITY TERMUX_APP_NAME "Cyberorg">
     <!ENTITY TERMUX_API_APP_NAME "Termux:API">
     <!ENTITY TERMUX_BOOT_APP_NAME "Termux:Boot">
     <!ENTITY TERMUX_FLOAT_APP_NAME "Termux:Float">
@@ -66,17 +66,12 @@
 
     <!-- TermuxUtils -->
     <string name="msg_report_issue">
-        Jika Anda ingin melaporkan masalah ini, salin teksnya dari menu opsi (titik 3 di kanan atas) lalu kirimkan
-        laporan pada salah satu tautan berikut.
-        \n\nJika Anda mengirimkan laporan kerusakan aplikasi Termux, berikan rincian tentang apa yang sedang Anda lakukan
-        yang menyebabkan kerusakan dan cara mereproduksinya, jika memungkinkan.
-        \n\nJika Anda melaporkan masalah di GitHub, kirimkan pada repositori tempat masalah tersebut berasal.
-        Laporan yang dibuka atau surel yang dikirim dengan **(sebagian) tangkapan layar** alih-alih teks salinan atau berkas laporan ini
-        **kemungkinan besar akan otomatis ditutup/dihapus**. Anda dapat menghapus informasi perangkat tertentu yang
-        bersifat pribadi atau tidak relevan dengan masalah ini.
-        \n\nKami tidak menyediakan dukungan untuk alat/skrip peretasan apa pun. Pertanyaan apa pun terkait hal tersebut melalui surel,
-        GitHub, atau forum komunitas resmi Termux lainnya **kemungkinan besar akan otomatis ditutup/dihapus** dan dapat
-        mengakibatkan pemblokiran **sementara atau permanen**. Periksa %1$s/wiki/Hacking untuk rinciannya.</string>
+        Kalau ingin melaporkan masalah ini, salin teksnya lewat menu (titik tiga di kanan atas) lalu buat
+        issue di tautan berikut.
+        \n\nJelaskan apa yang sedang dilakukan saat masalah muncul dan cara mengulanginya, kalau bisa.
+        \n\nKirim teks salinan atau berkas laporan ini, bukan tangkapan layar. Hapus info perangkat yang
+        menurut Anda pribadi.
+    </string>
 
     <string name="msg_termux_app_required_by_app">&TERMUX_APP_NAME; diperlukan oleh aplikasi %1$s untuk menjalankan perintah termux.</string>
     <string name="error_termux_app_package_context_not_accessible">Aplikasi &TERMUX_APP_NAME; (konteks paket) tidak dapat diakses.</string>
