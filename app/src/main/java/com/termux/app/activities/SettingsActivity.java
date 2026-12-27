@@ -19,6 +19,7 @@ import android.text.TextUtils;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.NotificationManagerCompat;
 import androidx.core.content.ContextCompat;
@@ -133,11 +134,19 @@ public class SettingsActivity extends AppCompatActivity implements PreferenceFra
         private long mNotificationPermissionRequestStartMs = 0L;
         private ActivityResultLauncher<String> mNotificationPermissionLauncher;
 
+        /** Grup yang sudah terbuka saat halaman pertama kali dibuat; dipakai oleh pintasan. */
+        @Nullable
+        protected String initiallyExpandedGroup() {
+            return null;
+        }
+
         @Override
         public void onCreate(Bundle savedInstanceState) {
             if (savedInstanceState != null) {
                 ArrayList<String> expanded = savedInstanceState.getStringArrayList(STATE_EXPANDED_GROUPS);
                 if (expanded != null) mExpandedGroups.addAll(expanded);
+            } else if (initiallyExpandedGroup() != null) {
+                mExpandedGroups.add(initiallyExpandedGroup());
             }
             super.onCreate(savedInstanceState);
             mNotificationPermissionLauncher = registerForActivityResult(

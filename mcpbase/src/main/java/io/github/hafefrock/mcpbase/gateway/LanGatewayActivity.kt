@@ -67,16 +67,16 @@ private fun LanGatewayScreen(context: Context) {
   ) {
     Text("Gateway jaringan lokal", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
     Text(
-      "Perangkat lain di Wi-Fi yang sama bisa memakai model lokal di HP ini lewat alamat bergaya OpenAI. " +
-        "Sambungannya HTTP tanpa enkripsi, jadi pakai hanya di jaringan yang kamu percaya.",
+      "Sambungan HTTP tanpa enkripsi. Pakai hanya di jaringan yang kamu percaya.",
       style = MaterialTheme.typography.bodyMedium,
+      color = MaterialTheme.colorScheme.error,
     )
 
     SwitchRow(
       title = "Aktifkan gateway",
       detail = when {
         state.starting -> "Menyiapkan…"
-        state.running -> "Aktif. Matikan dari sini atau dari notifikasi."
+        state.running -> "Aktif"
         else -> "Mati"
       },
       checked = active,
@@ -85,8 +85,7 @@ private fun LanGatewayScreen(context: Context) {
 
     SwitchRow(
       title = "Bagikan juga alat MCP",
-      detail = "Berisiko: siapa pun yang punya token bisa menjalankan alat aktif (termasuk perintah " +
-        "terminal) tanpa kartu izin. Ubah saat gateway mati.",
+      detail = "Berisiko: pemegang token bisa menjalankan alat, termasuk perintah terminal, tanpa izin.",
       checked = shareTools,
       enabled = !active,
     ) { shareTools = it }
@@ -99,11 +98,7 @@ private fun LanGatewayScreen(context: Context) {
       val base = "http://${state.host}:${state.port}"
       CopyRow(context, "Alamat OpenAI (base URL)", "$base/v1")
       if (state.toolsShared) CopyRow(context, "Alamat MCP", "$base/mcp")
-      Text(
-        "Model lokal harus sudah berjalan (Pengaturan AI, mesin Lokal). Bila IP Wi-Fi berubah, " +
-          "matikan lalu nyalakan lagi.",
-        style = MaterialTheme.typography.bodySmall,
-      )
+      Text("Model lokal harus sudah berjalan.", style = MaterialTheme.typography.bodySmall)
     }
 
     val current = token.orEmpty()
