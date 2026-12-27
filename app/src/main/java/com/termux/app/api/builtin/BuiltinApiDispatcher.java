@@ -217,7 +217,7 @@ public final class BuiltinApiDispatcher implements AmSocketServer.BuiltinCommand
                                    @NonNull StringBuilder stderr) {
         ensureChannels(context);
 
-        String title = TermuxConstants.TERMUX_APP_NAME;
+        String title = com.termux.shared.termux.TermuxUtils.APP_DISPLAY_NAME
         String content = null;
         String idString = null;
         boolean ongoing = false;
