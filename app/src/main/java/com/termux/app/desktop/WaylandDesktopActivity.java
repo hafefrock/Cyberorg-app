@@ -30,7 +30,7 @@ import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 
 import com.termux.R;
-import com.termux.app.locale.TermuxLocaleUtils;
+import com.termux.shared.termux.TermuxLocaleUtils;
 
 import me.phie.tawc.compositor.NativeBridge;
 
