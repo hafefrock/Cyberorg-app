@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dashboard_tile_desktop_label">Desktop</string>
+    <string name="dashboard_tile_mcp_label">MCP</string>
+    <string name="dashboard_tile_scripts_label">Scripts</string>
+    <string name="dashboard_tile_files_label">Files</string>
+    <string name="dashboard_files_unavailable">No file manager can open this folder</string>
+</resources>
