@@ -28,12 +28,15 @@ public final class NativeBridge {
     public static void load(Context context, Listener listener) {
         sListener = listener;
         System.loadLibrary("compositor");
+        // Matikan pewarnaan debug (tepi ungu pada gambar SHM); bawaannya menyala.
+        nativeSetTintBuffersByType(false);
     }
 
     public static native boolean nativeStartCompositor(float outputScale, int displayWidthPx,
             int displayHeightPx, boolean xwayland, int pointerEmulation);
     public static native void nativeStopCompositor();
     public static native void nativeStartActivation(boolean xwayland);
+    public static native void nativeSetTintBuffersByType(boolean enabled);
     public static native void nativeSetOutputScale(float scale);
     public static native void nativeSetPointerEmulation(int mode);
     public static native void nativeRegisterActivitySurface(String activityId, Surface surface, int width, int height);
