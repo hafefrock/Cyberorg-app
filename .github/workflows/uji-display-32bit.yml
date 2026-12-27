@@ -87,6 +87,17 @@ jobs:
                    '        MESON_CPU=armv7\n'
                    '        ;;\n'
                    '    *) echo "ERROR: unsupported ABI')
+
+          # pixman di ARM 32-bit memerlukan pustaka cpufeatures bawaan NDK.
+          ganti(f, '    build_meson pixman -Dtests=disabled -Ddemos=disabled -Dgtk=disabled\n',
+                   '    local extra=()\n'
+                   '    if [ "$ABI" = armv7 ]; then\n'
+                   '        local cf="$ANDROID_NDK_HOME/sources/android/cpufeatures"\n'
+                   '        cp "$cf/cpu-features.h" "$PREFIX/include/"\n'
+                   '        "$CC" -fPIC -O2 -c "$cf/cpu-features.c" -o "$PREFIX/lib/cpu-features.o"\n'
+                   '        extra=("-Dc_link_args=[\'-L$PREFIX/lib\',\'-Wl,-rpath-link,$PREFIX/lib\',\'-Wl,-z,max-page-size=16384\',\'$PREFIX/lib/cpu-features.o\',\'-ldl\']")\n'
+                   '    fi\n'
+                   '    build_meson pixman -Dtests=disabled -Ddemos=disabled -Dgtk=disabled "${extra[@]}"\n')
           PY
 
       - name: Build libxkbcommon
