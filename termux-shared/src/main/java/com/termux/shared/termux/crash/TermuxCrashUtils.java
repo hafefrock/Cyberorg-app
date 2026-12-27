@@ -314,7 +314,7 @@ public class TermuxCrashUtils implements CrashHandler.CrashHandlerClient {
         // Send a notification to show the crash log which when clicked will open the {@link ReportActivity}
         // to show the details of the crash
         if (title == null || title.toString().isEmpty())
-            title = TermuxConstants.TERMUX_APP_NAME + " Crash Report";
+            title = TermuxUtils.APP_DISPLAY_NAME + " Crash Report";
 
         Logger.logDebug(logTag, "Sending \"" + title + "\" notification.");
 
@@ -334,7 +334,7 @@ public class TermuxCrashUtils implements CrashHandler.CrashHandlerClient {
         reportInfo.setAddReportInfoHeaderToMarkdown(true);
         reportInfo.setReportSaveFileLabelAndPath(userActionName,
             Environment.getExternalStorageDirectory() + "/" +
-                FileUtils.sanitizeFileName(TermuxConstants.TERMUX_APP_NAME + "-" + userActionName + ".log", true, true));
+                FileUtils.sanitizeFileName(TermuxUtils.APP_DISPLAY_NAME + "-" + userActionName + ".log", true, true));
 
         ReportActivity.NewInstanceResult result = ReportActivity.newInstance(termuxPackageContext, reportInfo);
         if (result.contentIntent == null) return;
@@ -405,7 +405,7 @@ public class TermuxCrashUtils implements CrashHandler.CrashHandlerClient {
     public static void setupCrashReportsNotificationChannel(final Context context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
         NotificationUtils.setupNotificationChannel(context, TermuxConstants.TERMUX_CRASH_REPORTS_NOTIFICATION_CHANNEL_ID,
-            TermuxConstants.TERMUX_CRASH_REPORTS_NOTIFICATION_CHANNEL_NAME, NotificationManager.IMPORTANCE_HIGH);
+            TermuxUtils.APP_DISPLAY_NAME + " Crash Reports", NotificationManager.IMPORTANCE_HIGH);
     }
 
 }
