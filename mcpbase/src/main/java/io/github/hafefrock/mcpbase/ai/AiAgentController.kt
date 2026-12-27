@@ -693,7 +693,7 @@ class AiAgentController(
     if (_uiState.value.isGenerating) return
     val bridge = hostBridgeProvider()
     if (bridge == null) {
-      _uiState.update { it.copy(statusBanner = "Terminal Termux tidak tersedia.") }
+      _uiState.update { it.copy(statusBanner = "Terminal tidak tersedia.") }
       return
     }
     scope.launch {
@@ -782,7 +782,7 @@ class AiAgentController(
             }
             _uiState.update { it.copy(generationStatusText = "Menyalakan llama-server lokal…") }
             if (bridge == null) {
-              error("Host bridge Termux tidak tersedia.")
+              error("Host bridge terminal tidak tersedia.")
             }
             val startPending = requestServerStart(bridge, cfg)
             val startTicker = launchStatusTicker { seconds ->
