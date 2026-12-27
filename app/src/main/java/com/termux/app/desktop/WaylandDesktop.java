@@ -178,7 +178,9 @@ final class WaylandDesktop {
     }
 
     private static File shareDir() {
-        return new File(TermuxConstants.TERMUX_PREFIX_DIR_PATH, "tmp/cyberorg-wl");
+        // Di luar $PREFIX/tmp: soket compositor hanya dibuat sekali selama aplikasi hidup,
+        // jadi tidak boleh ikut terhapus saat tmp dibersihkan.
+        return new File(TermuxConstants.TERMUX_FILES_DIR_PATH, "cyberorg-wl");
     }
 
     private static void setEnvironment(Context context, File xwaylandDir) throws Exception {
