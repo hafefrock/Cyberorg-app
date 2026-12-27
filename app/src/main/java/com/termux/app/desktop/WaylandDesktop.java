@@ -184,7 +184,8 @@ final class WaylandDesktop {
     private static void setEnvironment(Context context, File xwaylandDir) throws Exception {
         File share = shareDir();
         File tmp = new File(TermuxConstants.TERMUX_PREFIX_DIR_PATH, "tmp");
-        for (File d : new File[]{share, new File(tmp, "xkb"), logFile().getParentFile()}) {
+        // XWayland bukan root, jadi tidak mau membuat .X11-unix sendiri.
+        for (File d : new File[]{share, new File(tmp, "xkb"), new File(tmp, ".X11-unix"), logFile().getParentFile()}) {
             if (!d.isDirectory() && !d.mkdirs()) throw new IOException("Tidak bisa membuat " + d);
         }
         Os.setenv("TAWC_APP_DATA_DIR", context.getApplicationInfo().dataDir, true);
