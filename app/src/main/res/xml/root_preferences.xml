@@ -37,12 +37,10 @@
         app:key="group_ai"
         app:persistent="false"
         app:title="AI" />
-    <Preference
-        app:fragment="com.termux.app.ai.AiSettingsFragment"
-        app:iconSpaceReserved="false"
+    <com.termux.app.activities.AiSettingsPreference
         app:isPreferenceVisible="false"
-        app:key="ai_settings"
-        app:title="@string/settings_open_ai" />
+        app:key="ai_inline"
+        app:persistent="false" />
     <Preference
         app:iconSpaceReserved="false"
         app:isPreferenceVisible="false"
@@ -58,12 +56,10 @@
         app:key="group_terminal"
         app:persistent="false"
         app:title="Terminal" />
-    <Preference
-        app:fragment="com.termux.app.fragments.settings.TerminalSettingsFragment"
-        app:iconSpaceReserved="false"
+    <com.termux.app.fragments.settings.TerminalSettingsPreference
         app:isPreferenceVisible="false"
-        app:key="terminal_settings"
-        app:title="@string/settings_open_terminal" />
+        app:key="terminal_inline"
+        app:persistent="false" />
     <SwitchPreferenceCompat
         app:defaultValue="false"
         app:iconSpaceReserved="false"

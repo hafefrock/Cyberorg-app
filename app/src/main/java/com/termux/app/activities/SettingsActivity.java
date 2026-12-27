@@ -32,6 +32,7 @@ import androidx.preference.SwitchPreferenceCompat;
 import com.termux.R;
 import com.termux.app.TermuxActivity;
 import com.termux.app.TermuxInstaller;
+import com.termux.app.fragments.settings.TerminalSettingsPreference;
 import com.termux.app.theme.TermuxAppThemeUtils;
 import com.termux.shared.activities.ReportActivity;
 import com.termux.shared.activity.ActivityUtils;
@@ -120,8 +121,8 @@ public class SettingsActivity extends AppCompatActivity implements PreferenceFra
 
         private static final String[][] GROUPS = {
             {"group_appearance", TERMUX_APP.KEY_APP_LANGUAGE, TERMUX_APP.KEY_APP_THEME, TERMUX_APP.KEY_START_SCREEN},
-            {"group_ai", "ai_settings", "lan_gateway"},
-            {"group_terminal", "terminal_settings", TERMUX_APP.KEY_ALLOW_EXTERNAL_APPS, TERMUX_APP.KEY_UNIFIED_WAKE_LOCK},
+            {"group_ai", "ai_inline", "lan_gateway"},
+            {"group_terminal", "terminal_inline", TERMUX_APP.KEY_ALLOW_EXTERNAL_APPS, TERMUX_APP.KEY_UNIFIED_WAKE_LOCK},
             {"group_mcp", "mcp_inline"},
             {"group_permissions", "all_files_access", "battery_unrestricted", "notifications_permission",
                 "accessibility_permission", "usage_stats_permission", "write_settings_permission", "overlay_permission"},
@@ -166,6 +167,9 @@ public class SettingsActivity extends AppCompatActivity implements PreferenceFra
 
             setPreferencesFromResource(R.xml.root_preferences, rootKey);
             configureSystemAccessPreferences(context);
+            TerminalSettingsPreference terminalSettings = findPreference("terminal_inline");
+            if (terminalSettings != null) terminalSettings.attach(this);
+
             configureGroups();
 
             new Thread() {
@@ -210,6 +214,8 @@ public class SettingsActivity extends AppCompatActivity implements PreferenceFra
             Context context = getContext();
             if (context == null) return;
             syncSystemAccessPreferences(context);
+            TerminalSettingsPreference terminalSettings = findPreference("terminal_inline");
+            if (terminalSettings != null) terminalSettings.onHostResume();
         }
 
         private void configureSystemAccessPreferences(@NonNull Context context) {

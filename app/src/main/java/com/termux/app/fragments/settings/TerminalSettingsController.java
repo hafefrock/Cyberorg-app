@@ -2,14 +2,10 @@ package com.termux.app.fragments.settings;
 
 import android.app.AlertDialog;
 import android.content.Context;
-import android.os.Bundle;
-import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 
-import androidx.annotation.Keep;
 import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 
 import com.termux.R;
@@ -34,30 +30,26 @@ import io.github.hafefrock.mcpbase.ui.TerminalSettingsStateHolder;
 import io.github.hafefrock.mcpbase.ui.TerminalSettingsUiState;
 
 /**
- * Hosts the Terminal settings Compose screen inside App Settings, organizing
- * Termux-specific options cleanly like Pengaturan MCP.
+ * State and actions of the Terminal settings shown inline in the Settings page
+ * (see {@code TerminalSettingsPreference}).
  */
-@Keep
-public class TerminalSettingsFragment extends Fragment {
+class TerminalSettingsController {
 
-    @Nullable
-    private TerminalSettingsStateHolder mStateHolder;
+    private final Fragment mHost;
+    private final TerminalSettingsStateHolder mStateHolder;
     private boolean mPendingFloatingPermission = false;
 
-    @Nullable
-    @Override
-    public View onCreateView(
-        @NonNull LayoutInflater inflater,
-        @Nullable ViewGroup container,
-        @Nullable Bundle savedInstanceState
-    ) {
-        Context context = requireContext();
-        TerminalSettingsStateHolder holder = new TerminalSettingsStateHolder(buildUiState(context));
-        mStateHolder = holder;
+    TerminalSettingsController(@NonNull Fragment host) {
+        mHost = host;
+        mStateHolder = new TerminalSettingsStateHolder(buildUiState(host.requireContext()));
+    }
 
+    @NonNull
+    View createView() {
+        Context context = mHost.requireContext();
         return McpBaseRuntime.createTerminalSettingsComposeView(
             context,
-            holder,
+            mStateHolder,
             new TerminalSettingsCallbacks() {
                 @Override
                 public void onToggleWorkspaceHeader(boolean enabled) {
@@ -184,10 +176,8 @@ public class TerminalSettingsFragment extends Fragment {
         );
     }
 
-    @Override
-    public void onResume() {
-        super.onResume();
-        Context context = getContext();
+    void onResume() {
+        Context context = mHost.getContext();
         if (context == null) return;
         if (mPendingFloatingPermission && FloatingTerminalService.canDrawOverlays(context)) {
             mPendingFloatingPermission = false;
@@ -198,17 +188,10 @@ public class TerminalSettingsFragment extends Fragment {
         refreshState();
     }
 
-    @Override
-    public void onDestroyView() {
-        mStateHolder = null;
-        super.onDestroyView();
-    }
-
     private void refreshState() {
-        Context context = getContext();
-        TerminalSettingsStateHolder holder = mStateHolder;
-        if (context == null || holder == null) return;
-        holder.update(buildUiState(context));
+        Context context = mHost.getContext();
+        if (context == null) return;
+        mStateHolder.update(buildUiState(context));
     }
 
     private void applyFloatingActivation(@NonNull Context context) {
@@ -222,17 +205,17 @@ public class TerminalSettingsFragment extends Fragment {
     }
 
     private void notifyUiNavigationChanged() {
-        if (getActivity() instanceof TermuxActivity) {
-            ((TermuxActivity) getActivity()).onUiNavigationPreferencesChanged();
+        if (mHost.getActivity() instanceof TermuxActivity) {
+            ((TermuxActivity) mHost.getActivity()).onUiNavigationPreferencesChanged();
         }
     }
 
     private void navigateToSubFragment(@NonNull Fragment fragment, @NonNull CharSequence title) {
-        View view = getView();
+        View view = mHost.getView();
         if (view == null || !(view.getParent() instanceof ViewGroup)) return;
         int containerId = ((ViewGroup) view.getParent()).getId();
         if (containerId == View.NO_ID) return;
-        getParentFragmentManager().beginTransaction()
+        mHost.getParentFragmentManager().beginTransaction()
             .replace(containerId, fragment)
             .setBreadCrumbTitle(title)
             .addToBackStack(null)
