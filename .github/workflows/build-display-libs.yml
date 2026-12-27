@@ -100,6 +100,11 @@ jobs:
 
           # Soket X11 harus berada di folder tmp yang dipakai aplikasi terminal.
           ganti(f, 'TAWC_TMP_PREFIX="share/xtmp"', 'TAWC_TMP_PREFIX="/data/data/com.termux/files/usr/tmp"')
+          # Lock file X server dibuat di /tmp dengan hard link; keduanya tidak bisa di Android.
+          ganti(f, '    clone_pinned xwayland\n',
+                   '    clone_pinned xwayland\n'
+                   '    sed -i "s/^static Bool nolock = FALSE;/static Bool nolock = TRUE;/" "$SRC_ROOT/xwayland/os/utils.c"\n'
+                   '    grep -qx "static Bool nolock = TRUE;" "$SRC_ROOT/xwayland/os/utils.c"\n')
           PY
 
       - name: Build libxkbcommon
