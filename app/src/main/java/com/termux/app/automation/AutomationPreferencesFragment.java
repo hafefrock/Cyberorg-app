@@ -96,12 +96,13 @@ public class AutomationPreferencesFragment extends PreferenceFragmentCompat {
                 Preference emptyPref = new Preference(context);
                 emptyPref.setSelectable(false);
                 emptyPref.setTitle(R.string.automation_rules_empty_title);
-                emptyPref.setSummary(R.string.automation_rules_empty_summary);
+                emptyPref.setIconSpaceReserved(false);
                 mRulesCategory.addPreference(emptyPref);
             } else {
                 for (AutomationRule rule : rules) {
                     Preference item = new Preference(context);
                     item.setKey("rule_" + rule.id);
+                    item.setIconSpaceReserved(false);
                     item.setTitle(rule.name);
                     item.setSummary(AutomationDialogs.formatRuleSummary(context, rule));
                     item.setEnabled(masterEnabled);
