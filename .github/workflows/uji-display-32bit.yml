@@ -1,0 +1,119 @@
+name: Uji display 32-bit dan 64-bit
+
+# Tahap 1b: membuktikan dua bagian yang akan ditanam ke Cyberorg (server Wayland "compositor"
+# dan XWayland) bisa dikompilasi untuk arm64-v8a, armeabi-v7a, dan x86_64.
+# Sumber: tawc pada commit terkunci. Dukungan armeabi-v7a ditambahkan oleh langkah "Tambah 32-bit".
+
+on:
+  push:
+    paths:
+      - .github/workflows/uji-display-32bit.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bangun:
+    name: ${{ matrix.abi }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - abi: arm64-v8a
+            skrip: aarch64
+          - abi: armeabi-v7a
+            skrip: armv7
+          - abi: x86_64
+            skrip: x86_64
+
+    steps:
+      - name: Ambil sumber tawc
+        run: |
+          git clone https://github.com/wmww/tawc.git
+          git -C tawc checkout dbbb0028b95c229b61c32f65f5d3138e68b210e1
+
+      - name: Pasang alat build
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential make pkg-config curl libarchive-tools file \
+            meson ninja-build bison autoconf automake libtool libtool-bin libltdl-dev perl \
+            python3 python3-libxml2 xsltproc libexpat1-dev libwayland-dev libwayland-bin wayland-protocols
+
+      - name: Pasang NDK
+        run: |
+          SDKMANAGER="$(command -v sdkmanager || find "$ANDROID_HOME/cmdline-tools" -path '*/bin/sdkmanager' | sort -V | tail -n 1)"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" "ndk;27.2.12479018"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+
+      - name: Pasang Rust target dan cargo-ndk
+        working-directory: tawc
+        run: |
+          rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
+          cargo install cargo-ndk --version 4.1.2 --locked
+
+      - name: Tambah 32-bit (armeabi-v7a)
+        working-directory: tawc
+        run: |
+          python3 - <<'PY'
+          def ganti(berkas, lama, baru):
+              isi = open(berkas).read()
+              if isi.count(lama) != 1:
+                  raise SystemExit(f"{berkas}: teks tidak ditemukan tepat satu kali: {lama!r}")
+              open(berkas, "w").write(isi.replace(lama, baru))
+
+          f = "scripts/build-libxkbcommon.sh"
+          ganti(f, '--abi=x86_64)  ABI="x86_64" ;;\n', '--abi=x86_64)  ABI="x86_64" ;;\n        --abi=armv7)   ABI="armv7" ;;\n')
+          ganti(f, 'gen_crossfile x86_64-linux-android29  x86_64  "$LIBXKB_DIR/android-cross-x86_64.txt"\n',
+                   'gen_crossfile x86_64-linux-android29  x86_64  "$LIBXKB_DIR/android-cross-x86_64.txt"\n'
+                   'gen_crossfile armv7a-linux-androideabi29 arm "$LIBXKB_DIR/android-cross-armv7.txt"\n')
+          ganti(f, '        *) echo "internal error: unknown abi $abi"',
+                   '        armv7)   crossfile="$LIBXKB_DIR/android-cross-armv7.txt";  build_dir="$LIBXKB_DIR/builddir-armv7" ;;\n'
+                   '        *) echo "internal error: unknown abi $abi"')
+          ganti(f, 'aarch64|x86_64) build_one "$ABI" ;;', 'aarch64|x86_64|armv7) build_one "$ABI" ;;')
+
+          f = "compositor/build.rs"
+          ganti(f, '"x86_64" => "builddir-x86_64",', '"x86_64" => "builddir-x86_64",\n            "arm" => "builddir-armv7",')
+
+          f = "scripts/build-xwayland.sh"
+          ganti(f, '        --abi=x86_64) ABI=x86_64 ;;\n', '        --abi=x86_64) ABI=x86_64 ;;\n        --abi=armv7) ABI=armv7 ;;\n')
+          ganti(f, '    *) echo "ERROR: unsupported ABI',
+                   '    armv7)\n'
+                   '        TRIPLE=armv7a-linux-androideabi\n'
+                   '        MESON_CPU_FAMILY=arm\n'
+                   '        MESON_CPU=armv7\n'
+                   '        ;;\n'
+                   '    *) echo "ERROR: unsupported ABI')
+          PY
+
+      - name: Build libxkbcommon
+        working-directory: tawc
+        run: scripts/build-libxkbcommon.sh --abi=${{ matrix.skrip }}
+
+      - name: Build compositor (server Wayland)
+        id: compositor
+        working-directory: tawc
+        run: |
+          scripts/ensure-deps.sh smithay
+          scripts/ensure-deps.sh --patches rutabaga_gfx deps/rutabaga-patches/rutabaga_gfx
+          cd compositor
+          cargo ndk --target ${{ matrix.abi }} --platform 29 -- build --release --no-default-features
+
+      - name: Build XWayland
+        if: success() || steps.compositor.conclusion == 'failure'
+        working-directory: tawc
+        run: scripts/build-xwayland.sh --abi=${{ matrix.skrip }}
+
+      - name: Unggah hasil
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: display-${{ matrix.abi }}
+          path: |
+            tawc/compositor/target/*/release/libcompositor.so
+            tawc/build/xwayland-${{ matrix.skrip }}/install/bin/Xwayland
+          if-no-files-found: warn
+          retention-days: 14
