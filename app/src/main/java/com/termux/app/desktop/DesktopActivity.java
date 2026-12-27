@@ -66,6 +66,13 @@ public class DesktopActivity extends AppCompatActivity implements VncClient.List
     protected void onCreate(Bundle savedInstanceState) {
         TermuxAppThemeUtils.applyNoActionBarTheme(this);
         super.onCreate(savedInstanceState);
+
+        // Wayland adalah tampilan bawaan; VNC dipakai kalau HP tidak mendukung atau dipilih pengguna.
+        if (!WaylandDesktopActivity.sPreferVnc && WaylandDesktop.isSupported(this)) {
+            startActivity(new Intent(this, WaylandDesktopActivity.class));
+            finish();
+            return;
+        }
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
         setContentView(R.layout.activity_desktop);

@@ -21,6 +21,7 @@ import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -37,6 +38,9 @@ import me.phie.tawc.compositor.NativeBridge;
 /** Layar untuk sesi {@link WaylandDesktop}. */
 public class WaylandDesktopActivity extends AppCompatActivity
     implements SurfaceHolder.Callback, NativeBridge.Listener {
+
+    /** Pengguna memilih VNC lewat tombol di layar ini; berlaku selama proses aplikasi hidup. */
+    static boolean sPreferVnc;
 
     /** Nomor jendela dari compositor; dipertahankan selama proses hidup agar layar bisa dibuka lagi. */
     private static String sWindowId;
@@ -62,6 +66,7 @@ public class WaylandDesktopActivity extends AppCompatActivity
         setTheme(R.style.Theme_TermuxApp_DayNight_NoActionBar);
         super.onCreate(savedInstanceState);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        sPreferVnc = false;
 
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(0xFF000000);
@@ -77,6 +82,15 @@ public class WaylandDesktopActivity extends AppCompatActivity
 
         LinearLayout bar = new LinearLayout(this);
         bar.addView(button(R.string.wayland_keyboard, v -> showKeyboard()));
+        Button vnc = button(R.string.wayland_keyboard, v -> {
+            sPreferVnc = true;
+            WaylandDesktop.stop();
+            sWindowId = null;
+            Toast.makeText(this, "Tekan Desktop lagi untuk memakai VNC", Toast.LENGTH_LONG).show();
+            finish();
+        });
+        vnc.setText("VNC");
+        bar.addView(vnc);
         bar.addView(button(R.string.wayland_stop, v -> {
             WaylandDesktop.stop();
             sWindowId = null;
