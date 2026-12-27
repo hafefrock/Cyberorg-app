@@ -211,7 +211,7 @@
 
     <!-- Dashboard Screen -->
     <string name="dashboard_brand_tagline">Linux &amp; MCP Command Center</string>
-    <string name="dashboard_terminal_title">Termux</string>
+    <string name="dashboard_terminal_title">Terminal</string>
     <string name="dashboard_header_subtitle">Linux Terminal &amp; Shell Environment</string>
     <string name="dashboard_service_active">Service Active</string>
     <string name="dashboard_service_connecting">Connecting…</string>
@@ -257,7 +257,7 @@
     <!-- UI & Navigation Settings -->
     <string name="pref_terminal_access_header">System &amp; Terminal Control</string>
     <string name="pref_allow_external_apps_title">Allow Terminal Control (MCP &amp; External Apps)</string>
-    <string name="pref_allow_external_apps_on">Enabled. AI/MCP can run Termux commands directly, and external apps with RUN_COMMAND permission are allowed (allow-external-apps = true).</string>
+    <string name="pref_allow_external_apps_on">Enabled. AI/MCP can run terminal commands directly, and external apps with RUN_COMMAND permission are allowed (allow-external-apps = true).</string>
     <string name="pref_allow_external_apps_off">Disabled. Both AI/MCP terminal execution and external RUN_COMMAND requests are blocked.</string>
     <string name="pref_unified_wakelock_title">WakeLock (Keep Awake)</string>
     <string name="pref_unified_wakelock_on">Active. Automatically keeps CPU &amp; Wi-Fi awake while Terminal sessions or MCP Base are running.</string>
@@ -270,7 +270,7 @@
     <string name="pref_battery_unrestricted_off">Optimized · Tap to disable battery optimization</string>
     <string name="pref_notifications_permission_title">Notifications</string>
     <string name="pref_notifications_permission_on">Allowed · Terminal services, Termux:API &amp; MCP notifications are active</string>
-    <string name="pref_notifications_permission_off">Blocked · Tap to enable notifications for Termux &amp; MCP</string>
+    <string name="pref_notifications_permission_off">Blocked · Tap to enable notifications for Cyberorg &amp; MCP</string>
     <string name="termux_ui_navigation_header">Navigation &amp; Display</string>
     <string name="pref_app_language_title">Language</string>
     <string name="pref_app_language_indonesian">Indonesian</string>
@@ -501,7 +501,7 @@
     <string name="api_test_notif_btn">Say Hi</string>
     <string name="api_test_notif_btn_toast">Notification button clicked!</string>
     <string name="api_dialog_prompt_title">Dialog waiting for input</string>
-    <string name="api_dialog_prompt_body">Tap to open the requested Termux dialog</string>
+    <string name="api_dialog_prompt_body">Tap to open the requested Cyberorg dialog</string>
     <string name="api_dialog_default_confirm_title">Confirm</string>
     <string name="api_dialog_default_text_title">Enter Text</string>
     <string name="api_dialog_default_choice_title">Choose Option</string>
@@ -532,7 +532,7 @@
     <string name="automation_default_notif_title">Automation Task</string>
     <string name="automation_api_sample_done">Task completed</string>
     <string name="automation_api_sample_reminder_name">Daily Reminder</string>
-    <string name="automation_api_sample_reminder_body">Scheduled Termux reminder</string>
+    <string name="automation_api_sample_reminder_body">Scheduled Cyberorg reminder</string>
 
     <!-- MCP Tab & Dashboard Card -->
     <string name="tab_mcp">MCP</string>
@@ -552,7 +552,7 @@
     <string name="pref_mcp_entry_title">MCP</string>
     <string name="pref_mcp_entry_summary">Server settings, tunnel provider, token security &amp; system access</string>
     <string name="pref_terminal_entry_title">TERMINAL</string>
-    <string name="pref_terminal_entry_summary">Termux workspace, shell &amp; session settings</string>
+    <string name="pref_terminal_entry_summary">Workspace, shell &amp; session settings</string>
     <string name="terminal_settings_overview_active_fmt">Terminal Active (%1$d)</string>
     <string name="terminal_settings_overview_idle">Terminal Ready</string>
     <string name="terminal_settings_overview_subtitle_fmt">Overlay: %1$s · Automation: %2$d rules</string>

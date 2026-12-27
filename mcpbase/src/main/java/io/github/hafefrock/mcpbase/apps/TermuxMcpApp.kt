@@ -17,7 +17,7 @@ class TermuxMcpApp(
   initialActive: Boolean = false,
 ) : McpApp {
   override val id: String = ID
-  override val name: String = "Termux"
+  override val name: String = "Terminal"
   @Volatile override var isActive: Boolean = initialActive
 
   override val tools: List<McpToolDefinition> =
@@ -388,7 +388,7 @@ class TermuxMcpApp(
       return McpToolResult(
         listOf(
           McpToolContent(
-            text = "Nama paket tidak valid: '$pkg'. Gunakan hanya satu nama paket Termux yang sah."
+            text = "Nama paket tidak valid: '$pkg'. Gunakan hanya satu nama paket yang sah."
           )
         ),
         isError = true,
