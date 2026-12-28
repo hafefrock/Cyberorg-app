@@ -18,21 +18,17 @@ import com.termux.terminal.TerminalSession;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
-import java.net.InetSocketAddress;
-import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.util.regex.Pattern;
 
 /**
- * Manages real Linux desktop packages, configuration scripts, and VNC server lifecycle inside Termux $PREFIX/$HOME.
+ * Manages real Linux desktop packages and configuration scripts inside Termux $PREFIX/$HOME.
  */
 public final class TermuxDesktopManager {
 
-    public static final String VNC_HOST = "127.0.0.1";
-    public static final int VNC_PORT = 5901;
-
     private static final String DESKTOP_DIR_NAME = ".termux-desktop";
-    private static final String VNC_DIR_NAME = ".vnc";
+    /** Nama folder lama dipertahankan; di sini hanya skrip sesi xstartup. */
+    private static final String SESSION_DIR_NAME = ".vnc";
     private static final Pattern RESOLUTION_PATTERN = Pattern.compile("^\\d{3,4}x\\d{3,4}$");
 
     public static final class DesktopStatus {
@@ -70,8 +66,9 @@ public final class TermuxDesktopManager {
         return sh.exists() && sh.canExecute();
     }
 
+    /** VNC tidak dipakai lagi; server tampilan sudah ada di dalam APK. */
     public static boolean isVncInstalled() {
-        return new File(TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH, "Xvnc").exists();
+        return isBootstrapReady();
     }
 
     public static boolean isProfileEnvironmentInstalled(@NonNull DesktopProfile profile) {
@@ -86,37 +83,26 @@ public final class TermuxDesktopManager {
     @NonNull
     public static DesktopStatus probeStatus(@NonNull DesktopProfile profile) {
         boolean bootstrap = isBootstrapReady();
-        boolean vnc = bootstrap && isVncInstalled();
         boolean de = bootstrap && isProfileEnvironmentInstalled(profile);
-        boolean running = vnc && isPortOpen(VNC_HOST, VNC_PORT, 160);
-        return new DesktopStatus(bootstrap, vnc, de, running);
-    }
-
-    public static boolean isPortOpen(@NonNull String host, int port, int timeoutMs) {
-        try (Socket socket = new Socket()) {
-            socket.connect(new InetSocketAddress(host, port), timeoutMs);
-            return true;
-        } catch (IOException ignored) {
-            return false;
-        }
+        return new DesktopStatus(bootstrap, bootstrap, de, WaylandDesktop.isRunning());
     }
 
     private static File getDesktopDir() {
         return new File(TermuxConstants.TERMUX_HOME_DIR_PATH, DESKTOP_DIR_NAME);
     }
 
-    private static File getVncDir() {
-        return new File(TermuxConstants.TERMUX_HOME_DIR_PATH, VNC_DIR_NAME);
+    private static File getSessionDir() {
+        return new File(TermuxConstants.TERMUX_HOME_DIR_PATH, SESSION_DIR_NAME);
     }
 
     public static void writeAllScripts(@NonNull DesktopProfile profile, @NonNull String resolution) throws IOException {
         File desktopDir = getDesktopDir();
-        File vncDir = getVncDir();
+        File sessionDir = getSessionDir();
         if (!desktopDir.exists() && !desktopDir.mkdirs()) {
             throw new IOException("Unable to create " + desktopDir.getAbsolutePath());
         }
-        if (!vncDir.exists() && !vncDir.mkdirs()) {
-            throw new IOException("Unable to create " + vncDir.getAbsolutePath());
+        if (!sessionDir.exists() && !sessionDir.mkdirs()) {
+            throw new IOException("Unable to create " + sessionDir.getAbsolutePath());
         }
 
         String resolvedRes = resolveResolution(profile, resolution);
@@ -160,37 +146,14 @@ public final class TermuxDesktopManager {
             + "else\n"
             + "  exec xterm\n"
             + "fi\n";
-        writeExecutableFile(new File(vncDir, "xstartup"), xstartup);
-
-        // ~/.termux-desktop/start-desktop.sh
-        String startScript = "#!" + shBin + "\n"
-            + "export HOME=\"" + home + "\"\n"
-            + "export PREFIX=\"" + prefix + "\"\n"
-            + "export PATH=\"$PREFIX/bin:$PATH\"\n"
-            + "export TMPDIR=\"$PREFIX/tmp\"\n"
-            + "mkdir -p \"$HOME/.termux-desktop\" \"$HOME/.vnc\" \"$TMPDIR/.X11-unix\"\n"
-            + "pkill -f \"Xvnc :1\" >/dev/null 2>&1 || true\n"
-            + "rm -f \"$TMPDIR/.X1-lock\" \"$TMPDIR/.X11-unix/X1\"\n"
-            + "nohup Xvnc :1 -geometry " + resolvedRes + " -depth " + profile.colorDepth
-            + " -dpi " + profile.dpi
-            + " -localhost yes -SecurityTypes None -AlwaysShared -AcceptSetDesktopSize=1 -rfbport " + VNC_PORT
-            + " >\"$HOME/.termux-desktop/xvnc.log\" 2>&1 </dev/null &\n"
-            + "i=0\n"
-            + "while [ $i -lt 30 ]; do\n"
-            + "  if [ -S \"$TMPDIR/.X11-unix/X1\" ]; then break; fi\n"
-            + "  sleep 0.1\n"
-            + "  i=$((i + 1))\n"
-            + "done\n"
-            + "export DISPLAY=:1\n"
-            + "nohup \"$HOME/.vnc/xstartup\" >\"$HOME/.termux-desktop/desktop.log\" 2>&1 </dev/null &\n";
-        writeExecutableFile(new File(desktopDir, "start-desktop.sh"), startScript);
+        writeExecutableFile(new File(sessionDir, "xstartup"), xstartup);
 
         // ~/.termux-desktop/stop-desktop.sh
         String stopScript = "#!" + shBin + "\n"
             + "export PREFIX=\"" + prefix + "\"\n"
             + "export PATH=\"$PREFIX/bin:$PATH\"\n"
             + "export TMPDIR=\"$PREFIX/tmp\"\n"
-            + "pkill -f \"startxfce4|xfce4-session|xfwm4|openbox|tint2|pcmanfm|Xvnc :1\" >/dev/null 2>&1 || true\n"
+            + "pkill -f \"startxfce4|xfce4-session|xfwm4|openbox|tint2|pcmanfm\" >/dev/null 2>&1 || true\n"
             + "rm -f \"$TMPDIR/.X1-lock\" \"$TMPDIR/.X11-unix/X1\"\n";
         writeExecutableFile(new File(desktopDir, "stop-desktop.sh"), stopScript);
 
@@ -251,78 +214,16 @@ public final class TermuxDesktopManager {
         });
     }
 
+    /** Sesi dinyalakan oleh layar Wayland sendiri, jadi di sini cukup membuka layarnya. */
     public static void startDesktop(@NonNull TermuxActivity activity,
                                     @NonNull DesktopProfile profile,
                                     @NonNull String resolution,
                                     @NonNull StartCallback callback) {
-        activity.ensureTermuxServiceBound(
-            () -> startDesktopWithService(activity.getTermuxService(), profile, resolution, callback),
-            () -> callback.onFailed("Termux service failed to start.")
-        );
-    }
-
-    private static void startDesktopWithService(TermuxService service,
-                                                @NonNull DesktopProfile profile,
-                                                @NonNull String resolution,
-                                                @NonNull StartCallback callback) {
-        if (service == null) {
-            callback.onFailed("Termux service is not ready yet.");
-            return;
-        }
-
-        new Thread(() -> {
-            try {
-                writeAllScripts(profile, resolution);
-
-                if (isPortOpen(VNC_HOST, VNC_PORT, 160)) {
-                    new Handler(Looper.getMainLooper()).post(callback::onStarted);
-                    return;
-                }
-
-                File startScript = new File(getDesktopDir(), "start-desktop.sh");
-                ExecutionCommand exec = new ExecutionCommand(
-                    TermuxShellManager.getNextShellId(),
-                    TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH + "/sh",
-                    new String[]{startScript.getAbsolutePath()},
-                    null,
-                    TermuxConstants.TERMUX_HOME_DIR_PATH,
-                    Runner.APP_SHELL.getName(),
-                    false
-                );
-                exec.shellName = "desktop-start";
-                service.createTermuxTask(exec);
-
-                boolean ready = false;
-                for (int i = 0; i < 40; i++) {
-                    if (isPortOpen(VNC_HOST, VNC_PORT, 150)) {
-                        ready = true;
-                        break;
-                    }
-                    try {
-                        Thread.sleep(200);
-                    } catch (InterruptedException ignored) {
-                        break;
-                    }
-                }
-
-                if (ready) {
-                    try {
-                        Thread.sleep(350);
-                    } catch (InterruptedException ignored) {
-                    }
-                    new Handler(Looper.getMainLooper()).post(callback::onStarted);
-                } else {
-                    new Handler(Looper.getMainLooper()).post(() ->
-                        callback.onFailed("VNC display server did not start on port " + VNC_PORT + "."));
-                }
-            } catch (Exception e) {
-                new Handler(Looper.getMainLooper()).post(() ->
-                    callback.onFailed(e.getMessage() != null ? e.getMessage() : "Failed to start desktop."));
-            }
-        }).start();
+        callback.onStarted();
     }
 
     public static void stopDesktop(@NonNull TermuxActivity activity, @NonNull Runnable onDone) {
+        WaylandDesktop.stop();
         activity.ensureTermuxServiceBound(
             () -> stopDesktopWithService(activity.getTermuxService(), onDone),
             onDone

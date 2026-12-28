@@ -15,7 +15,7 @@ public enum DesktopProfile {
         16,
         96,
         false,
-        "tigervnc dbus openbox tint2 pcmanfm aterm"
+        "dbus openbox tint2 pcmanfm aterm"
     ),
     BALANCED(
         TERMUX_APP.VALUE_DESKTOP_PROFILE_BALANCED,
@@ -24,7 +24,7 @@ public enum DesktopProfile {
         24,
         96,
         false,
-        "tigervnc dbus xfce4 xfce4-terminal"
+        "dbus xfce4 xfce4-terminal"
     ),
     PERFORMANCE(
         TERMUX_APP.VALUE_DESKTOP_PROFILE_PERFORMANCE,
@@ -33,7 +33,7 @@ public enum DesktopProfile {
         24,
         112,
         true,
-        "tigervnc dbus xfce4 xfce4-terminal xfce4-whiskermenu-plugin"
+        "dbus xfce4 xfce4-terminal xfce4-whiskermenu-plugin"
     );
 
     public final String id;
