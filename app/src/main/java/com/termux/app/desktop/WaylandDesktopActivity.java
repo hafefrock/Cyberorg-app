@@ -32,13 +32,18 @@ import androidx.core.view.WindowInsetsControllerCompat;
 import com.termux.R;
 import com.termux.shared.termux.TermuxLocaleUtils;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import me.phie.tawc.compositor.NativeBridge;
 
 /** Layar untuk sesi {@link WaylandDesktop}. */
 public class WaylandDesktopActivity extends AppCompatActivity
     implements SurfaceHolder.Callback, NativeBridge.Listener {
 
-    /** Nomor jendela dari compositor; dipertahankan selama proses hidup agar layar bisa dibuka lagi. */
+    /** Jendela dari compositor, urut sesuai kemunculan; bertahan selama proses hidup. */
+    private static final List<String> sWindows = new ArrayList<>();
+    /** Jendela yang sedang ditampilkan. */
     private static String sWindowId;
 
     private DisplayView mSurface;
@@ -62,6 +67,7 @@ public class WaylandDesktopActivity extends AppCompatActivity
         setTheme(R.style.Theme_TermuxApp_DayNight_NoActionBar);
         super.onCreate(savedInstanceState);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        WaylandApps.installWrapper();
 
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(0xFF000000);
@@ -77,8 +83,12 @@ public class WaylandDesktopActivity extends AppCompatActivity
 
         LinearLayout bar = new LinearLayout(this);
         bar.addView(button(R.string.wayland_keyboard, v -> showKeyboard()));
+        Button windows = button(R.string.wayland_keyboard, v -> nextWindow());
+        windows.setText("Jendela");
+        bar.addView(windows);
         bar.addView(button(R.string.wayland_stop, v -> {
             WaylandDesktop.stop();
+            sWindows.clear();
             sWindowId = null;
             finish();
         }));
@@ -121,7 +131,10 @@ public class WaylandDesktopActivity extends AppCompatActivity
             NativeBridge.nativeOnActivitySurfaceChanged(sWindowId, width, height);
             return;
         }
-        if (!WaylandDesktop.isRunning()) sWindowId = null;
+        if (!WaylandDesktop.isRunning()) {
+            sWindows.clear();
+            sWindowId = null;
+        }
         WaylandDesktop.start(this, width, height, this, message -> runOnUiThread(() -> {
             mStatus.setVisibility(View.VISIBLE);
             mStatus.setText(getString(R.string.wayland_failed, message));
@@ -135,8 +148,7 @@ public class WaylandDesktopActivity extends AppCompatActivity
     @Override
     public void surfaceDestroyed(@NonNull SurfaceHolder holder) {
         mSurfaceReady = false;
-        if (mRegistered) NativeBridge.nativeOnActivitySurfaceDestroyed(sWindowId);
-        mRegistered = false;
+        detachWindow();
     }
 
     private void attachWindow() {
@@ -147,6 +159,25 @@ public class WaylandDesktopActivity extends AppCompatActivity
         mStatus.setVisibility(View.GONE);
     }
 
+    private void detachWindow() {
+        if (mRegistered) NativeBridge.nativeOnActivitySurfaceDestroyed(sWindowId);
+        mRegistered = false;
+    }
+
+    private void showWindow(String activityId) {
+        if (!activityId.equals(sWindowId)) {
+            detachWindow();
+            sWindowId = activityId;
+        }
+        attachWindow();
+    }
+
+    /** Berpindah bergiliran antara desktop X11 dan jendela Wayland. */
+    private void nextWindow() {
+        if (sWindows.size() < 2) return;
+        showWindow(sWindows.get((sWindows.indexOf(sWindowId) + 1) % sWindows.size()));
+    }
+
     @Override
     public void onActivationRequested() {
         if (mWidth > 0) WaylandDesktop.startCompositor(mWidth, mHeight);
@@ -154,19 +185,20 @@ public class WaylandDesktopActivity extends AppCompatActivity
 
     @Override
     public void onSpawnActivity(String activityId) {
-        if (mRegistered && !activityId.equals(sWindowId)) {
-            NativeBridge.nativeOnActivitySurfaceDestroyed(sWindowId);
-            mRegistered = false;
-        }
-        sWindowId = activityId;
-        attachWindow();
+        if (!sWindows.contains(activityId)) sWindows.add(activityId);
+        showWindow(activityId);
     }
 
     @Override
     public void onFinishActivity(String activityId) {
+        sWindows.remove(activityId);
         if (!activityId.equals(sWindowId)) return;
+        detachWindow();
         sWindowId = null;
-        mRegistered = false;
+        if (!sWindows.isEmpty()) {
+            showWindow(sWindows.get(sWindows.size() - 1));
+            return;
+        }
         mStatus.setVisibility(View.VISIBLE);
         mStatus.setText(getString(R.string.wayland_failed, WaylandDesktop.logTail()));
     }
