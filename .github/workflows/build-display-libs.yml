@@ -105,6 +105,20 @@ jobs:
                    '    clone_pinned xwayland\n'
                    '    sed -i "s/^static Bool nolock = FALSE;/static Bool nolock = TRUE;/" "$SRC_ROOT/xwayland/os/utils.c"\n'
                    '    grep -qx "static Bool nolock = TRUE;" "$SRC_ROOT/xwayland/os/utils.c"\n')
+          # MIT-SHM: shmget/shmat diblokir Android, jadi pakai pengganti milik Termux (ASharedMemory).
+          ganti(f, '    clone_pinned xwayland\n',
+                   '    clone_pinned xwayland\n'
+                   '    local shm="$SRC_ROOT/libandroid-shmem"\n'
+                   '    rm -rf "$shm"\n'
+                   '    git clone -q https://github.com/termux/libandroid-shmem.git "$shm"\n'
+                   '    git -C "$shm" checkout -q 7f0bd7e25dbdd146265aff7c6a890029e374622d\n'
+                   '    "$CC" -fPIC -O2 -std=c11 -shared -Wl,-z,max-page-size=16384 -Wl,--version-script="$shm/exports.txt" "$shm/shmem.c" -o "$PREFIX/lib/libandroid-shmem.so" -llog -landroid\n'
+                   '    mkdir -p "$PREFIX/include/sys"\n'
+                   '    cp "$shm/shm.h" "$PREFIX/include/sys/shm.h"\n')
+          ganti(f, '        -Dxkb_output_dir="$TAWC_TMP_PREFIX/xkb"\n',
+                   '        -Dxkb_output_dir="$TAWC_TMP_PREFIX/xkb" \\\n'
+                   '        -Dmitshm=true \\\n'
+                   '        "-Dc_link_args=[\'-L$PREFIX/lib\',\'-Wl,-rpath-link,$PREFIX/lib\',\'-Wl,-z,max-page-size=16384\',\'-Wl,--no-as-needed\',\'-landroid-shmem\']"\n')
           PY
 
       - name: Build libxkbcommon
