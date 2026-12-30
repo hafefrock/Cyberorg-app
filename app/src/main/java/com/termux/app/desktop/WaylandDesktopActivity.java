@@ -98,7 +98,19 @@ public class WaylandDesktopActivity extends AppCompatActivity
             sWindowId = null;
             finish();
         }));
-        root.addView(bar, new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.END));
+        // Tombol disembunyikan supaya tidak menutupi tombol jendela desktop; ☰ untuk membukanya.
+        bar.setVisibility(View.GONE);
+        Button menu = button(R.string.wayland_keyboard,
+            v -> bar.setVisibility(bar.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE));
+        menu.setText("☰");
+        menu.setAlpha(0.4f);
+        menu.setMinWidth(0);
+        menu.setMinimumWidth(0);
+        LinearLayout corner = new LinearLayout(this);
+        corner.addView(bar);
+        corner.addView(menu, new LinearLayout.LayoutParams(
+            (int) (44 * getResources().getDisplayMetrics().density), -2));
+        root.addView(corner, new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.END));
         setContentView(root);
 
         WindowInsetsControllerCompat insets =
