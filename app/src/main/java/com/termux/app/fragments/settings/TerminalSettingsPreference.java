@@ -38,7 +38,6 @@ public class TerminalSettingsPreference extends Preference {
     @Override
     public void onBindViewHolder(@NonNull PreferenceViewHolder holder) {
         super.onBindViewHolder(holder);
-        holder.setIsRecyclable(false);
         ViewGroup host = (ViewGroup) holder.itemView;
         if (host.getChildCount() == 0 && mController != null) host.addView(mController.createView());
     }

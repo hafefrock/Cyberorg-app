@@ -25,7 +25,6 @@ public class McpSettingsPreference extends Preference {
     @Override
     public void onBindViewHolder(@NonNull PreferenceViewHolder holder) {
         super.onBindViewHolder(holder);
-        holder.setIsRecyclable(false);
         holder.itemView.setClickable(false);
         ViewGroup host = (ViewGroup) holder.itemView;
         if (host.getChildCount() == 0) {

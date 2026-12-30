@@ -27,7 +27,7 @@ public class AiSettingsPreference extends Preference {
     @Override
     public void onBindViewHolder(@NonNull PreferenceViewHolder holder) {
         super.onBindViewHolder(holder);
-        holder.setIsRecyclable(false);
+        // Jangan pakai setIsRecyclable(false): baris yang ditutup akan tertinggal dan menumpuk di layar.
         ViewGroup host = (ViewGroup) holder.itemView;
         if (host.getChildCount() == 0) {
             host.addView(McpBaseRuntime.createAiSettingsComposeView(getContext(), true));
