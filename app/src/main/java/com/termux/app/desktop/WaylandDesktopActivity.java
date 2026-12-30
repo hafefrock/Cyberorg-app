@@ -186,6 +186,7 @@ public class WaylandDesktopActivity extends AppCompatActivity
     }
 
     private void detachWindow() {
+        mSurface.mGestures.cancel();
         if (mRegistered) NativeBridge.nativeOnActivitySurfaceDestroyed(sWindowId);
         mRegistered = false;
     }
@@ -245,31 +246,32 @@ public class WaylandDesktopActivity extends AppCompatActivity
     }
 
     /** Permukaan gambar yang meneruskan sentuhan dan ketikan ke compositor. */
-    private final class DisplayView extends SurfaceView {
+    private final class DisplayView extends SurfaceView implements TouchGestures.Host {
+
+        final TouchGestures mGestures;
 
         DisplayView(Context context) {
             super(context);
             setFocusable(true);
             setFocusableInTouchMode(true);
+            mGestures = new TouchGestures(this, this);
+        }
+
+        @Override
+        public String windowId() {
+            return mRegistered ? sWindowId : null;
+        }
+
+        @Override
+        public void ctrl(boolean down) {
+            if (mRegistered) NativeBridge.nativeOnHardwareKeyEvent(sWindowId, KeyEvent.KEYCODE_CTRL_LEFT, down, 0);
         }
 
         @SuppressLint("ClickableViewAccessibility")
         @Override
         public boolean onTouchEvent(MotionEvent event) {
-            if (!mRegistered || event.isFromSource(InputDevice.SOURCE_MOUSE)) return true;
-            int action = event.getActionMasked();
-            if (action == MotionEvent.ACTION_MOVE || action == MotionEvent.ACTION_CANCEL) {
-                int sent = action == MotionEvent.ACTION_CANCEL ? MotionEvent.ACTION_UP : action;
-                for (int i = 0; i < event.getPointerCount(); i++) send(event, sent, i);
-            } else {
-                send(event, action, event.getActionIndex());
-            }
+            if (mRegistered && !event.isFromSource(InputDevice.SOURCE_MOUSE)) mGestures.onTouch(event);
             return true;
-        }
-
-        private void send(MotionEvent event, int action, int index) {
-            NativeBridge.nativeOnTouchEvent(sWindowId, action, event.getPointerId(index),
-                event.getX(index), event.getY(index), event.getEventTime());
         }
 
         @Override

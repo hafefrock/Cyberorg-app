@@ -44,6 +44,9 @@ public final class NativeBridge {
     public static native void nativeOnActivitySurfaceDestroyed(String activityId);
     public static native void nativeOnActivityFocusChanged(String activityId, boolean hasFocus);
     public static native void nativeOnTouchEvent(String activityId, int action, int pointerId, float x, float y, long eventTime);
+    /** kind: 0 = gerak, 1 = tombol (MotionEvent.BUTTON_*), 2 = gulir (takik roda). */
+    public static native void nativeOnPointerEvent(String activityId, int kind, float x, float y, int button,
+            boolean pressed, float vscroll, float hscroll, boolean fromTouchpad, boolean stop, long eventTime);
     public static native boolean nativeOnHardwareKeyEvent(String activityId, int keycode, boolean pressed, int repeatCount);
 
     // --- Dipanggil oleh library ---
