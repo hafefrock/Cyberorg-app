@@ -18,6 +18,9 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.RandomAccessFile;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Map;
 
 import me.phie.tawc.compositor.NativeBridge;
@@ -92,7 +95,7 @@ final class WaylandDesktop {
                 DesktopProfile profile = DesktopProfile.fromId(prefs != null ? prefs.getDesktopProfile() : null);
                 TermuxDesktopManager.writeAllScripts(profile,
                     TermuxDesktopManager.resolveResolution(profile, prefs != null ? prefs.getDesktopResolution() : null));
-                // Matikan sesi VNC: keduanya memakai DISPLAY=:1.
+                // Matikan sesi lama di DISPLAY=:1.
                 runScript(new File(TermuxConstants.TERMUX_HOME_DIR_PATH, ".termux-desktop/stop-desktop.sh")).waitFor();
                 new File(X_SOCKET).delete();
 
@@ -202,11 +205,15 @@ final class WaylandDesktop {
     }
 
     private static Process startXwayland(Context context, File xwaylandDir, int width, int height) throws IOException {
-        ProcessBuilder builder = new ProcessBuilder(
+        List<String> command = new ArrayList<>(Arrays.asList(
             new File(xwaylandDir, "bin/Xwayland").getAbsolutePath(), ":1",
-            "-geometry", width + "x" + height, "-nolisten", "local",
-            // MIT-SHM memakai memori bersama SysV (shmat), yang diblokir seccomp Android.
-            "-extension", "MIT-SHM");
+            "-geometry", width + "x" + height, "-nolisten", "local"));
+        // Tanpa libandroid-shmem, MIT-SHM memanggil shmat SysV yang diblokir seccomp Android.
+        if (!new File(context.getApplicationInfo().nativeLibraryDir, "libandroid-shmem.so").exists()) {
+            command.add("-extension");
+            command.add("MIT-SHM");
+        }
+        ProcessBuilder builder = new ProcessBuilder(command);
         // Lokasi data XKB di dalam Xwayland ditulis relatif terhadap folder data aplikasi.
         builder.directory(new File(context.getApplicationInfo().dataDir));
         Map<String, String> env = builder.environment();
