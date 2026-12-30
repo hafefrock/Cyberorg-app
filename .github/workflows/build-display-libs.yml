@@ -112,7 +112,7 @@ jobs:
                    '    rm -rf "$shm"\n'
                    '    git clone -q https://github.com/termux/libandroid-shmem.git "$shm"\n'
                    '    git -C "$shm" checkout -q 7f0bd7e25dbdd146265aff7c6a890029e374622d\n'
-                   '    "$CC" -fPIC -O2 -std=c11 -shared -Wl,-z,max-page-size=16384 -Wl,--version-script="$shm/exports.txt" "$shm/shmem.c" -o "$PREFIX/lib/libandroid-shmem.so" -llog -landroid\n'
+                   '    "$CC" -fPIC -O2 -std=c11 -shared -Wl,-z,max-page-size=16384 -Wl,--version-script="$shm/exports.txt" -D_PATH_TMP="\\"$TAWC_TMP_PREFIX/\\"" "$shm/shmem.c" -o "$PREFIX/lib/libandroid-shmem.so" -llog -landroid\n'
                    '    mkdir -p "$PREFIX/include/sys"\n'
                    '    cp "$shm/shm.h" "$PREFIX/include/sys/shm.h"\n')
           ganti(f, '        -Dxkb_output_dir="$TAWC_TMP_PREFIX/xkb"\n',
