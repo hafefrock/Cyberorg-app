@@ -1,6 +1,8 @@
 package com.termux.app.desktop;
 
 import android.annotation.SuppressLint;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Context;
 import android.os.Bundle;
 import android.text.InputType;
@@ -21,6 +23,7 @@ import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -83,6 +86,9 @@ public class WaylandDesktopActivity extends AppCompatActivity
 
         LinearLayout bar = new LinearLayout(this);
         bar.addView(button(R.string.wayland_keyboard, v -> showKeyboard()));
+        Button paste = button(R.string.wayland_keyboard, v -> pasteClipboard());
+        paste.setText("Tempel");
+        bar.addView(paste);
         Button windows = button(R.string.wayland_keyboard, v -> nextWindow());
         windows.setText("Jendela");
         bar.addView(windows);
@@ -117,6 +123,26 @@ public class WaylandDesktopActivity extends AppCompatActivity
         mSurface.requestFocus();
         InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
         if (imm != null) imm.showSoftInput(mSurface, InputMethodManager.SHOW_FORCED);
+    }
+
+    /** Mengetikkan isi clipboard Android ke jendela aktif. */
+    private void pasteClipboard() {
+        ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+        ClipData clip = clipboard != null ? clipboard.getPrimaryClip() : null;
+        CharSequence text = clip != null && clip.getItemCount() > 0 ? clip.getItemAt(0).coerceToText(this) : null;
+        if (text == null || text.length() == 0) {
+            Toast.makeText(this, "Clipboard kosong", Toast.LENGTH_SHORT).show();
+        } else if (!typeText(text)) {
+            Toast.makeText(this, "Ada karakter yang tidak bisa diketik", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private boolean typeText(CharSequence text) {
+        KeyEvent[] events = KeyCharacterMap.load(KeyCharacterMap.VIRTUAL_KEYBOARD)
+            .getEvents(text.toString().toCharArray());
+        if (events == null) return false;
+        for (KeyEvent event : events) sendKey(event);
+        return true;
     }
 
     @Override
@@ -268,9 +294,7 @@ public class WaylandDesktopActivity extends AppCompatActivity
             return new BaseInputConnection(this, false) {
                 @Override
                 public boolean commitText(CharSequence text, int newCursorPosition) {
-                    KeyEvent[] events = KeyCharacterMap.load(KeyCharacterMap.VIRTUAL_KEYBOARD)
-                        .getEvents(text.toString().toCharArray());
-                    if (events != null) for (KeyEvent event : events) sendKey(event);
+                    typeText(text);
                     return true;
                 }
 
