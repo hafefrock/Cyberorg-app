@@ -28,13 +28,19 @@ final class TouchGestures {
     private static final int KIND_MOTION = 0;
     private static final int KIND_BUTTON = 1;
     private static final int KIND_AXIS = 2;
-    private static final float ZOOM_STEP = 1.15f;
+    private static final float ZOOM_STEP = 1.25f;
+    /** Jarak geser (dp) untuk satu takik roda mouse; makin besar makin lambat. */
+    private static final float SCROLL_STEP_DP = 56;
+    /** Jari bergoyang sedikit saat mengetuk, jadi ambang geser dibuat lebih longgar dari bawaan. */
+    private static final float SLOP_FACTOR = 2f;
+    /** Bagian kecepatan jari yang diteruskan ke luncuran. */
+    private static final float FLING_FACTOR = 0.5f;
 
     private enum State { IDLE, PRESSED, SCROLL, HELD, DRAG, PINCH }
 
     private final View mView;
     private final Host mHost;
-    private final int mSlop;
+    private final float mSlop;
     private final int mMinFling;
     private final int mMaxFling;
     /** Jarak geser (piksel layar) untuk satu takik roda mouse. */
@@ -67,10 +73,10 @@ final class TouchGestures {
         mView = view;
         mHost = host;
         ViewConfiguration config = ViewConfiguration.get(view.getContext());
-        mSlop = config.getScaledTouchSlop();
-        mMinFling = config.getScaledMinimumFlingVelocity();
+        mSlop = config.getScaledTouchSlop() * SLOP_FACTOR;
+        mMinFling = config.getScaledMinimumFlingVelocity() * 4;
         mMaxFling = config.getScaledMaximumFlingVelocity();
-        mScrollStep = 24 * view.getResources().getDisplayMetrics().density;
+        mScrollStep = SCROLL_STEP_DP * view.getResources().getDisplayMetrics().density;
         mScroller = new OverScroller(view.getContext());
         mLongPress = () -> {
             if (mState != State.PRESSED) return;
@@ -130,6 +136,9 @@ final class TouchGestures {
         if (mState == State.PRESSED && moved) {
             mView.removeCallbacks(mLongPress);
             mState = State.SCROLL;
+            // Mulai dari sini supaya isi tidak melompat sejauh ambang geser.
+            mLastX = x;
+            mLastY = y;
         } else if (mState == State.HELD && moved) {
             motion(mDownX, mDownY);
             button(MotionEvent.BUTTON_PRIMARY, true);
@@ -159,7 +168,7 @@ final class TouchGestures {
             if (Math.hypot(vx, vy) > mMinFling) {
                 mFlingX = 0;
                 mFlingY = 0;
-                mScroller.fling(0, 0, (int) vx, (int) vy,
+                mScroller.fling(0, 0, (int) (vx * FLING_FACTOR), (int) (vy * FLING_FACTOR),
                     Integer.MIN_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MAX_VALUE);
                 mView.postOnAnimation(mFling);
             }
