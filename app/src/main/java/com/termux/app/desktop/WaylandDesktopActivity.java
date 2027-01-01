@@ -44,10 +44,8 @@ import me.phie.tawc.compositor.NativeBridge;
 public class WaylandDesktopActivity extends AppCompatActivity
     implements SurfaceHolder.Callback, NativeBridge.Listener {
 
-    /** tawc PointerEmulation.HOVER: sentuhan asli (wl_touch), kursor ikut jari pertama. */
-    private static final int POINTER_EMULATION_HOVER = 1;
-    private static final String PREFS = "wayland_desktop";
-    private static final String PREF_MOUSE_MODE = "mouse_mode";
+    /** tawc PointerEmulation.NONE: hanya sentuhan asli (wl_touch), tanpa tiruan mouse. */
+    private static final int POINTER_EMULATION_NONE = 0;
 
     /** Jendela dari compositor, urut sesuai kemunculan; bertahan selama proses hidup. */
     private static final List<String> sWindows = new ArrayList<>();
@@ -58,8 +56,6 @@ public class WaylandDesktopActivity extends AppCompatActivity
     private TextView mStatus;
     private boolean mSurfaceReady;
     private boolean mRegistered;
-    /** true: gestur ditiru jadi mouse; false: sentuhan asli diteruskan ke aplikasi. */
-    private boolean mMouseMode;
     private int mWidth;
     private int mHeight;
     private final Runnable mTimeout = () -> {
@@ -78,7 +74,6 @@ public class WaylandDesktopActivity extends AppCompatActivity
         super.onCreate(savedInstanceState);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         WaylandApps.installWrapper();
-        mMouseMode = getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(PREF_MOUSE_MODE, false);
 
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(0xFF000000);
@@ -97,9 +92,6 @@ public class WaylandDesktopActivity extends AppCompatActivity
         Button paste = button(R.string.wayland_keyboard, v -> pasteClipboard());
         paste.setText("Tempel");
         bar.addView(paste);
-        Button mode = button(R.string.wayland_keyboard, v -> toggleMouseMode((Button) v));
-        mode.setText(mMouseMode ? "Mouse" : "Sentuh");
-        bar.addView(mode);
         Button windows = button(R.string.wayland_keyboard, v -> nextWindow());
         windows.setText("Jendela");
         bar.addView(windows);
@@ -140,19 +132,6 @@ public class WaylandDesktopActivity extends AppCompatActivity
         button.setFocusable(false);
         button.setOnClickListener(listener);
         return button;
-    }
-
-    private void toggleMouseMode(Button button) {
-        mSurface.mGestures.cancel();
-        mMouseMode = !mMouseMode;
-        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(PREF_MOUSE_MODE, mMouseMode).apply();
-        button.setText(mMouseMode ? "Mouse" : "Sentuh");
-        applyTouchMode();
-    }
-
-    /** Mode mouse tidak memakai nativeOnTouchEvent, jadi pengaturan ini hanya berarti untuk mode sentuh. */
-    private void applyTouchMode() {
-        if (mRegistered) NativeBridge.nativeSetPointerEmulation(POINTER_EMULATION_HOVER);
     }
 
     private void showKeyboard() {
@@ -218,12 +197,11 @@ public class WaylandDesktopActivity extends AppCompatActivity
         NativeBridge.nativeRegisterActivitySurface(sWindowId, mSurface.getHolder().getSurface(), mWidth, mHeight);
         NativeBridge.nativeOnActivityFocusChanged(sWindowId, hasWindowFocus());
         mRegistered = true;
-        applyTouchMode();
+        NativeBridge.nativeSetPointerEmulation(POINTER_EMULATION_NONE);
         mStatus.setVisibility(View.GONE);
     }
 
     private void detachWindow() {
-        mSurface.mGestures.cancel();
         if (mRegistered) NativeBridge.nativeOnActivitySurfaceDestroyed(sWindowId);
         mRegistered = false;
     }
@@ -247,7 +225,7 @@ public class WaylandDesktopActivity extends AppCompatActivity
         if (mWidth <= 0) return;
         WaylandDesktop.startCompositor(mWidth, mHeight);
         // startCompositor memasang mode bawaannya sendiri.
-        NativeBridge.nativeSetPointerEmulation(POINTER_EMULATION_HOVER);
+        NativeBridge.nativeSetPointerEmulation(POINTER_EMULATION_NONE);
     }
 
     @Override
@@ -286,35 +264,18 @@ public class WaylandDesktopActivity extends AppCompatActivity
     }
 
     /** Permukaan gambar yang meneruskan sentuhan dan ketikan ke compositor. */
-    private final class DisplayView extends SurfaceView implements TouchGestures.Host {
-
-        final TouchGestures mGestures;
+    private final class DisplayView extends SurfaceView {
 
         DisplayView(Context context) {
             super(context);
             setFocusable(true);
             setFocusableInTouchMode(true);
-            mGestures = new TouchGestures(this, this);
-        }
-
-        @Override
-        public String windowId() {
-            return mRegistered ? sWindowId : null;
-        }
-
-        @Override
-        public void ctrl(boolean down) {
-            if (mRegistered) NativeBridge.nativeOnHardwareKeyEvent(sWindowId, KeyEvent.KEYCODE_CTRL_LEFT, down, 0);
         }
 
         @SuppressLint("ClickableViewAccessibility")
         @Override
         public boolean onTouchEvent(MotionEvent event) {
             if (!mRegistered || event.isFromSource(InputDevice.SOURCE_MOUSE)) return true;
-            if (mMouseMode) {
-                mGestures.onTouch(event);
-                return true;
-            }
             int action = event.getActionMasked();
             if (action == MotionEvent.ACTION_MOVE || action == MotionEvent.ACTION_CANCEL) {
                 int sent = action == MotionEvent.ACTION_CANCEL ? MotionEvent.ACTION_UP : action;
