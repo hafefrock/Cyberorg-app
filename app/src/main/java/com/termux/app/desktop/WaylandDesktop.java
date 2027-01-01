@@ -34,8 +34,8 @@ final class WaylandDesktop {
 
     /** Layar X dibuat setengah resolusi lalu diperbesar, supaya tulisan terbaca. */
     static final float SCALE = 2.0f;
-    /** tawc PointerEmulation.FULL: ketuk = klik, geser = tahan klik kiri, tekan lama = klik kanan. */
-    private static final int POINTER_EMULATION_FULL = 2;
+    /** tawc PointerEmulation.NONE: hanya sentuhan asli, tanpa tiruan mouse. */
+    private static final int POINTER_EMULATION_NONE = 0;
     private static final String X_SOCKET = TermuxConstants.TERMUX_PREFIX_DIR_PATH + "/tmp/.X11-unix/X1";
 
     interface Callback {
@@ -129,9 +129,9 @@ final class WaylandDesktop {
 
     /** Dipanggil compositor saat ada klien yang menunggu (compositor berhenti sendiri kalau kosong). */
     static void startCompositor(int width, int height) {
-        NativeBridge.nativeStartCompositor(SCALE, width, height, false, POINTER_EMULATION_FULL);
+        NativeBridge.nativeStartCompositor(SCALE, width, height, false, POINTER_EMULATION_NONE);
         NativeBridge.nativeSetOutputScale(SCALE);
-        NativeBridge.nativeSetPointerEmulation(POINTER_EMULATION_FULL);
+        NativeBridge.nativeSetPointerEmulation(POINTER_EMULATION_NONE);
     }
 
     static synchronized void stop() {
@@ -207,7 +207,9 @@ final class WaylandDesktop {
     private static Process startXwayland(Context context, File xwaylandDir, int width, int height) throws IOException {
         List<String> command = new ArrayList<>(Arrays.asList(
             new File(xwaylandDir, "bin/Xwayland").getAbsolutePath(), ":1",
-            "-geometry", width + "x" + height, "-nolisten", "local"));
+            "-geometry", width + "x" + height, "-nolisten", "local",
+            // Layar sentuh: tidak perlu panah kursor.
+            "-nocursor"));
         // Tanpa libandroid-shmem, MIT-SHM memanggil shmat SysV yang diblokir seccomp Android.
         if (!new File(context.getApplicationInfo().nativeLibraryDir, "libandroid-shmem.so").exists()) {
             command.add("-extension");
