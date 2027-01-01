@@ -92,13 +92,14 @@ public class WaylandDesktopActivity extends AppCompatActivity
         Button paste = button(R.string.wayland_keyboard, v -> pasteClipboard());
         paste.setText("Tempel");
         bar.addView(paste);
+        Button scale = button(R.string.wayland_keyboard, v -> changeScale());
+        scale.setText("Skala " + WaylandDesktop.scale(this));
+        bar.addView(scale);
         Button windows = button(R.string.wayland_keyboard, v -> nextWindow());
         windows.setText("Jendela");
         bar.addView(windows);
         bar.addView(button(R.string.wayland_stop, v -> {
-            WaylandDesktop.stop();
-            sWindows.clear();
-            sWindowId = null;
+            stopSession();
             finish();
         }));
         // Tombol disembunyikan supaya tidak menutupi tombol jendela desktop; ☰ untuk membukanya.
@@ -132,6 +133,20 @@ public class WaylandDesktopActivity extends AppCompatActivity
         button.setFocusable(false);
         button.setOnClickListener(listener);
         return button;
+    }
+
+    private void stopSession() {
+        WaylandDesktop.stop();
+        sWindows.clear();
+        sWindowId = null;
+    }
+
+    /** Skala baru baru berlaku setelah layar X dibuat ulang, jadi sesi dimatikan. */
+    private void changeScale() {
+        float scale = WaylandDesktop.nextScale(this);
+        stopSession();
+        Toast.makeText(this, "Skala " + scale + ". Buka Desktop lagi.", Toast.LENGTH_LONG).show();
+        finish();
     }
 
     private void showKeyboard() {

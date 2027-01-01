@@ -32,8 +32,13 @@ import me.phie.tawc.compositor.NativeBridge;
  */
 final class WaylandDesktop {
 
-    /** Layar X dibuat setengah resolusi lalu diperbesar, supaya tulisan terbaca. */
-    static final float SCALE = 2.0f;
+    /** Pilihan skala. Makin kecil, layar X makin luas sehingga jendela lebih muat. */
+    private static final float[] SCALES = {1.0f, 1.25f, 1.5f, 1.75f, 2.0f};
+    private static final float DEFAULT_SCALE = 1.5f;
+    private static final String PREFS = "wayland_desktop";
+    private static final String PREF_SCALE = "scale";
+    /** Skala sesi yang sedang berjalan. */
+    private static float sScale = DEFAULT_SCALE;
     /** tawc PointerEmulation.NONE: hanya sentuhan asli, tanpa tiruan mouse. */
     private static final int POINTER_EMULATION_NONE = 0;
     private static final String X_SOCKET = TermuxConstants.TERMUX_PREFIX_DIR_PATH + "/tmp/.X11-unix/X1";
@@ -47,6 +52,24 @@ final class WaylandDesktop {
     private static boolean sStarting;
 
     private WaylandDesktop() {}
+
+    static float scale(@NonNull Context context) {
+        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getFloat(PREF_SCALE, DEFAULT_SCALE);
+    }
+
+    /** Memilih skala berikutnya; berlaku saat sesi dimulai lagi. */
+    static float nextScale(@NonNull Context context) {
+        float current = scale(context);
+        float next = SCALES[0];
+        for (float candidate : SCALES) {
+            if (candidate > current) {
+                next = candidate;
+                break;
+            }
+        }
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putFloat(PREF_SCALE, next).apply();
+        return next;
+    }
 
     /** APK ini membawa library display untuk arsitektur HP, dan Android-nya cukup baru. */
     static boolean isSupported(@NonNull Context context) {
@@ -85,6 +108,7 @@ final class WaylandDesktop {
         }
         if (isRunning()) return;
         sStarting = true;
+        sScale = scale(app);
 
         new Thread(() -> {
             try {
@@ -100,7 +124,9 @@ final class WaylandDesktop {
                 new File(X_SOCKET).delete();
 
                 NativeBridge.nativeStartActivation(false);
-                Process xwayland = startXwayland(app, xwaylandDir, (int) (width / SCALE), (int) (height / SCALE));
+                // Compositor bisa saja masih hidup dari sesi sebelumnya dengan skala lama.
+                NativeBridge.nativeSetOutputScale(sScale);
+                Process xwayland = startXwayland(app, xwaylandDir, (int) (width / sScale), (int) (height / sScale));
                 synchronized (WaylandDesktop.class) {
                     sXwayland = xwayland;
                 }
@@ -129,8 +155,8 @@ final class WaylandDesktop {
 
     /** Dipanggil compositor saat ada klien yang menunggu (compositor berhenti sendiri kalau kosong). */
     static void startCompositor(int width, int height) {
-        NativeBridge.nativeStartCompositor(SCALE, width, height, false, POINTER_EMULATION_NONE);
-        NativeBridge.nativeSetOutputScale(SCALE);
+        NativeBridge.nativeStartCompositor(sScale, width, height, false, POINTER_EMULATION_NONE);
+        NativeBridge.nativeSetOutputScale(sScale);
         NativeBridge.nativeSetPointerEmulation(POINTER_EMULATION_NONE);
     }
 
