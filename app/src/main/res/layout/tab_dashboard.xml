@@ -220,6 +220,7 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/dashboard_wakelock_button"
+                        android:visibility="gone"
                         style="@style/Widget.MaterialComponents.Button.OutlinedButton"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
