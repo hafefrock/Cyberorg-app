@@ -71,6 +71,9 @@ class WaylandDesktopActivity : AppCompatActivity(), SurfaceHolder.Callback, Nati
         bar.addView(button("Tempel") { pasteClipboard() })
         bar.addView(button("Skala ${WaylandDesktop.scale(this)}") { changeScale() })
         bar.addView(button("Jendela") { nextWindow() })
+        // Pintasan bawaan XFCE: ubah ukuran dengan geser di mana saja, dan maksimalkan/pulihkan.
+        bar.addView(button("Ukuran") { altShortcut(KeyEvent.KEYCODE_F8) })
+        bar.addView(button("Maks") { altShortcut(KeyEvent.KEYCODE_F10) })
         bar.addView(button(getString(R.string.wayland_stop)) {
             stopSession()
             finish()
@@ -121,6 +124,13 @@ class WaylandDesktopActivity : AppCompatActivity(), SurfaceHolder.Callback, Nati
         stopSession()
         Toast.makeText(this, "Skala $scale. Buka Desktop lagi.", Toast.LENGTH_LONG).show()
         finish()
+    }
+
+    private fun altShortcut(key: Int) {
+        sendKey(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ALT_LEFT))
+        sendKey(KeyEvent(KeyEvent.ACTION_DOWN, key))
+        sendKey(KeyEvent(KeyEvent.ACTION_UP, key))
+        sendKey(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ALT_LEFT))
     }
 
     private fun showKeyboard() {
