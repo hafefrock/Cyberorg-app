@@ -8,7 +8,7 @@ import java.io.IOException
 
 /**
  * Skrip pendamping sesi desktop: perintah `wl-run` (satu aplikasi sebagai klien Wayland
- * asli) dan penyesuaian XFCE untuk layar sentuh.
+ * asli), penyesuaian XFCE untuk layar sentuh, dan jendela aplikasi layar penuh.
  * WAYLAND_DISPLAY sengaja tidak dipasang untuk seluruh sesi, supaya XFCE tetap di X11.
  */
 object WaylandApps {
@@ -29,6 +29,7 @@ object WaylandApps {
         try {
             write(File(bin, "wl-run"), wlRun)
             installTouchSetup(prefix)
+            installMaximize(prefix)
         } catch (e: Exception) {
             Log.w("WaylandApps", "Gagal menulis skrip desktop", e)
         }
@@ -39,13 +40,7 @@ object WaylandApps {
      * sesudahnya tidak ditimpa.
      */
     private fun installTouchSetup(prefix: String) {
-        val home = TermuxConstants.TERMUX_HOME_DIR_PATH
-        val desktopDir = File(home, ".termux-desktop")
-        val autostartDir = File(home, ".config/autostart")
-        for (dir in listOf(desktopDir, autostartDir)) {
-            if (!dir.isDirectory && !dir.mkdirs()) throw IOException("Tidak bisa membuat $dir")
-        }
-        val script = File(desktopDir, "touch-xfce.sh")
+        val script = File(directory(".termux-desktop"), "touch-xfce.sh")
         write(
             script,
             "#!$prefix/bin/sh\n" +
@@ -65,11 +60,41 @@ object WaylandApps {
                 "done\n" +
                 ": > \"\$MARK\"\n"
         )
+        autostart(prefix, "cyberorg-touch", "Cyberorg Touch", script)
+    }
+
+    /**
+     * Jendela aplikasi biasa (bukan dialog, panel, atau desktop) langsung dimaksimalkan.
+     * Bisa dimatikan dengan membuat file ~/.termux-desktop/no-maximize.
+     */
+    private fun installMaximize(prefix: String) {
+        val rules = directory(".config/devilspie2-cyberorg")
+        File(rules, "maximize.lua").writeText(
+            "if get_window_type() == \"WINDOW_TYPE_NORMAL\" then maximize() end\n"
+        )
+        val script = File(directory(".termux-desktop"), "maximize.sh")
         write(
-            File(autostartDir, "cyberorg-touch.desktop"),
+            script,
+            "#!$prefix/bin/sh\n" +
+                "[ -f \"\$HOME/.termux-desktop/no-maximize\" ] && exit 0\n" +
+                "command -v devilspie2 >/dev/null 2>&1 || exit 0\n" +
+                "exec devilspie2 --folder \"${rules.absolutePath}\"\n"
+        )
+        autostart(prefix, "cyberorg-maximize", "Cyberorg Maximize", script)
+    }
+
+    private fun directory(relative: String): File {
+        val dir = File(TermuxConstants.TERMUX_HOME_DIR_PATH, relative)
+        if (!dir.isDirectory && !dir.mkdirs()) throw IOException("Tidak bisa membuat $dir")
+        return dir
+    }
+
+    private fun autostart(prefix: String, file: String, name: String, script: File) {
+        write(
+            File(directory(".config/autostart"), "$file.desktop"),
             "[Desktop Entry]\n" +
                 "Type=Application\n" +
-                "Name=Cyberorg Touch\n" +
+                "Name=$name\n" +
                 "Exec=$prefix/bin/sh ${script.absolutePath}\n" +
                 "OnlyShowIn=XFCE;\n"
         )

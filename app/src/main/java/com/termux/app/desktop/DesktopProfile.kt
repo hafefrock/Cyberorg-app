@@ -28,7 +28,7 @@ enum class DesktopProfile(
         24,
         96,
         false,
-        "dbus xfce4 xfce4-terminal"
+        "dbus xfce4 xfce4-terminal devilspie2"
     ),
     PERFORMANCE(
         TERMUX_APP.VALUE_DESKTOP_PROFILE_PERFORMANCE,
@@ -37,7 +37,7 @@ enum class DesktopProfile(
         24,
         112,
         true,
-        "dbus xfce4 xfce4-terminal xfce4-whiskermenu-plugin"
+        "dbus xfce4 xfce4-terminal xfce4-whiskermenu-plugin devilspie2"
     );
 
     companion object {
